@@ -1,7 +1,7 @@
 import { useMutationState } from '@tanstack/react-query';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
-import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Button, Card, EmptyState, LoadingView, Screen, StatTile } from '@/components';
 import { RunChart } from '@/components/RunChart';
@@ -164,7 +164,9 @@ function RunRoute({ run, onOpenRoute }: { run: RunDetail; onOpenRoute: (routeId:
     prompt({
       title: 'Name this route',
       message: 'Run it again any time and compare your times.',
-      defaultValue: run.title ?? '',
+      // iOS's prompt starts from the title as before; Android's sheet from the
+      // run's name, which Android saved straight away before it had a prompt.
+      defaultValue: Platform.OS === 'android' ? run.name : (run.title ?? ''),
       label: 'Route name',
       confirmLabel: 'Save route',
       onSubmit: save,

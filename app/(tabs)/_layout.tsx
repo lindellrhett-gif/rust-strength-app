@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Redirect, Tabs } from 'expo-router';
 import { useState } from 'react';
+import { Platform } from 'react-native';
 
 import { ConsentScreen } from '@/components/ConsentScreen';
 import { RunRecovery } from '@/components/RunRecovery';
@@ -54,6 +55,9 @@ export default function TabsLayout() {
           },
           tabBarActiveTintColor: colors.primary,
           tabBarInactiveTintColor: colors.textFaint,
+          // Android makes room for the keyboard by shrinking the app
+          // (AndroidKeyboardRoom), which would lift the tab bar above it.
+          tabBarHideOnKeyboard: Platform.OS === 'android',
         }}
       >
         <Tabs.Screen
