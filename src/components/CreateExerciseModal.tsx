@@ -3,6 +3,7 @@ import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, View } from '
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from './Button';
+import { useKeyboardSafeSheet } from './sheetPlacement';
 import { Field } from './Field';
 import {
   LOAD_TYPES,
@@ -25,6 +26,7 @@ interface Props {
 
 export function CreateExerciseModal({ visible, initialName = '', busy, onSubmit, onClose }: Props) {
   const [name, setName] = useState(initialName);
+  const placement = useKeyboardSafeSheet();
   const [group, setGroup] = useState<MuscleGroup>('chest');
   const [loadType, setLoadType] = useState<LoadType>('weighted');
   // The type follows the name ("Assisted…" picks Assisted) until it's picked by hand.
@@ -49,10 +51,10 @@ export function CreateExerciseModal({ visible, initialName = '', busy, onSubmit,
     >
       {/* Lifts the sheet above the keyboard instead of letting it cover the field. */}
       <KeyboardAvoidingView
-        style={styles.backdrop}
+        style={[styles.backdrop, placement.backdrop]}
         behavior="padding"
       >
-        <SafeAreaView style={styles.sheet}>
+        <SafeAreaView style={[styles.sheet, placement.sheet]}>
           <Text style={text.heading}>New exercise</Text>
           <Field
             label="Name"

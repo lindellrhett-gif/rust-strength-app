@@ -3,6 +3,7 @@ import { Alert, KeyboardAvoidingView, Modal, Platform, StyleSheet, Text, View } 
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from './Button';
+import { useKeyboardSafeSheet } from './sheetPlacement';
 import { Field } from './Field';
 import { colors } from '@/theme/colors';
 import { radius, spacing, text } from '@/theme/typography';
@@ -65,12 +66,13 @@ function TextPromptSheet({
   onSubmit: (value: string) => void;
 }) {
   const [value, setValue] = useState(options.defaultValue ?? '');
+  const placement = useKeyboardSafeSheet();
   const ready = value.trim().length > 0;
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
-      <KeyboardAvoidingView style={styles.backdrop} behavior="padding">
-        <SafeAreaView style={styles.sheet} edges={['bottom', 'left', 'right']}>
+      <KeyboardAvoidingView style={[styles.backdrop, placement.backdrop]} behavior="padding">
+        <SafeAreaView style={[styles.sheet, placement.sheet]} edges={['bottom', 'left', 'right']}>
           <Text style={text.heading}>{options.title}</Text>
           {options.message ? <Text style={text.bodyMuted}>{options.message}</Text> : null}
           <Field
