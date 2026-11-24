@@ -21,6 +21,14 @@ describe('Android permissions', () => {
     expect(expo.android.permissions).toContain(p('VIBRATE'));
   });
 
+  it('can hand run locations to the job scheduler, which needs the boot permission', () => {
+    // expo-task-manager delivers location updates as a persisted job, and
+    // Android refuses to schedule one without RECEIVE_BOOT_COMPLETED: a run
+    // crashed as soon as its first locations arrived.
+    expect(expo.android.permissions).toContain(p('RECEIVE_BOOT_COMPLETED'));
+    expect(expo.android.blockedPermissions).not.toContain(p('RECEIVE_BOOT_COMPLETED'));
+  });
+
   it('records a run with a foreground service, never background location', () => {
     expect(pluginOptions('expo-location')).toMatchObject({
       isAndroidForegroundServiceEnabled: true,
