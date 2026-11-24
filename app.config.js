@@ -6,7 +6,7 @@
  * EAS sets APP_VARIANT from the build profile in eas.json. Production and
  * preview builds otherwise get app.json unchanged.
  */
-const { withAndroidManifest, withInfoPlist } = require('expo/config-plugins');
+const { withAndroidManifest, withAndroidStyles, withInfoPlist } = require('expo/config-plugins');
 
 /**
  * expo-task-manager declares the "fetch" background mode for every app that
@@ -66,6 +66,26 @@ const withoutIosRootViewBackgroundColor = (config) =>
   });
 
 /**
+ * The app is always dark, but Android's own dialogs (Alert, the permission
+ * explainers it shows itself) follow the activity's theme, which is DayNight
+ * and was set up in day mode: expo-system-ui only switches to night mode
+ * after the activity has started, and MainActivity handles uiMode changes
+ * itself, so the theme is never rebuilt and alerts came up white. The theme
+ * is made dark outright, with the app's blue for dialog buttons. Android only.
+ */
+const ANDROID_ACCENT = '#4F8CFF';
+const withDarkAndroidTheme = (config) =>
+  withAndroidStyles(config, (c) => {
+    const theme = (c.modResults.resources.style ?? []).find((s) => s.$?.name === 'AppTheme');
+    if (theme) {
+      theme.$.parent = 'Theme.AppCompat.NoActionBar';
+      theme.item = (theme.item ?? []).filter((i) => i.$?.name !== 'colorAccent');
+      theme.item.push({ $: { name: 'colorAccent' }, _: ANDROID_ACCENT });
+    }
+    return c;
+  });
+
+/**
  * Sign in with Google needs Google's iOS client id, which differs between the
  * real app and the dev app (each is tied to its bundle id). They come from
  * the EAS environment as EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID and, for the dev
@@ -121,6 +141,7 @@ module.exports = ({ config }) => {
     plugins: [
       withoutAndroidAudioPlaybackService,
       ...(config.plugins ?? []),
+      withDarkAndroidTheme,
       // In this order: Expo runs the newest Info.plist change first, so this
       // removal, added before expo-system-ui, runs after it.
       withoutIosRootViewBackgroundColor,
