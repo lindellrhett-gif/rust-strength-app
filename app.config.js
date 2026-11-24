@@ -6,7 +6,7 @@
  * EAS sets APP_VARIANT from the build profile in eas.json. Production and
  * preview builds otherwise get app.json unchanged.
  */
-const { withInfoPlist } = require('expo/config-plugins');
+const { withAndroidManifest, withInfoPlist } = require('expo/config-plugins');
 
 /**
  * expo-task-manager declares the "fetch" background mode for every app that
@@ -30,6 +30,24 @@ const withoutDevServerDiscovery = (config) =>
   withInfoPlist(config, (c) => {
     delete c.modResults.NSBonjourServices;
     delete c.modResults.NSLocalNetworkUsageDescription;
+    return c;
+  });
+
+/**
+ * expo-audio's background playback is for iOS: it keeps spoken splits going
+ * with the screen locked. On Android it also declares a media-playback
+ * foreground service, which the app never starts (it plays no audio through
+ * expo-audio; the run's location service keeps speech going) and which Google
+ * Play would ask to have justified. Its permission is blocked in app.json;
+ * this takes the service out. Listed before app.json's plugins so it runs
+ * after expo-audio's own change (Expo runs the newest manifest change first).
+ */
+const AUDIO_PLAYBACK_SERVICE = 'expo.modules.audio.service.AudioControlsService';
+const withoutAndroidAudioPlaybackService = (config) =>
+  withAndroidManifest(config, (c) => {
+    for (const app of c.modResults.manifest.application ?? []) {
+      if (app.service) app.service = app.service.filter((s) => s.$?.['android:name'] !== AUDIO_PLAYBACK_SERVICE);
+    }
     return c;
   });
 
@@ -100,6 +118,7 @@ module.exports = ({ config }) => {
     ...withGoogleMaps(config),
     ios: withBuildNumber(config.ios),
     plugins: [
+      withoutAndroidAudioPlaybackService,
       ...(config.plugins ?? []),
       // In this order: Expo runs the newest Info.plist change first, so this
       // removal, added before expo-system-ui, runs after it.
