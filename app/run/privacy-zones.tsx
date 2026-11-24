@@ -7,6 +7,7 @@ import { Button, Card, Field, LoadingView, NumberStepper, Screen } from '@/compo
 import { useAddPrivacyZone, usePrivacyZones, useRemovePrivacyZone, type PrivacyZone } from '@/data/runs';
 import { regionAround } from '@/domain/running/display';
 import type { LatLon } from '@/domain/running/geo';
+import { DARK_MAP_STYLE, mapsAvailable } from '@/lib/maps';
 import { colors } from '@/theme/colors';
 import { radius, spacing, text } from '@/theme/typography';
 
@@ -53,7 +54,12 @@ export default function PrivacyZonesScreen() {
   const placeAtMyLocation = async () => {
     const permission = await Location.requestForegroundPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert('Location is off', 'Long-press the map where you want the zone instead.');
+      Alert.alert(
+        'Location is off',
+        mapsAvailable
+          ? 'Long-press the map where you want the zone instead.'
+          : 'Allow location to place a zone where you are.',
+      );
       return;
     }
     const now = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
@@ -99,40 +105,44 @@ export default function PrivacyZonesScreen() {
         friends. Your zones are never shown to anyone.
       </Text>
 
-      <MapView
-        ref={map}
-        style={styles.map}
-        initialRegion={centre ? regionAround(centre, 3000) : undefined}
-        userInterfaceStyle="dark"
-        showsUserLocation
-        showsPointsOfInterests={false}
-        toolbarEnabled={false}
-        onLongPress={(e) => {
-          if (full) return;
-          const c = e.nativeEvent.coordinate;
-          setDraft({ lat: c.latitude, lon: c.longitude });
-        }}
-        accessible
-        accessibilityLabel={`Map of your ${list.length} privacy zones. Long-press to place a new one.`}
-      >
-        {list.map((z) => (
-          <Circle
-            key={z.id}
-            center={{ latitude: z.lat, longitude: z.lon }}
-            radius={z.radiusM}
-            strokeColor={colors.primary}
-            fillColor="rgba(79, 140, 255, 0.18)"
-          />
-        ))}
-        {draft ? (
-          <Circle
-            center={{ latitude: draft.lat, longitude: draft.lon }}
-            radius={radiusM}
-            strokeColor={colors.warning}
-            fillColor="rgba(245, 177, 76, 0.2)"
-          />
-        ) : null}
-      </MapView>
+      {mapsAvailable ? (
+        <MapView
+          ref={map}
+          style={styles.map}
+          initialRegion={centre ? regionAround(centre, 3000) : undefined}
+          userInterfaceStyle="dark"
+          customMapStyle={DARK_MAP_STYLE}
+          showsUserLocation
+          showsMyLocationButton={false}
+          showsPointsOfInterests={false}
+          toolbarEnabled={false}
+          onLongPress={(e) => {
+            if (full) return;
+            const c = e.nativeEvent.coordinate;
+            setDraft({ lat: c.latitude, lon: c.longitude });
+          }}
+          accessible
+          accessibilityLabel={`Map of your ${list.length} privacy zones. Long-press to place a new one.`}
+        >
+          {list.map((z) => (
+            <Circle
+              key={z.id}
+              center={{ latitude: z.lat, longitude: z.lon }}
+              radius={z.radiusM}
+              strokeColor={colors.primary}
+              fillColor="rgba(79, 140, 255, 0.18)"
+            />
+          ))}
+          {draft ? (
+            <Circle
+              center={{ latitude: draft.lat, longitude: draft.lon }}
+              radius={radiusM}
+              strokeColor={colors.warning}
+              fillColor="rgba(245, 177, 76, 0.2)"
+            />
+          ) : null}
+        </MapView>
+      ) : null}
 
       {full ? (
         <Text style={text.caption}>You have the most zones allowed ({MAX_ZONES}). Remove one to add another.</Text>
@@ -159,7 +169,9 @@ export default function PrivacyZonesScreen() {
           <Button label="Use my location" variant="secondary" onPress={() => void placeAtMyLocation()} style={styles.flex} />
         </View>
       )}
-      {!full && !draft ? <Text style={text.caption}>Or long-press the map to place a zone anywhere.</Text> : null}
+      {!full && !draft && mapsAvailable ? (
+        <Text style={text.caption}>Or long-press the map to place a zone anywhere.</Text>
+      ) : null}
 
       {list.length > 0 ? (
         <Card title="Your zones">

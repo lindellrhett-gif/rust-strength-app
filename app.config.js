@@ -49,6 +49,25 @@ function googleSignIn(clientId) {
 }
 
 /**
+ * react-native-maps draws with Google Maps on Android, which needs an API key
+ * in the manifest. It comes from the EAS environment as
+ * GOOGLE_MAPS_ANDROID_API_KEY (a plain EAS variable, not EXPO_PUBLIC: the app
+ * code never reads it). Without one, Google Maps would crash the first screen
+ * that shows a map, so extra.googleMapsAndroid tells the app to show a
+ * placeholder instead (src/lib/maps.ts). iOS uses Apple Maps and needs no key.
+ */
+function withGoogleMaps(config) {
+  const apiKey = process.env.GOOGLE_MAPS_ANDROID_API_KEY || '';
+  const extra = { ...config.extra, googleMapsAndroid: apiKey.length > 0 };
+  if (!apiKey) return { extra };
+  const android = config.android ?? {};
+  return {
+    extra,
+    android: { ...android, config: { ...android.config, googleMaps: { apiKey } } },
+  };
+}
+
+/**
  * EAS keeps the build number on its servers (appVersionSource "remote") and
  * passes it to the build as EAS_BUILD_IOS_BUILD_NUMBER. The app gets it from
  * EAS, but @bacons/apple-targets only reads ios.buildNumber, so without this
@@ -64,6 +83,7 @@ module.exports = ({ config }) => {
   const isDev = process.env.APP_VARIANT === 'development';
   const base = {
     ...config,
+    ...withGoogleMaps(config),
     ios: withBuildNumber(config.ios),
     plugins: [
       ...(config.plugins ?? []),
