@@ -21,12 +21,13 @@ modules, same Info.plist).
 | iOS only, off on Android | Live Activities (Lock Screen card hidden in Running settings), the widget, steps (the tile shows a dash; sharing steps says the phone can't count them). | n/a |
 
 Android permissions (app.json, checked by `__tests__/androidPermissions.test.ts`):
-INTERNET, VIBRATE, ACCESS_FINE/COARSE_LOCATION, FOREGROUND_SERVICE,
+INTERNET, VIBRATE, RECEIVE_BOOT_COMPLETED (expo-task-manager schedules the
+run's location updates as a persisted job, which Android refuses without it:
+blocking it crashed every run), ACCESS_FINE/COARSE_LOCATION, FOREGROUND_SERVICE,
 FOREGROUND_SERVICE_LOCATION, CAMERA, POST_NOTIFICATIONS, MODIFY_AUDIO_SETTINGS,
 WRITE_EXTERNAL_STORAGE (Android 12 and older only, to save share cards).
 Blocked: background location, all photo/media reading, microphone, activity
-recognition, overlays, boot receiver, media-playback and microphone
-foreground services.
+recognition, overlays, media-playback and microphone foreground services.
 
 The merged manifest (checked in a local debug build on November 23, 2026)
 also carries what the libraries the app uses need: `com.android.vending.BILLING`
@@ -102,19 +103,39 @@ written for iOS. For Android they would need to cover:
   release still needs the libraries Gradle pulls in from outside npm (Google
   Play services, the Maps SDK, ML Kit, AndroidX) credited.
 
+## Tested on the emulator (November 24, 2026)
+
+A local release build (prebuild + Gradle, no EAS) on an Android 16 Pixel 8
+emulator, signed in to a test account on the live backend; the test workout
+and food entry were deleted afterwards.
+- Works: sign-in and sign-up screens (no Google button without its client
+  id), dark theme including system dialogs, keyboard room, back button on
+  sheets, the finished-workout review (does nothing) and summary (Done), a
+  workout with a set and the rest timer (vibrates), the food diary (add from
+  recent, Save as a meal sheet, barcode scanner and camera permission),
+  Running settings without the Lock Screen card, the Android
+  Acknowledgements, and a run: foreground-only location permission, the
+  location foreground service recording with the app in the background, the
+  map placeholder, and back doing nothing mid-run.
+- Found and fixed there: runs crashed (the boot permission), Android's
+  dialogs were light, a declined Google Location Accuracy prompt left runs
+  without GPS, and a task left from a killed app stopped a new run recording.
+- Local builds from a `.env` with Windows line endings put a carriage
+  return into the Supabase key, and every request fails; strip it
+  (`tr -d '\r'`) or save the file with LF endings. EAS builds use the EAS
+  environment instead.
+
 ## Not verified yet
 
-- It compiles: `expo prebuild --platform android` and `./gradlew
-  :app:assembleDebug` succeeded on November 23, 2026 (no EAS build yet; the
-  first one creates the upload keystore on EAS).
-- No run on an Android device or emulator yet. Smoke-test sign-in (email and
-  Google), a workout with the rest timer, the food diary (scanner, save as a
-  meal), a run (permission, notification, map or placeholder, back button),
-  Pro once keys exist.
+- No EAS build yet; the first one creates the upload keystore on EAS.
+- Google sign-in, Pro and real maps, which need the keys above.
+- On a real phone: GPS while running (the emulator's fake track has no
+  speed, so it auto-paused), spoken splits with the screen locked.
 - Keyboard on full-screen sheets and screens on Android (the small sheets
   sit near the top, so the keyboard can't cover them).
 - Rest alerts: without the exact-alarm permission (which Play restricts),
   Android may deliver the rest-done notification a little late.
 - On Android 13+, the run's notification only shows once notifications are
-  allowed; the app asks for that permission from the rest alert setting, not
+  allowed (confirmed on the emulator: the run records, but nothing shows in
+  the shade); the app asks for that permission from the rest alert setting, not
   at the start of a run.
