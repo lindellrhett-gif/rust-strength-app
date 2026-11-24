@@ -39,4 +39,10 @@ export const env = {
   googleIosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || null,
   /** The same for the dev app (com.ruststrength.app.dev), which Google treats as another app. */
   googleIosClientIdDev: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID_DEV || null,
+  /**
+   * Google's web OAuth client id, used on Android: Google issues the sign-in
+   * token to it (it also ends .apps.googleusercontent.com, and is public in
+   * the same way). Without it Android doesn't offer Sign in with Google.
+   */
+  googleWebClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || null,
 };

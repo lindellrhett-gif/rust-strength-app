@@ -1,4 +1,10 @@
-import { hasAppleSignIn, isNewAccount, signInProviders, socialSignInMessage } from '@/domain/socialAuth';
+import {
+  googleSignInConfig,
+  hasAppleSignIn,
+  isNewAccount,
+  signInProviders,
+  socialSignInMessage,
+} from '@/domain/socialAuth';
 
 describe('signInProviders', () => {
   it('reads the providers Supabase lists on the account', () => {
@@ -66,5 +72,30 @@ describe('socialSignInMessage', () => {
     expect(socialSignInMessage(new Error('Invalid nonce'), 'google')).toBe(
       "Couldn't sign in with Google. Please try again, or use your email.",
     );
+  });
+});
+
+describe('googleSignInConfig', () => {
+  const ids = {
+    ios: '1-ios.apps.googleusercontent.com',
+    iosDev: '1-iosdev.apps.googleusercontent.com',
+    web: '1-web.apps.googleusercontent.com',
+  };
+
+  it('uses the iOS client on iOS, the dev one in the dev app', () => {
+    expect(googleSignInConfig('ios', 'com.ruststrength.app', ids)).toEqual({ iosClientId: ids.ios });
+    expect(googleSignInConfig('ios', 'com.ruststrength.app.dev', ids)).toEqual({ iosClientId: ids.iosDev });
+  });
+
+  it('uses the web client on Android, in the real app and the dev app', () => {
+    expect(googleSignInConfig('android', 'com.ruststrength.app', ids)).toEqual({ webClientId: ids.web });
+    expect(googleSignInConfig('android', 'com.ruststrength.app.dev', ids)).toEqual({ webClientId: ids.web });
+  });
+
+  it('offers nothing without the client id for this platform', () => {
+    expect(googleSignInConfig('android', 'com.ruststrength.app', { ...ids, web: null })).toBeNull();
+    expect(googleSignInConfig('ios', 'com.ruststrength.app', { ...ids, ios: '' })).toBeNull();
+    expect(googleSignInConfig('android', 'com.ruststrength.app', { ...ids, web: 'not-a-client-id' })).toBeNull();
+    expect(googleSignInConfig('web', 'com.ruststrength.app', ids)).toBeNull();
   });
 });

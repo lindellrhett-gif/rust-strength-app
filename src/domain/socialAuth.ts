@@ -47,6 +47,46 @@ export function isNewAccount(user: AuthUserLike | null | undefined): boolean {
   return Math.abs(signedIn - created) < NEW_ACCOUNT_WINDOW_MS;
 }
 
+const GOOGLE_CLIENT_SUFFIX = '.apps.googleusercontent.com';
+
+/** What Google's library is configured with on this phone. */
+export type GoogleSignInConfig = { iosClientId: string } | { webClientId: string };
+
+/**
+ * Google's setup for this app, or null when the build has none, and then the
+ * app doesn't offer Sign in with Google.
+ *
+ * - iOS: the iOS client id, one for the real app and one for the dev app
+ *   (each is tied to its bundle id). The token is issued to that client.
+ * - Android: the web client id. Google issues the token to it, and finds the
+ *   app's Android client (registered with its package name and signing
+ *   certificate in the same Google Cloud project) on its own, so the app
+ *   never needs the Android client's id.
+ *
+ * Supabase must list whichever client the token is for among the Google
+ * client ids it accepts.
+ */
+export function googleSignInConfig(
+  platform: string,
+  appId: string | null | undefined,
+  ids: {
+    ios: string | null | undefined;
+    iosDev: string | null | undefined;
+    web: string | null | undefined;
+  },
+): GoogleSignInConfig | null {
+  const valid = (id: string | null | undefined) => (id?.endsWith(GOOGLE_CLIENT_SUFFIX) ? id : null);
+  if (platform === 'ios') {
+    const iosClientId = valid(appId?.endsWith('.dev') ? ids.iosDev : ids.ios);
+    return iosClientId ? { iosClientId } : null;
+  }
+  if (platform === 'android') {
+    const webClientId = valid(ids.web);
+    return webClientId ? { webClientId } : null;
+  }
+  return null;
+}
+
 const NAMES: Record<SocialProvider, string> = { apple: 'Apple', google: 'Google' };
 
 /** What to show when signing in with Apple or Google failed. */
