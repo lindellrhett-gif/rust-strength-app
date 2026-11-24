@@ -85,8 +85,9 @@ function googleSignIn(clientId) {
  * in the manifest. It comes from the EAS environment as
  * GOOGLE_MAPS_ANDROID_API_KEY (a plain EAS variable, not EXPO_PUBLIC: the app
  * code never reads it). Without one, Google Maps would crash the first screen
- * that shows a map, so extra.googleMapsAndroid tells the app to show a
- * placeholder instead (src/lib/maps.ts). iOS uses Apple Maps and needs no key.
+ * that shows a map, so extra.googleMapsAndroid, read from the config built
+ * into the app, tells it to show a placeholder instead (src/lib/maps.ts).
+ * iOS uses Apple Maps and needs no key.
  */
 function withGoogleMaps(config) {
   const apiKey = process.env.GOOGLE_MAPS_ANDROID_API_KEY || '';
