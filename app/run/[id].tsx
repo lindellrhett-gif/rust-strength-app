@@ -1,12 +1,13 @@
 import { useMutationState } from '@tanstack/react-query';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
-import { Alert, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Button, Card, EmptyState, LoadingView, Screen, StatTile } from '@/components';
 import { RunChart } from '@/components/RunChart';
 import { RunMap } from '@/components/RunMap';
 import { SelectSheet } from '@/components/SelectSheet';
+import { useTextPrompt } from '@/components/TextPrompt';
 import { useProfile } from '@/data/profile';
 import { useSavedRoute, useSavedRoutes, useSaveRoute, useSetRunRoute } from '@/data/routes';
 import { useRun, useSaveRun, useUpdateRunDetails } from '@/data/runs';
@@ -126,6 +127,7 @@ function RunRoute({ run, onOpenRoute }: { run: RunDetail; onOpenRoute: (routeId:
   const saveRoute = useSaveRoute();
   const setRoute = useSetRunRoute();
   const [picking, setPicking] = useState(false);
+  const [promptSheet, prompt] = useTextPrompt();
 
   if (run.route.length < 2 && !run.routeId) return null;
   const fail = (title: string) => (e: unknown) =>
@@ -158,13 +160,15 @@ function RunRoute({ run, onOpenRoute }: { run: RunDetail; onOpenRoute: (routeId:
     if (!trimmed) return;
     saveRoute.mutate({ runId: run.id, name: trimmed }, { onError: fail('Could not save the route') });
   };
-  const askName = () => {
-    if (Platform.OS === 'ios') {
-      Alert.prompt('Name this route', 'Run it again any time and compare your times.', save, 'plain-text', run.title ?? '');
-    } else {
-      save(run.name);
-    }
-  };
+  const askName = () =>
+    prompt({
+      title: 'Name this route',
+      message: 'Run it again any time and compare your times.',
+      defaultValue: run.title ?? '',
+      label: 'Route name',
+      confirmLabel: 'Save route',
+      onSubmit: save,
+    });
   const options = (routes.data ?? []).map((r) => ({
     id: r.id,
     label: r.name,
@@ -178,6 +182,7 @@ function RunRoute({ run, onOpenRoute }: { run: RunDetail; onOpenRoute: (routeId:
       {options.length > 0 ? (
         <Button label="Add to a saved route" variant="ghost" onPress={() => setPicking(true)} />
       ) : null}
+      {promptSheet}
       <SelectSheet
         visible={picking}
         title="Which route was it?"
