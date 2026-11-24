@@ -34,6 +34,20 @@ const withoutDevServerDiscovery = (config) =>
   });
 
 /**
+ * expo-system-ui is what makes Android follow app.json's userInterfaceStyle
+ * ("dark": dark system dialogs, pickers and navigation bar) and backgroundColor.
+ * iOS already gets both from Info.plist and the app's own views, so the
+ * package is left out of the iOS build (package.json, autolinking) and the
+ * one Info.plist key its plugin would add there is taken out again, which
+ * keeps the iOS app exactly as it was.
+ */
+const withoutIosRootViewBackgroundColor = (config) =>
+  withInfoPlist(config, (c) => {
+    delete c.modResults.RCTRootViewBackgroundColor;
+    return c;
+  });
+
+/**
  * Sign in with Google needs Google's iOS client id, which differs between the
  * real app and the dev app (each is tied to its bundle id). They come from
  * the EAS environment as EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID and, for the dev
@@ -87,6 +101,10 @@ module.exports = ({ config }) => {
     ios: withBuildNumber(config.ios),
     plugins: [
       ...(config.plugins ?? []),
+      // In this order: Expo runs the newest Info.plist change first, so this
+      // removal, added before expo-system-ui, runs after it.
+      withoutIosRootViewBackgroundColor,
+      'expo-system-ui',
       ...googleSignIn(
         isDev ? process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID_DEV : process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID,
       ),

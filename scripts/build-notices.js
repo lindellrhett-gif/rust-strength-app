@@ -23,8 +23,13 @@ const { execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 const OUT = path.join(ROOT, '.notices-build');
 
-/** In package.json but not in a release build: build-time plugins and the debug-only dev client. */
-const NOT_SHIPPED = new Set(['@bacons/apple-targets', 'expo-dev-client']);
+/**
+ * In package.json but not in an iOS release build: build-time plugins, the
+ * debug-only dev client, and expo-system-ui, which only the Android build
+ * links (package.json, expo.autolinking.ios). An Android release needs its
+ * own Acknowledgements pass.
+ */
+const NOT_SHIPPED = new Set(['@bacons/apple-targets', 'expo-dev-client', 'expo-system-ui']);
 
 /** iOS libraries from CocoaPods rather than npm, with the licence files kept for them. */
 const NATIVE_PODS = [

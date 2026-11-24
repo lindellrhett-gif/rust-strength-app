@@ -8,8 +8,11 @@ import { THIRD_PARTY_NOTICES } from '../src/legal/notices';
  * the sources ask for.
  */
 
-/** In package.json but not in the iOS release bundle: build-only, debug-only, or web-only. */
-const NOT_IN_RELEASE = ['@bacons/apple-targets', 'expo-dev-client', 'react-dom', 'react-hook-form', 'zod'];
+/**
+ * In package.json but not in the iOS release bundle: build-only, debug-only,
+ * web-only, or Android-only (expo-system-ui, left out of the iOS build).
+ */
+const NOT_IN_RELEASE = ['@bacons/apple-targets', 'expo-dev-client', 'expo-system-ui', 'react-dom', 'react-hook-form', 'zod'];
 
 describe('acknowledgements', () => {
   it('list every dependency the app ships', () => {
