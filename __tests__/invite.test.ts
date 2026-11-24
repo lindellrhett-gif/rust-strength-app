@@ -1,4 +1,4 @@
-import { APP_STORE_URL, inviteMessage } from '@/domain/invite';
+import { APP_STORE_URL, PLAY_STORE_URL, inviteMessage, storeUrlFor } from '@/domain/invite';
 
 describe('inviteMessage', () => {
   test('names your username once you have chosen one, then the App Store link', () => {
@@ -20,5 +20,19 @@ describe('inviteMessage', () => {
 
   test('links to the Rust Strength listing', () => {
     expect(APP_STORE_URL).toBe('https://apps.apple.com/app/rust-strength/id6811736131');
+  });
+
+  test('links to Google Play when sent from Android', () => {
+    expect(inviteMessage({ username: 'heavy_lifter', usernameChosen: true }, 'android')).toBe(
+      `I'm training with Rust Strength. Add me as a friend: @heavy_lifter\n${PLAY_STORE_URL}`,
+    );
+    expect(inviteMessage({}, 'android')).not.toContain(APP_STORE_URL);
+    expect(PLAY_STORE_URL).toBe('https://play.google.com/store/apps/details?id=com.ruststrength.app');
+  });
+
+  test('picks the store by platform', () => {
+    expect(storeUrlFor('ios')).toBe(APP_STORE_URL);
+    expect(storeUrlFor('android')).toBe(PLAY_STORE_URL);
+    expect(inviteMessage({}, 'ios')).toContain(APP_STORE_URL);
   });
 });
