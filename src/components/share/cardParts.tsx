@@ -1,8 +1,11 @@
 import type { ReactNode, Ref } from 'react';
-import { StyleSheet, Text, View, type TextProps } from 'react-native';
+import { Platform, StyleSheet, Text, View, type TextProps } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { CARD_SIZE, type CardStat } from '@/domain/shareCard';
+
+/** Where a card shared from this phone says the app is available. */
+const STORE_NAME = Platform.OS === 'android' ? 'Google Play' : 'the App Store';
 
 /**
  * The share cards' own palette: the app's near-black ground with the rust
@@ -91,7 +94,7 @@ export function CardFrame({
         <BrandMark size={30} />
         <View style={styles.promoText}>
           <CardText style={styles.wordmark}>RUST STRENGTH</CardText>
-          <CardText style={styles.tagline}>Track every lift and run · Available on the App Store</CardText>
+          <CardText style={styles.tagline}>Track every lift and run · Available on {STORE_NAME}</CardText>
         </View>
       </View>
     </View>
