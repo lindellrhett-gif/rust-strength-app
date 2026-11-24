@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from './Button';
@@ -50,7 +50,7 @@ export function CreateExerciseModal({ visible, initialName = '', busy, onSubmit,
       {/* Lifts the sheet above the keyboard instead of letting it cover the field. */}
       <KeyboardAvoidingView
         style={styles.backdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
       >
         <SafeAreaView style={styles.sheet}>
           <Text style={text.heading}>New exercise</Text>

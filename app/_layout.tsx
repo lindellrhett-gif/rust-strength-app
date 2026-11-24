@@ -7,6 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { LoadingView } from '@/components';
+import { AndroidKeyboardRoom } from '@/components/AndroidKeyboardRoom';
 import { AppErrorBoundary } from '@/components/AppErrorBoundary';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { registerMutationDefaults } from '@/data/mutationDefaults';
@@ -207,7 +208,9 @@ export default function RootLayout() {
             <StatusBar style="light" />
             <OfflineBanner />
             <RestTimerGate>
-              <RootNavigator />
+              <AndroidKeyboardRoom>
+                <RootNavigator />
+              </AndroidKeyboardRoom>
             </RestTimerGate>
           </AuthProvider>
         </PersistQueryClientProvider>

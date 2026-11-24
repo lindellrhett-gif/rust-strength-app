@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from './Button';
@@ -34,7 +34,7 @@ export function CreateMachineModal({ visible, initialLabel = '', busy, onSubmit,
       {/* Lifts the sheet above the keyboard instead of letting it cover the field. */}
       <KeyboardAvoidingView
         style={styles.backdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
       >
         <SafeAreaView style={styles.sheet}>
           <Text style={text.heading}>New machine</Text>
