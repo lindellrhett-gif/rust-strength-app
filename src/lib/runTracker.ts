@@ -21,6 +21,7 @@
  */
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
+import { Platform } from 'react-native';
 
 import { locationAccess, type LocationAccess } from '@/domain/running/permission';
 import type { IncomingFix } from '@/domain/running/activeRunStore';
@@ -71,7 +72,13 @@ initRunActivity();
  * Activities, only from the foreground. Safe to call again mid-run.
  */
 export async function startRunTracking(): Promise<void> {
-  if (!(await Location.hasStartedLocationUpdatesAsync(RUN_LOCATION_TASK))) await startLocation();
+  // On Android a task can outlive the app (killed mid-run): it is still
+  // registered, but without its foreground service no fixes arrive. Starting
+  // a registered task again only updates it, and restarts both, so Android
+  // always starts it from the open app.
+  if (Platform.OS === 'android' || !(await Location.hasStartedLocationUpdatesAsync(RUN_LOCATION_TASK))) {
+    await startLocation();
+  }
   void startRunActivity();
 }
 
