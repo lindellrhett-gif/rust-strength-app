@@ -1,6 +1,6 @@
 import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Card, Field } from '@/components';
@@ -12,6 +12,7 @@ import {
   useUnblockUser,
 } from '@/data/privacy';
 import { hasAppleSignIn } from '@/domain/socialAuth';
+import { storeWording } from '@/domain/subscription';
 import { LEGAL } from '@/legal/config';
 import { subscriptionsOn } from '@/lib/purchases';
 import { useAuth } from '@/providers/AuthProvider';
@@ -52,7 +53,7 @@ export default function PrivacyCenter() {
       'Delete your account?',
       'This permanently deletes your account and every workout, activity, preset and stat in it. It cannot be undone and we cannot restore it.' +
         (subscriptionsOn
-          ? '\n\nIt doesn’t cancel a Rust Strength Pro subscription: Apple keeps charging until you cancel it in Settings > your name > Subscriptions.'
+          ? `\n\nIt doesn’t cancel a Rust Strength Pro subscription: ${storeWording(Platform.OS).cancel}`
           : '') +
         (usesApple
           ? '\n\nApple will ask you to confirm once more, so we can disconnect Sign in with Apple from the app.'

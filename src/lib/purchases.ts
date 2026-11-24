@@ -4,12 +4,14 @@
  * src/domain/entitlements.ts.
  *
  * Subscriptions are on only with the launch switch (EXPO_PUBLIC_SUBSCRIPTIONS
- * =on) and a key this build can use (EXPO_PUBLIC_REVENUECAT_IOS_KEY):
+ * =on) and a key this build can use (EXPO_PUBLIC_REVENUECAT_IOS_KEY on iOS,
+ * EXPO_PUBLIC_REVENUECAT_ANDROID_KEY on Android):
  *   - a Test Store key (test_) in a development build, to try the paywall
  *     with pretend products before anything is on sale. RevenueCat crashes
  *     any release build that has one, so here it is ignored outside
  *     development, and scripts/check-build-env.js refuses to build with it;
- *   - an App Store key (appl_), once a paid feature exists to sell.
+ *   - the platform's store key (appl_ for the App Store, goog_ for Google
+ *     Play), once a paid feature exists to sell.
  * Until then the SDK is never started, so nothing at all reaches RevenueCat.
  * Once on, the account id (a random UUID) is the RevenueCat customer id, so
  * purchases follow the account across devices.
@@ -26,6 +28,7 @@ import {
   hasSellableFeatures,
   paywallOutcome,
   proStatusFrom,
+  revenueCatKeyFor,
   subscriptionsEnabled,
   type PaywallOutcome,
   type ProStatus,
@@ -37,10 +40,13 @@ import { env } from './env';
 type PurchasesModule = typeof import('react-native-purchases');
 type PurchasesUiModule = typeof import('react-native-purchases-ui');
 
+/** This platform's RevenueCat key: iOS on iOS, Android on Android. */
+const revenueCatKey = revenueCatKeyFor(Platform.OS, { ios: env.revenueCatIosKey, android: env.revenueCatAndroidKey });
+
 export const subscriptionsOn = subscriptionsEnabled({
-  ios: Platform.OS === 'ios',
+  platform: Platform.OS,
   switchOn: env.subscriptionsSwitch,
-  key: env.revenueCatIosKey,
+  key: revenueCatKey,
   devBuild: __DEV__,
   sellable: hasSellableFeatures(),
 });
@@ -80,7 +86,7 @@ export async function identify(userId: string): Promise<void> {
     await Purchases.logIn(userId);
   } else {
     if (__DEV__) await Purchases.setLogLevel(LOG_LEVEL.DEBUG);
-    Purchases.configure({ apiKey: env.revenueCatIosKey!, appUserID: userId });
+    Purchases.configure({ apiKey: revenueCatKey!, appUserID: userId });
   }
   configuredFor = userId;
 }
@@ -133,12 +139,18 @@ export const PURCHASE_HELP_MAILTO = `mailto:${LEGAL.contactEmail}?subject=${enco
   `${LEGAL.appName} Pro purchase help`,
 )}`;
 
+/** Google Play's subscription settings for this app, Android's fallback. */
+export const PLAY_SUBSCRIPTIONS_URL =
+  'https://play.google.com/store/account/subscriptions?package=com.ruststrength.app';
+
 /**
  * RevenueCat's Customer Center: change or cancel the plan, restore, ask for
  * a refund, contact support. Resolves when it closes. If it can't open, a
  * subscriber gets Apple's subscription settings instead; a Lifetime purchase
  * isn't a subscription and isn't listed there, so its owner gets an email to
- * support. Those two resolve as soon as they are shown.
+ * support. Those two resolve as soon as they are shown. RevenueCat's
+ * subscription sheet is iOS only, so on Android a subscriber gets Google
+ * Play's subscriptions page for this app instead.
  */
 export async function openCustomerCenter({ lifetime = false }: { lifetime?: boolean } = {}): Promise<CustomerCenterOutcome> {
   try {
@@ -150,13 +162,17 @@ export async function openCustomerCenter({ lifetime = false }: { lifetime?: bool
       await Linking.openURL(PURCHASE_HELP_MAILTO);
       return 'emailSupport';
     }
+    if (Platform.OS === 'android') {
+      await Linking.openURL(PLAY_SUBSCRIPTIONS_URL);
+      return 'manageSubscriptions';
+    }
     const { default: Purchases } = await load();
     await Purchases.showManageSubscriptions();
     return 'manageSubscriptions';
   }
 }
 
-/** Restores purchases made on this Apple ID, as Apple requires. */
+/** Restores purchases made on this Apple ID or Google account, as the stores require. */
 export async function restore(): Promise<ProStatus> {
   const { default: Purchases } = await load();
   return proStatusFrom(await Purchases.restorePurchases());

@@ -23,6 +23,11 @@ export const env = {
    * signed-in person. The secret key never goes in the app.
    */
   revenueCatIosKey: process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY || null,
+  /**
+   * RevenueCat's public Android SDK key (it starts goog_), public in the
+   * same way. Without it Pro stays off on Android.
+   */
+  revenueCatAndroidKey: process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY || null,
   /** Subscriptions stay off unless this is "on" (see src/lib/purchases.ts). */
   subscriptionsSwitch: process.env.EXPO_PUBLIC_SUBSCRIPTIONS === 'on',
   /**

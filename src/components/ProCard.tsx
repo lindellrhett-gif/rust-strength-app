@@ -1,9 +1,9 @@
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from './Button';
 import { Card } from './Card';
 import { useCustomerCenter, useProStatus, useRestorePurchases, useShowPaywall } from '@/data/subscription';
-import { statusLine } from '@/domain/subscription';
+import { statusLine, storeWording } from '@/domain/subscription';
 import { formatDate } from '@/lib/dates';
 import { colors } from '@/theme/colors';
 import { spacing, text } from '@/theme/typography';
@@ -66,7 +66,7 @@ export function ProCard({ onOpenCustomerCenter }: { onOpenCustomerCenter?: () =>
               onSuccess: (s) =>
                 Alert.alert(
                   s.active ? 'Purchases restored' : 'Nothing to restore',
-                  s.active ? undefined : 'No Rust Strength Pro purchase was found for this Apple ID.',
+                  s.active ? undefined : `No Rust Strength Pro purchase was found for this ${storeWording(Platform.OS).account}.`,
                 ),
               onError: fail('Couldn’t restore purchases'),
             })

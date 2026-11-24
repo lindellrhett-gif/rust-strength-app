@@ -109,6 +109,27 @@ export function statusLine(status: ProStatus, formatDate: (iso: string) => strin
   return `${label} · ${verb} ${formatDate(status.expiresAt)}`;
 }
 
+// --- Store wording -------------------------------------------------------
+
+/**
+ * The words for the store that bills Pro on this platform: Apple on iOS,
+ * Google Play on Android. Used where the app tells someone where a purchase
+ * lives or how to cancel it.
+ */
+export function storeWording(platform: string): { account: string; cancel: string } {
+  if (platform === 'android') {
+    return {
+      account: 'Google account',
+      cancel:
+        'Google Play keeps charging until you cancel it in the Play Store app > your profile > Payments & subscriptions > Subscriptions.',
+    };
+  }
+  return {
+    account: 'Apple ID',
+    cancel: 'Apple keeps charging until you cancel it in Settings > your name > Subscriptions.',
+  };
+}
+
 // --- Paywall ---------------------------------------------------------------
 
 /** How a paywall ended, in the app's terms. */
@@ -134,38 +155,55 @@ export function paywallOutcome(result: string): PaywallOutcome {
 
 /**
  * Which RevenueCat key the build has. A Test Store key (test_) sells
- * pretend products with no App Store involved, for development; RevenueCat's
- * SDK deliberately crashes a release build that uses one (TestFlight counts),
- * so it is only ever used in a development build.
+ * pretend products with no store involved, for development; RevenueCat's
+ * SDK deliberately crashes a release build that uses one (TestFlight and
+ * Play testing tracks count), so it is only ever used in a development build.
+ * An App Store key starts appl_, a Google Play key goog_.
  */
-export type KeyKind = 'none' | 'test-store' | 'app-store' | 'other';
+export type KeyKind = 'none' | 'test-store' | 'app-store' | 'play-store' | 'other';
 
 export function keyKind(key: string | null | undefined): KeyKind {
   if (!key) return 'none';
   if (key.startsWith('test_')) return 'test-store';
   if (key.startsWith('appl_')) return 'app-store';
+  if (key.startsWith('goog_')) return 'play-store';
   return 'other';
+}
+
+/** The store key each platform sells through; any other platform sells nothing. */
+const STORE_KEY: Partial<Record<string, KeyKind>> = { ios: 'app-store', android: 'play-store' };
+
+/**
+ * The RevenueCat key for this platform: the iOS key on iOS, the Android key
+ * on Android, none anywhere else.
+ */
+export function revenueCatKeyFor(
+  platform: string,
+  keys: { ios: string | null | undefined; android: string | null | undefined },
+): string | null {
+  if (platform === 'ios') return keys.ios || null;
+  if (platform === 'android') return keys.android || null;
+  return null;
 }
 
 /**
  * Whether subscriptions are on: the launch switch, a key this build can use,
- * and either something real to sell (App Store key) or a development build
- * on the Test Store, where the paywall can be tried before any feature exists.
+ * and either something real to sell (the platform's own store key) or a
+ * development build on the Test Store, where the paywall can be tried before
+ * any feature exists. A store key for the other platform (an appl_ key in an
+ * Android build) counts as no key.
  */
 export function subscriptionsEnabled(input: {
-  ios: boolean;
+  platform: string;
   switchOn: boolean;
   key: string | null | undefined;
   devBuild: boolean;
   sellable: boolean;
 }): boolean {
-  if (!input.ios || !input.switchOn) return false;
-  switch (keyKind(input.key)) {
-    case 'test-store':
-      return input.devBuild;
-    case 'app-store':
-      return input.sellable;
-    default:
-      return false;
-  }
+  const storeKey = STORE_KEY[input.platform];
+  if (!storeKey || !input.switchOn) return false;
+  const kind = keyKind(input.key);
+  if (kind === 'test-store') return input.devBuild;
+  if (kind === storeKey) return input.sellable;
+  return false;
 }

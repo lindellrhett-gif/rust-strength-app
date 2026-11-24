@@ -1,14 +1,16 @@
 /**
- * When RevenueCat's Customer Center can't open: subscribers get Apple's
- * subscription settings, and Lifetime owners, whose purchase isn't listed
- * there, get an email to support.
+ * When RevenueCat's Customer Center can't open: subscribers get Apple's (on
+ * Android, Google Play's) subscription settings, and Lifetime owners, whose
+ * purchase isn't listed there, get an email to support.
  */
 const mockOpenURL = jest.fn(async () => true);
 const mockShowManage = jest.fn(async () => undefined);
 const mockPresent = jest.fn();
 
-jest.mock('react-native', () => ({ Linking: { openURL: mockOpenURL }, Platform: { OS: 'ios' } }));
-jest.mock('@/lib/env', () => ({ env: { subscriptionsSwitch: 'on', revenueCatIosKey: 'appl_test' } }));
+const mockPlatform = { OS: 'ios' };
+
+jest.mock('react-native', () => ({ Linking: { openURL: mockOpenURL }, Platform: mockPlatform }));
+jest.mock('@/lib/env', () => ({ env: { subscriptionsSwitch: 'on', revenueCatIosKey: 'appl_test', revenueCatAndroidKey: null } }));
 jest.mock('@/domain/subscription', () => ({
   ...jest.requireActual('@/domain/subscription'),
   subscriptionsEnabled: () => true,
@@ -24,9 +26,10 @@ jest.mock('react-native-purchases-ui', () => ({ __esModule: true, default: { pre
 (globalThis as { __DEV__?: boolean }).__DEV__ = false;
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- after the mocks above
-const { openCustomerCenter, PURCHASE_HELP_MAILTO } = require('@/lib/purchases') as typeof import('@/lib/purchases');
+const { openCustomerCenter, PLAY_SUBSCRIPTIONS_URL, PURCHASE_HELP_MAILTO } = require('@/lib/purchases') as typeof import('@/lib/purchases');
 
 beforeEach(() => {
+  mockPlatform.OS = 'ios';
   mockOpenURL.mockClear();
   mockShowManage.mockClear();
   mockPresent.mockReset();
@@ -52,4 +55,13 @@ test('sends a subscriber to Apple’s subscription settings when it can’t open
   await expect(openCustomerCenter()).resolves.toBe('manageSubscriptions');
   expect(mockShowManage).toHaveBeenCalledTimes(1);
   expect(mockOpenURL).not.toHaveBeenCalled();
+});
+
+test('sends an Android subscriber to Google Play’s subscription page, as the Apple sheet is iOS only', async () => {
+  mockPlatform.OS = 'android';
+  mockPresent.mockRejectedValue(new Error('no proxy'));
+  await expect(openCustomerCenter()).resolves.toBe('manageSubscriptions');
+  expect(mockOpenURL).toHaveBeenCalledWith(PLAY_SUBSCRIPTIONS_URL);
+  expect(mockShowManage).not.toHaveBeenCalled();
+  expect(PLAY_SUBSCRIPTIONS_URL).toBe('https://play.google.com/store/account/subscriptions?package=com.ruststrength.app');
 });
