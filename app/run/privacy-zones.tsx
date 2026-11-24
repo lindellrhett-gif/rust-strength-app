@@ -62,7 +62,11 @@ export default function PrivacyZonesScreen() {
       );
       return;
     }
-    const now = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+    // No Google Location Accuracy prompt on Android: see app/run/record.tsx.
+    const now = await Location.getCurrentPositionAsync({
+      accuracy: Location.Accuracy.Balanced,
+      mayShowUserSettingsDialog: false,
+    });
     const point = { lat: now.coords.latitude, lon: now.coords.longitude };
     setDraft(point);
     map.current?.animateCamera({ center: { latitude: point.lat, longitude: point.lon } }, { duration: 400 });

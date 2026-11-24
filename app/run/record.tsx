@@ -144,7 +144,15 @@ export default function RecordRunScreen() {
       })
       .catch(() => undefined);
     Location.watchPositionAsync(
-      { accuracy: Location.Accuracy.BestForNavigation, timeInterval: 1000, distanceInterval: 0 },
+      {
+        accuracy: Location.Accuracy.BestForNavigation,
+        timeInterval: 1000,
+        distanceInterval: 0,
+        // Android: GPS alone is enough for a run. Without this, a phone with
+        // Google's Location Accuracy off shows Google's prompt, and saying no
+        // to it would stop the preview from getting any fix at all.
+        mayShowUserSettingsDialog: false,
+      },
       (l) => setPreview({ lat: l.coords.latitude, lon: l.coords.longitude, accuracy: l.coords.accuracy ?? null }),
     )
       .then((s) => {
