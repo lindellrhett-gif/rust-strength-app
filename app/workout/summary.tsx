@@ -17,6 +17,7 @@ import { formatHold } from '@/domain/loadType';
 import { longestHolds, summarizeSession, summaryHeadline } from '@/domain/workoutSummary';
 import { sessionXp } from '@/domain/xp';
 import { compact, trimWeight } from '@/lib/format';
+import { useHardwareBack } from '@/lib/hardwareBack';
 import { colors } from '@/theme/colors';
 import { radius, spacing, text } from '@/theme/typography';
 
@@ -33,6 +34,8 @@ export default function WorkoutSummaryScreen() {
   const { level, ready: levelReady } = useMyLevel();
 
   const [showSave, setShowSave] = useState(false);
+  // No back arrow or swipe here; Android's back button does what Done does.
+  useHardwareBack(true, () => router.replace('/(tabs)'));
 
   // Timed exercises show their longest hold instead of "0 lb × 1".
   const longestHold = useMemo(() => longestHolds(sets.data ?? []), [sets.data]);

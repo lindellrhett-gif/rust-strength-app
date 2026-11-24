@@ -23,6 +23,7 @@ import {
   type SetEdit,
 } from '@/domain/workoutEdit';
 import { formatTime } from '@/lib/dates';
+import { useHardwareBack } from '@/lib/hardwareBack';
 import { useIsOnline } from '@/lib/network';
 import { colors } from '@/theme/colors';
 import { spacing, text } from '@/theme/typography';
@@ -44,6 +45,9 @@ export default function ReviewWorkout() {
   const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
   const afterFinish = from === 'finish';
   const router = useRouter();
+  // After Finish there is no back swipe or back arrow, and on Android no back
+  // button either: the way on is Save.
+  useHardwareBack(afterFinish);
   const workout = useWorkout(id);
   const sets = useSetsForWorkout(id);
   const profile = useProfile();

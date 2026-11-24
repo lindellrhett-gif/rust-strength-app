@@ -37,6 +37,7 @@ import { cadence } from '@/domain/running/steps';
 import { liveStatsAt, prepareLive } from '@/domain/running/summarize';
 import { formatPaceValue, runUnitFor, toKilograms, toUnit, type RunDistanceUnit } from '@/domain/running/units';
 import { discardActiveRun, finishActiveRun } from '@/lib/activeRun';
+import { useHardwareBack } from '@/lib/hardwareBack';
 import { newId } from '@/lib/ids';
 import { getLocationAccess, requestLocationAccess, startRunTracking } from '@/lib/runTracker';
 import { runStore } from '@/lib/runStore';
@@ -87,6 +88,9 @@ export default function RecordRunScreen() {
   const recorder = run?.meta.recorder ?? initialRecorder;
   const status = recorder.status;
   const underway = status === 'countdown' || status === 'recording' || status === 'paused';
+  // As with the swipe on iOS, Android's back button never leaves a run: once
+  // it has started, the way out is Finish (or Discard).
+  useHardwareBack(status !== 'idle');
   const unit: RunDistanceUnit = run?.meta.unit ?? runUnitFor(profile.data?.unit ?? 'lb');
   const autoPause = run?.meta.autoPause ?? prefs.autoPause;
 
