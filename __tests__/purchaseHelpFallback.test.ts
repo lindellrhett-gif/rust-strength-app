@@ -10,6 +10,7 @@ const mockPresent = jest.fn();
 const mockPlatform = { OS: 'ios' };
 
 jest.mock('react-native', () => ({ Linking: { openURL: mockOpenURL }, Platform: mockPlatform }));
+jest.mock('expo-application', () => ({ applicationId: 'com.ruststrength.app' }));
 jest.mock('@/lib/env', () => ({ env: { subscriptionsSwitch: 'on', revenueCatIosKey: 'appl_test', revenueCatAndroidKey: null } }));
 jest.mock('@/domain/subscription', () => ({
   ...jest.requireActual('@/domain/subscription'),
@@ -26,7 +27,7 @@ jest.mock('react-native-purchases-ui', () => ({ __esModule: true, default: { pre
 (globalThis as { __DEV__?: boolean }).__DEV__ = false;
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- after the mocks above
-const { openCustomerCenter, PLAY_SUBSCRIPTIONS_URL, PURCHASE_HELP_MAILTO } = require('@/lib/purchases') as typeof import('@/lib/purchases');
+const { openCustomerCenter, playSubscriptionsUrl, PURCHASE_HELP_MAILTO } = require('@/lib/purchases') as typeof import('@/lib/purchases');
 
 beforeEach(() => {
   mockPlatform.OS = 'ios';
@@ -61,7 +62,12 @@ test('sends an Android subscriber to Google Play’s subscription page, as the A
   mockPlatform.OS = 'android';
   mockPresent.mockRejectedValue(new Error('no proxy'));
   await expect(openCustomerCenter()).resolves.toBe('manageSubscriptions');
-  expect(mockOpenURL).toHaveBeenCalledWith(PLAY_SUBSCRIPTIONS_URL);
+  expect(mockOpenURL).toHaveBeenCalledWith('https://play.google.com/store/account/subscriptions?package=com.ruststrength.app');
   expect(mockShowManage).not.toHaveBeenCalled();
-  expect(PLAY_SUBSCRIPTIONS_URL).toBe('https://play.google.com/store/account/subscriptions?package=com.ruststrength.app');
+});
+
+test('opens the dev app’s own Play subscriptions page', () => {
+  expect(playSubscriptionsUrl('com.ruststrength.app.dev')).toBe(
+    'https://play.google.com/store/account/subscriptions?package=com.ruststrength.app.dev',
+  );
 });

@@ -20,6 +20,7 @@
  * manage their plan in RevenueCat's Customer Center. Both SDKs load on first
  * use, so an older build without them reports that it needs updating.
  */
+import { applicationId } from 'expo-application';
 import { Linking, Platform } from 'react-native';
 import type { CustomerInfo } from 'react-native-purchases';
 
@@ -139,9 +140,16 @@ export const PURCHASE_HELP_MAILTO = `mailto:${LEGAL.contactEmail}?subject=${enco
   `${LEGAL.appName} Pro purchase help`,
 )}`;
 
-/** Google Play's subscription settings for this app, Android's fallback. */
-export const PLAY_SUBSCRIPTIONS_URL =
-  'https://play.google.com/store/account/subscriptions?package=com.ruststrength.app';
+/**
+ * Google Play's subscription settings for this app, Android's fallback: the
+ * installed app's package, so the dev app (com.ruststrength.app.dev) opens
+ * its own.
+ */
+export function playSubscriptionsUrl(packageName: string | null = applicationId): string {
+  return `https://play.google.com/store/account/subscriptions?package=${encodeURIComponent(
+    packageName ?? 'com.ruststrength.app',
+  )}`;
+}
 
 /**
  * RevenueCat's Customer Center: change or cancel the plan, restore, ask for
@@ -163,7 +171,7 @@ export async function openCustomerCenter({ lifetime = false }: { lifetime?: bool
       return 'emailSupport';
     }
     if (Platform.OS === 'android') {
-      await Linking.openURL(PLAY_SUBSCRIPTIONS_URL);
+      await Linking.openURL(playSubscriptionsUrl());
       return 'manageSubscriptions';
     }
     const { default: Purchases } = await load();
