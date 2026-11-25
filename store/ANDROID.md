@@ -36,34 +36,48 @@ WAKE_LOCK, launcher badge permissions and Firebase messaging's
 `c2dm.permission.RECEIVE` (expo-notifications; the app never asks for a push
 token). SYSTEM_ALERT_WINDOW appears in debug builds only.
 
-## Accounts and keys still needed
+## Accounts and keys (set up November 24-25, 2026)
 
-1. **Google Play Console** for Bluestem Software LLC (organisation account:
-   D-U-N-S number, the one-time fee, identity verification). Create the app
-   `com.ruststrength.app`. Turn on Play App Signing.
-2. **Signing.** The first EAS Android build offers to create an upload
-   keystore on EAS. Note both SHA-1s afterwards: the upload key (from EAS) and
-   the app signing key (from Play Console > App integrity). The dev app
-   (`com.ruststrength.app.dev`) has its own.
-3. **Google Maps key.** Google Cloud project > enable "Maps SDK for Android" >
-   API key restricted to Android apps: `com.ruststrength.app` and
-   `com.ruststrength.app.dev`, each with its SHA-1s. Set
-   `GOOGLE_MAPS_ANDROID_API_KEY` in the EAS `preview` and `production`
-   environments.
-4. **Google sign-in.** In the Google Cloud project Supabase's Google provider
-   uses: an OAuth client of type **Web** (reuse one if it exists) and an
-   **Android** client per package and SHA-1 (upload, Play signing, dev). Add
-   the web client id to Supabase > Auth > Google > Client IDs (keep the iOS
-   ones). Set `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` on EAS.
-5. **RevenueCat Android.** Add a Google Play app in RevenueCat, connect it
-   with a Play service account (JSON key, given financial and order access in
-   Play Console), create the monthly, yearly and Lifetime products in Play
-   Console (subscriptions with a one-month free trial base plan offer;
-   Lifetime as an in-app product), attach them to `rust_strength_pro` and the
-   offering, then set `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` (`goog_…`) on EAS.
-   RevenueCat's paywall and Customer Center need checking on Android.
-6. **eas.json.** `submit.production.android` (service account key path,
-   track) once the Play Console app exists. Not added yet.
+Done:
+1. **Google Play Console** (Bluestem Software LLC): app `com.ruststrength.app`
+   with Play App Signing. Internal testing is live with versionCode 2 (1.2.1)
+   for the "Rust Strength testers" list. A merchant account is set up.
+2. **Signing.** The upload keystore is on EAS. Both SHA-1s (upload key, and
+   Play's app signing key from Play Console > Test and release > App
+   integrity) are on the Maps key and the Android OAuth clients.
+3. **Google Maps key** in the Google Cloud project `rust-strength`: Maps SDK
+   for Android only, restricted to `com.ruststrength.app` with both SHA-1s.
+   `GOOGLE_MAPS_ANDROID_API_KEY` is set (sensitive) for EAS `preview` and
+   `production`.
+4. **Google sign-in.** A Web OAuth client plus Android clients for the upload
+   and Play signing keys. The web client id is in Supabase > Auth > Google >
+   Client IDs, next to the iOS ones. `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` is set
+   for `preview` and `production`.
+5. **Play products.** Subscription `com.ruststrength.app.pro` with base plans
+   `monthly` ($5.99, backwards compatible) and `yearly` ($44.99). Each has a
+   one-month free trial offer (`monthly-free-trial`, `yearly-free-trial`) for
+   new customers who never had this subscription. One-time product
+   `com.ruststrength.app.pro.lifetime` ($89.99, purchase option `lifetime`).
+   All are active in every region.
+6. **RevenueCat.** The Play app is connected through the `revenuecat-play`
+   service account and shows valid credentials. The three products are
+   imported, attached to `rust_strength_pro`, and in the `default` offering's
+   `$rc_monthly`, `$rc_annual` and `$rc_lifetime` packages.
+   `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` is set, plaintext, for `production`
+   only, the same as the iOS key, so preview builds have no Pro.
+
+Still to do:
+- A new production build. The uploaded versionCode 2 was built before these
+  keys existed, so it has no maps, Google sign-in or Pro.
+- Check RevenueCat's paywall and Customer Center on Android with a license
+  tester (Play Console > Settings > License testing), including the trial.
+- Optional: RevenueCat > the Play app > Google developer notifications (a
+  Pub/Sub topic) so renewals and cancellations arrive in real time.
+- A payout bank account in Play Console's payments profile.
+- `eas.json` `submit.production.android` (service account key, track), if
+  uploads should go through `eas submit`. Not added.
+- A dev-app (`com.ruststrength.app.dev`) Maps key restriction and OAuth
+  client, if Android dev builds need maps or Google sign-in.
 
 ## Google Play declarations
 
@@ -127,8 +141,8 @@ and food entry were deleted afterwards.
 
 ## Not verified yet
 
-- No EAS build yet; the first one creates the upload keystore on EAS.
-- Google sign-in, Pro and real maps, which need the keys above.
+- Google sign-in, Pro and real maps: the keys are set, but no build has
+  them yet.
 - On a real phone: GPS while running (the emulator's fake track has no
   speed, so it auto-paused), spoken splits with the screen locked.
 - Keyboard on full-screen sheets and screens on Android (the small sheets
