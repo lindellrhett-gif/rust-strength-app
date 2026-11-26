@@ -361,16 +361,18 @@ not need to contact us, and you do not need to ask permission.</p>
 </ul>
 
 <p><strong>Deleting your account does not cancel a ${escapeHtml(LEGAL.appName)}
-Pro subscription.</strong> Cancel it first in your iPhone's Settings (your name
-&rarr; Subscriptions), or Apple will keep charging you.</p>
+Pro subscription.</strong> Cancel it first where you bought it, or the store
+will keep charging you: on an iPhone, in Settings (your name &rarr;
+Subscriptions); on Android, in the Google Play Store app (your profile picture
+&rarr; Payments &amp; subscriptions &rarr; Subscriptions).</p>
 
 <h2>What may be kept, and for how long</h2>
 <ul>
   <li><strong>Routine server logs</strong> held by our hosting provider, which
   may contain an IP address. These expire on their own, under the provider's
   retention schedule.</li>
-  <li><strong>Apple's record of your purchases</strong>, which Apple keeps under
-  its own privacy policy.</li>
+  <li><strong>Apple's or Google's record of your purchases</strong>, which each
+  keeps under its own privacy policy.</li>
 </ul>
 <p>Backups are overwritten on a rolling cycle, so a copy of deleted data may
 persist in backup storage for a short period before being cycled out.</p>
