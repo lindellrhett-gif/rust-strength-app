@@ -50,41 +50,53 @@ Where an answer depends on something not yet decided, it is marked **Decide**.
 **Does your app collect or share any of the required user data types?** Yes.
 **Is all collected data encrypted in transit?** Yes (HTTPS to Supabase,
 RevenueCat and Open Food Facts).
-**Do you provide a way for users to request that their data is deleted?** Yes,
-in the app (Profile > Privacy & legal > Delete account). Play also requires a
-**web link** where someone can ask for deletion without the app:
+**Account creation:** Username and password, and OAuth (Sign in with Google).
+Accounts created outside the app: No.
+**Account deletion link:**
 `https://bluestemsoftware.com/rust-strength/delete-account.html` (how to delete
 in the app, or by emailing support, and what is deleted and kept).
+**Can users ask for some of their data to be deleted?** Yes: single workouts,
+sets, runs, routes, activities and food entries can be deleted in the app.
 
-Data types (for every one: **Collected: yes. Shared: no**, since Supabase and
-RevenueCat process it for us as service providers. **Processed ephemerally:
-no. Purpose: App functionality** only, plus Account management where noted):
+A filled-in copy of Play's CSV export with these answers was made on November
+26, 2026 (Data safety > Import).
 
-| Play category | Data type | Required or optional | What it is |
-|---|---|---|---|
-| Location | Precise location | Optional | A recorded run's route, and privacy zones |
-| Personal info | Email address | Required | Sign-in and password reset (Account management too) |
-| Personal info | User IDs | Required | Account id and username (Account management too) |
-| Health and fitness | Health info | Optional | Bodyweight, food diary, water, weigh-ins, nutrition goals, and the goal calculator's height, birth year, sex and activity level |
-| Health and fitness | Fitness info | Required | Workouts, sets, activities, runs, distance, calories; steps only if shared |
-| Financial info | Purchase history | Optional | Which Pro plan was bought, when, and whether it renews (via RevenueCat) |
-| App activity | Other user-generated content | Optional | Usernames, display names, names of exercises, machines, presets, foods, recipes and meals, day notes, reactions, reports |
+Data types (for every one: **Collected: yes. Shared: no**, since Supabase,
+RevenueCat and Google process it as service providers. **Processed
+ephemerally: no**):
 
-Leave unticked, with the reason:
+| Play category | Data type | Required or optional | Purposes | What it is |
+|---|---|---|---|---|
+| Personal info | Name | Optional | App functionality | Display names (Play counts a nickname as a name). The name Google sign-in sends is deleted before it is saved |
+| Personal info | Email address | Required | App functionality, Account management | Sign-in and password reset |
+| Personal info | User IDs | Required | App functionality, Account management | Account id and username; RevenueCat gets the account id |
+| Financial info | Purchase history | Required | App functionality, Analytics | Which Pro plan was bought, when, and whether it renews. RevenueCat's guidance says Required, App functionality and Analytics |
+| Location | Precise location | Optional | App functionality | A recorded run's route, and privacy zones |
+| Health and fitness | Health info | Optional | App functionality | Bodyweight, food diary, water, weigh-ins, nutrition goals, and the goal calculator's height, birth year, sex and activity level |
+| Health and fitness | Fitness info | Required | App functionality | Workouts, sets, activities, runs, distance, calories |
+| App activity | Other user-generated content | Optional | App functionality | Names of exercises, machines, presets, foods, recipes and meals, day notes, reactions, reports |
+| App activity | App interactions | Required | App functionality, Analytics | Google Maps SDK: map pan and zoom events |
+| App info and performance | Crash logs | Required | App functionality, Analytics | Google Maps SDK: crashes inside the SDK |
+| App info and performance | Diagnostics | Required | App functionality, Analytics | Google Maps SDK: device model, OS and SDK version |
+| Device or other IDs | Device or other IDs | Required | App functionality, Analytics | Google Maps SDK: its own pseudonymous id for counting daily users |
 
-- Name: Google sign-in sends a name and photo link, which the app deletes
-  before they are saved (Privacy Policy, section 1). **Decide** whether that
-  counts as "processed ephemerally" (then it can be left out, as on iOS).
-- Device or other IDs: no advertising id (the merged manifest has no AD_ID
-  permission), no push token.
-- App info and performance (crash logs, diagnostics): none collected.
+The last four come from Google's Maps SDK for Android data disclosure page
+(checked November 26, 2026), not from the app's own code, which has no
+analytics or crash reporting. They are Android only. **Judgement call:**
+Google uses this data to improve its own services, so "Shared" could be argued
+too; Collected matches how most apps answer for Google's SDKs.
+
+Leave unticked:
+- Approximate location: the Maps SDK collects IP addresses for usage counts,
+  not to locate anyone.
 - Photos and videos: the barcode scanner reads the camera on the phone only.
-- Search history, messages, contacts, calendar, files: none.
+- Search history: friend and food searches are not saved. Barcode lookups
+  (Open Food Facts) and recipe imports are fetched from the phone when the
+  user asks, which Play exempts from sharing.
+- Messages, contacts, calendar, files, audio, web browsing: none.
 
-**SDKs to check before submitting:** Google Maps SDK (once the Maps key is on)
-and Google Play services sign-in each have Google's own data-safety guidance;
-RevenueCat publishes a Play data-safety page too. If either says it collects
-something the table above leaves out (for example diagnostics), add it.
+**Privacy Policy:** it describes Apple Maps; for Android it also needs to say
+Google Maps receives the above (store/ANDROID.md, Legal documents).
 
 ## 7. Advertising ID
 
