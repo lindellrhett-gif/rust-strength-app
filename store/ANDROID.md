@@ -40,8 +40,9 @@ token). SYSTEM_ALERT_WINDOW appears in debug builds only.
 
 Done:
 1. **Google Play Console** (Bluestem Software LLC): app `com.ruststrength.app`
-   with Play App Signing. Internal testing is live with versionCode 2 (1.2.1)
-   for the "Rust Strength testers" list. A merchant account is set up.
+   with Play App Signing. Internal testing is live with versionCode 3 (1.2.1,
+   the first build with the keys below) for the "Rust Strength testers" list.
+   A merchant account is set up.
 2. **Signing.** The upload keystore is on EAS. Both SHA-1s (upload key, and
    Play's app signing key from Play Console > Test and release > App
    integrity) are on the Maps key and the Android OAuth clients.
@@ -67,8 +68,8 @@ Done:
    only, the same as the iOS key, so preview builds have no Pro.
 
 Still to do:
-- A new production build. The uploaded versionCode 2 was built before these
-  keys existed, so it has no maps, Google sign-in or Pro.
+- Check maps, Google sign-in and Pro on a phone with versionCode 3 (the AAB
+  was checked: it has the RevenueCat key, the web client id and the Maps key).
 - Check RevenueCat's paywall and Customer Center on Android with a license
   tester (Play Console > Settings > License testing), including the trial.
 - Optional: RevenueCat > the Play app > Google developer notifications (a
@@ -141,8 +142,8 @@ and food entry were deleted afterwards.
 
 ## Not verified yet
 
-- Google sign-in, Pro and real maps: the keys are set, but no build has
-  them yet.
+- Google sign-in, Pro and real maps: in versionCode 3, not yet tried on a
+  phone.
 - On a real phone: GPS while running (the emulator's fake track has no
   speed, so it auto-paused), spoken splits with the screen locked.
 - Keyboard on full-screen sheets and screens on Android (the small sheets
