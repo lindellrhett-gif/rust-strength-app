@@ -419,5 +419,5 @@ AI tools let me move faster; owning the design and verifying the output is what
 makes the result reliable. I'm happy to walk through any part of the code.
 
 **Links:** [Portfolio](https://lindellrhett-gif.github.io/) ·
-[Support and legal pages](https://lindellrhett-gif.github.io/rust-strength/) ·
+[Support and legal pages](https://bluestemsoftware.com/rust-strength/) ·
 [GitHub](https://github.com/lindellrhett-gif)

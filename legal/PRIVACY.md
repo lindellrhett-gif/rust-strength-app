@@ -52,7 +52,7 @@ While a run records, and while the rest timer runs between sets, the app shows i
 
 ## 2. Health and fitness information
 
-Training data, bodyweight, calories burned, step counts, and everything in the food diary (what you eat and drink, weigh-ins, nutrition goals and the goal calculator's inputs) are **health-related information**. Some state laws — including Washington's My Health My Data Act — treat this category as especially sensitive. Our Consumer Health Data Privacy Policy sets out, on its own, what health data we collect, where it comes from, who receives it and how to use your rights: https://lindellrhett-gif.github.io/rust-strength/health-data.html The routes of runs you record are precise location information, and can show where you live or spend your time. Only you can see a run's full route. Friends see a trimmed outline only if you choose to share a run's map (see Section 4).
+Training data, bodyweight, calories burned, step counts, and everything in the food diary (what you eat and drink, weigh-ins, nutrition goals and the goal calculator's inputs) are **health-related information**. Some state laws — including Washington's My Health My Data Act — treat this category as especially sensitive. Our Consumer Health Data Privacy Policy sets out, on its own, what health data we collect, where it comes from, who receives it and how to use your rights: https://bluestemsoftware.com/rust-strength/health-data.html The routes of runs you record are precise location information, and can show where you live or spend your time. Only you can see a run's full route. Friends see a trimmed outline only if you choose to share a run's map (see Section 4).
 
 We use it only to run the features you see: showing your history, estimating your one-rep max, suggesting your next weight, recording your runs, calculating your stats and trophies, and keeping your food diary, its totals, goals and reports.
 
@@ -232,7 +232,7 @@ We handle your information under the Personal Information Protection and Electro
 - **Complaints:** email us first. You can also complain to the Office of the Privacy Commissioner of Canada (https://www.priv.gc.ca) or, in Quebec, the Commission d'accès à l'information (https://www.cai.gouv.qc.ca).
 - **Age:** you must be at least 14 to use the app in Canada, because Quebec's law requires a parent's consent to collect information from a child under 14.
 - **Breaches:** if a breach creates a real risk of significant harm to you (or, in Quebec, a risk of serious injury), we will tell you and the Commissioner or the Commission.
-- **In French:** this policy and the Terms are also available in French: https://lindellrhett-gif.github.io/rust-strength/confidentialite.html and https://lindellrhett-gif.github.io/rust-strength/conditions.html, and in the app under **Profile → Privacy & legal**.
+- **In French:** this policy and the Terms are also available in French: https://bluestemsoftware.com/rust-strength/confidentialite.html and https://bluestemsoftware.com/rust-strength/conditions.html, and in the app under **Profile → Privacy & legal**.
 
 ### United Kingdom, European Union, Iceland, Liechtenstein and Norway
 

@@ -137,9 +137,9 @@ Rust Strength is a training log, not medical or professional coaching advice. It
 
 Calories and nutrients come from food labels, food databases and what you type in, and can be wrong. The calorie goal is an estimate, not a diet plan or nutrition advice. Talk to a doctor or registered dietitian before changing how you eat. Weight-loss goals are offered only to adults, going by the birth year you enter.
 
-Privacy Policy: https://lindellrhett-gif.github.io/rust-strength/privacy.html
-Terms of Use: https://lindellrhett-gif.github.io/rust-strength/terms.html
-Consumer Health Data Privacy Policy: https://lindellrhett-gif.github.io/rust-strength/health-data.html
+Privacy Policy: https://bluestemsoftware.com/rust-strength/privacy.html
+Terms of Use: https://bluestemsoftware.com/rust-strength/terms.html
+Consumer Health Data Privacy Policy: https://bluestemsoftware.com/rust-strength/health-data.html
 ```
 
 `3,988 characters of 4,000`. App Review Guideline 3.1.2 wants a
@@ -192,8 +192,8 @@ IMPORTANT
 
 Rust Strength is a training log, not medical or professional coaching advice. It suggests weights from the numbers you give it and knows nothing about your health, injuries or experience. Warm up, use your own judgement, and stop if something hurts. Be aware of your surroundings when you run. Talk to a doctor before starting a new training programme.
 
-Privacy Policy: https://lindellrhett-gif.github.io/rust-strength/privacy.html
-Terms of Service: https://lindellrhett-gif.github.io/rust-strength/terms.html
+Privacy Policy: https://bluestemsoftware.com/rust-strength/privacy.html
+Terms of Service: https://bluestemsoftware.com/rust-strength/terms.html
 ```
 
 `3,424 characters of 4,000`
@@ -202,9 +202,9 @@ Terms of Service: https://lindellrhett-gif.github.io/rust-strength/terms.html
 
 | Field | Value |
 | --- | --- |
-| Support URL (required) | `https://lindellrhett-gif.github.io/rust-strength/support.html` |
-| Marketing URL (optional) | `https://lindellrhett-gif.github.io/rust-strength/` |
-| Privacy Policy URL (required) | `https://lindellrhett-gif.github.io/rust-strength/privacy.html` |
+| Support URL (required) | `https://bluestemsoftware.com/rust-strength/support.html` |
+| Marketing URL (optional) | `https://bluestemsoftware.com/rust-strength/` |
+| Privacy Policy URL (required) | `https://bluestemsoftware.com/rust-strength/privacy.html` |
 
 ## Category
 
@@ -334,7 +334,7 @@ Leave everything else unticked. The ones most likely to tempt a wrong answer:
 - **Other Financial Info, Payment Info:** no. Apple takes the payment; the app
   and RevenueCat see which plan was bought, not how it was paid for.
 
-**Privacy Policy URL:** `https://lindellrhett-gif.github.io/rust-strength/privacy.html`
+**Privacy Policy URL:** `https://bluestemsoftware.com/rust-strength/privacy.html`
 
 If the app ever adds analytics, crash reporting, advertising, or real push
 notifications, or uses location for anything beyond recording runs, this

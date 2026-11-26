@@ -65,7 +65,7 @@ Test Store key to any EAS environment.**
       (`$rc_monthly`), Annual (`$rc_annual`) and Lifetime (`$rc_lifetime`).
    3. Design a paywall for that offering. In the paywall editor, turn on
       **Restore purchases** and add links to the **Terms of Use**
-      (`https://lindellrhett-gif.github.io/rust-strength/terms.html`) and
+      (`https://bluestemsoftware.com/rust-strength/terms.html`) and
       **Privacy Policy** (`…/privacy.html`). Apple requires them on a
       subscription screen. With the free trial, the paywall must also say
       plainly how long the trial is and what it costs after (for example

@@ -151,7 +151,7 @@ Nous pouvons mettre à jour les présentes Conditions. Si la modification est im
 
 Si une disposition est inapplicable, les autres demeurent en vigueur. Le fait que nous n’appliquions pas une disposition ne constitue pas une renonciation à celle-ci. Les présentes Conditions, avec la Politique de confidentialité, constituent l’intégralité de l’entente entre nous.
 
-**Langues.** Les présentes Conditions et la Politique de confidentialité sont offertes en français et en anglais (version anglaise : https://lindellrhett-gif.github.io/rust-strength/terms.html et https://lindellrhett-gif.github.io/rust-strength/privacy.html, et dans l’Application sous **Profile → Privacy & legal**). Les deux versions ont la même valeur juridique. Vous pouvez lire l’une ou l’autre avant de donner votre accord.
+**Langues.** Les présentes Conditions et la Politique de confidentialité sont offertes en français et en anglais (version anglaise : https://bluestemsoftware.com/rust-strength/terms.html et https://bluestemsoftware.com/rust-strength/privacy.html, et dans l’Application sous **Profile → Privacy & legal**). Les deux versions ont la même valeur juridique. Vous pouvez lire l’une ou l’autre avant de donner votre accord.
 
 ## 19. Nous joindre
 

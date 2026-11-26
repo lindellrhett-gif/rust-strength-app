@@ -11,7 +11,7 @@ Where an answer depends on something not yet decided, it is marked **Decide**.
 
 ## 1. Privacy policy
 
-- URL: `https://lindellrhett-gif.github.io/rust-strength/privacy.html`
+- URL: `https://bluestemsoftware.com/rust-strength/privacy.html`
 
 ## 2. Ads
 
@@ -52,9 +52,9 @@ Where an answer depends on something not yet decided, it is marked **Decide**.
 RevenueCat and Open Food Facts).
 **Do you provide a way for users to request that their data is deleted?** Yes,
 in the app (Profile > Privacy & legal > Delete account). Play also requires a
-**web link** where someone can ask for deletion without the app. **Decide:**
-there isn't one yet; a short page on the GitHub Pages site saying how to
-delete in the app, or to email support, would do.
+**web link** where someone can ask for deletion without the app:
+`https://bluestemsoftware.com/rust-strength/delete-account.html` (how to delete
+in the app, or by emailing support, and what is deleted and kept).
 
 Data types (for every one: **Collected: yes. Shared: no**, since Supabase and
 RevenueCat process it for us as service providers. **Processed ephemerally:
@@ -108,7 +108,7 @@ something the table above leaves out (for example diagnostics), add it.
 ## 11. App-level trader status and Terms of Service
 
 - Trader status applies to this app: **Yes** (Bluestem Software LLC).
-- Terms of Service link: `https://lindellrhett-gif.github.io/rust-strength/terms.html`
+- Terms of Service link: `https://bluestemsoftware.com/rust-strength/terms.html`
 
 ## After the first app bundle is uploaded
 

@@ -56,22 +56,22 @@ export const LEGAL = {
    * Public URLs. Apple requires a privacy policy reachable from the App Store
    * listing itself, not only inside the app.
    */
-  privacyPolicyUrl: 'https://lindellrhett-gif.github.io/rust-strength/privacy.html',
-  termsUrl: 'https://lindellrhett-gif.github.io/rust-strength/terms.html',
+  privacyPolicyUrl: 'https://bluestemsoftware.com/rust-strength/privacy.html',
+  termsUrl: 'https://bluestemsoftware.com/rust-strength/terms.html',
   /**
    * The Consumer Health Data Privacy Policy, linked on its own from the site's
    * homepage, the App Store description and Privacy & legal in the app.
    */
-  healthDataPolicyUrl: 'https://lindellrhett-gif.github.io/rust-strength/health-data.html',
+  healthDataPolicyUrl: 'https://bluestemsoftware.com/rust-strength/health-data.html',
   /** The French translations, for Quebec (Charter of the French language, s 55). */
-  termsFrUrl: 'https://lindellrhett-gif.github.io/rust-strength/conditions.html',
-  privacyFrUrl: 'https://lindellrhett-gif.github.io/rust-strength/confidentialite.html',
+  termsFrUrl: 'https://bluestemsoftware.com/rust-strength/conditions.html',
+  privacyFrUrl: 'https://bluestemsoftware.com/rust-strength/confidentialite.html',
   /**
    * Where the sign-up confirmation link lands. Must also be listed under
    * Supabase → Authentication → URL Configuration → Redirect URLs, or Supabase
    * ignores it and falls back to the Site URL.
    */
-  emailConfirmedUrl: 'https://lindellrhett-gif.github.io/rust-strength/email-confirmed.html',
+  emailConfirmedUrl: 'https://bluestemsoftware.com/rust-strength/email-confirmed.html',
 
   // --- Settled by the decisions already made -------------------------------
 

@@ -458,10 +458,20 @@ fs.writeFileSync(
   ),
 );
 
-// The published site lives in its own PUBLIC repo so this app repo can stay
-// private (GitHub Pages is only free on public repos). If that folder is
-// checked out next to this one, keep it in sync automatically.
-const SITE_REPO = process.env.SITE_DIR || path.join(ROOT, '..', 'rust-strength-site');
+// The published site is the rust-strength/ folder of the Bluestem Software
+// website (bluestemsoftware.com), a PUBLIC repo, so this app repo can stay
+// private (GitHub Pages is only free on public repos). If that repo is checked
+// out in one of the usual places, keep its folder in sync automatically. The
+// old lindellrhett-gif.github.io/rust-strength site only redirects now, so the
+// script no longer writes to it.
+const SITE_CANDIDATES = [
+  path.join(ROOT, '..', 'bluestem-software'),
+  path.join(ROOT, '..', '..', 'Lindell Labs', 'website'),
+];
+const siteRoot = SITE_CANDIDATES.find((dir) => fs.existsSync(path.join(dir, 'CNAME')));
+const SITE_REPO =
+  process.env.SITE_DIR ||
+  (siteRoot ? path.join(siteRoot, 'rust-strength') : path.join(ROOT, '..', 'bluestem-software', 'rust-strength'));
 
 // Copy the app icon so the site has a favicon and header mark.
 const icon = path.join(ROOT, 'assets', 'icon.png');

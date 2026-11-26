@@ -2,7 +2,7 @@
 
 **Last updated: November 23, 2026**
 
-This policy covers the health information Rust Strength handles: what it is, where it comes from, why we have it, who else receives it, and how to see it, delete it or stop it. It is written for Washington's My Health My Data Act and similar state laws, and it applies to everyone who uses the app. Our Privacy Policy covers everything else: https://lindellrhett-gif.github.io/rust-strength/privacy.html
+This policy covers the health information Rust Strength handles: what it is, where it comes from, why we have it, who else receives it, and how to see it, delete it or stop it. It is written for Washington's My Health My Data Act and similar state laws, and it applies to everyone who uses the app. Our Privacy Policy covers everything else: https://bluestemsoftware.com/rust-strength/privacy.html
 
 Rust Strength is operated by Bluestem Software LLC ("we", "us"). We do not sell health data, we do not use it for advertising, and we do not share it with any affiliate.
 

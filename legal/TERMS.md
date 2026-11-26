@@ -151,7 +151,7 @@ We may update these Terms. If the change is material we will update the date abo
 
 If any provision is unenforceable, the rest stays in force. Our not enforcing a provision is not a waiver of it. These Terms, with the Privacy Policy, are the whole agreement between us.
 
-**Languages.** These Terms and the Privacy Policy are available in English and in French (https://lindellrhett-gif.github.io/rust-strength/conditions.html and https://lindellrhett-gif.github.io/rust-strength/confidentialite.html, and in the App under **Profile → Privacy & legal**). Both versions are equally valid. You can read either before you agree.
+**Languages.** These Terms and the Privacy Policy are available in English and in French (https://bluestemsoftware.com/rust-strength/conditions.html and https://bluestemsoftware.com/rust-strength/confidentialite.html, and in the App under **Profile → Privacy & legal**). Both versions are equally valid. You can read either before you agree.
 
 ## 19. Contact
 
