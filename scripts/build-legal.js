@@ -377,6 +377,19 @@ Subscriptions); on Android, in the Google Play Store app (your profile picture
 <p>Backups are overwritten on a rolling cycle, so a copy of deleted data may
 persist in backup storage for a short period before being cycled out.</p>
 
+<h2>Delete some of your data and keep your account</h2>
+<ul>
+  <li><strong>In the app:</strong> open a workout, a run (then Edit), a saved
+  route, a food diary entry, or one of your own foods or recipes, and tap its
+  Delete button. Single sets, and presets in the Presets list, can be deleted
+  the same way. Deleted items are removed from your account straight away.</li>
+  <li><strong>By email:</strong> to have other data deleted, email
+  <a href="mailto:${escapeHtml(LEGAL.contactEmail)}?subject=Data%20deletion%20request">${escapeHtml(LEGAL.contactEmail)}</a>
+  from the address on your account with the subject &ldquo;Data deletion
+  request&rdquo;, saying what you want deleted. We will verify you own the
+  address and delete it within <strong>30 days</strong>.</li>
+</ul>
+
 <h2>Export instead</h2>
 <p>If you want a copy of your data before deleting it, use
 <strong>Profile → Privacy &amp; legal → Download my data</strong> first. Deletion
@@ -490,6 +503,8 @@ if (unresolved) {
   console.log('Not syncing the published site: src/legal/config.ts still has placeholders.');
 } else if (fs.existsSync(SITE_REPO)) {
   for (const f of fs.readdirSync(docs)) {
+    // The Bluestem site has its own .nojekyll at its root.
+    if (f === '.nojekyll') continue;
     fs.copyFileSync(path.join(docs, f), path.join(SITE_REPO, f));
   }
   console.log('Synced the published site at', SITE_REPO);
