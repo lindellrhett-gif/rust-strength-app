@@ -100,7 +100,12 @@ Google Maps receives the above (store/ANDROID.md, Legal documents).
 
 ## 7. Advertising ID
 
-- Does your app use advertising ID? **No.**
+- Does your app use advertising ID? **No.** Checked in the versionCode 3 AAB
+  (November 26, 2026): the manifest has no `com.google.android.gms.permission.AD_ID`.
+  RevenueCat's SDK includes Google's AdvertisingIdClient, but only reads it
+  when the app calls `collectDeviceIdentifiers()`, which it never does. Without
+  the permission Android 13+ returns zeros anyway. If an ads or attribution
+  SDK is ever added, this answer changes.
 
 ## 8. Government apps
 
