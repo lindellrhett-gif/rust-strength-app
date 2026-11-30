@@ -18,9 +18,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components';
 import { RunMap } from '@/components/RunMap';
 import { SelectSheet } from '@/components/SelectSheet';
+import { useActivityTotals } from '@/data/activities';
 import { useProfile } from '@/data/profile';
 import { useSavedRoute, useSavedRoutes } from '@/data/routes';
 import { DEFAULT_RUN_PREFERENCES, useRunPreferences, useSaveRun } from '@/data/runs';
+import { useAllTimeTotals } from '@/data/stats';
 import { formatClock } from '@/domain/duration';
 import { gpsQuality, liveRefreshMs, routeSegments, type GpsQuality } from '@/domain/running/display';
 import type { LatLon } from '@/domain/running/geo';
@@ -38,6 +40,7 @@ import { liveStatsAt, prepareLive } from '@/domain/running/summarize';
 import { formatPaceValue, runUnitFor, toKilograms, toUnit, type RunDistanceUnit } from '@/domain/running/units';
 import { discardActiveRun, finishActiveRun } from '@/lib/activeRun';
 import { newId } from '@/lib/ids';
+import { maybeAskForRating } from '@/lib/ratingPrompt';
 import { getLocationAccess, requestLocationAccess, startRunTracking } from '@/lib/runTracker';
 import { runStore } from '@/lib/runStore';
 import { getStepAccess, requestStepAccess, stepsDuring } from '@/lib/steps';
@@ -83,6 +86,8 @@ export default function RecordRunScreen() {
   const appActive = useAppActive();
   const run = useActiveRun({ paused: !appActive });
   const save = useSaveRun();
+  const workoutTotals = useAllTimeTotals();
+  const activityTotals = useActivityTotals();
 
   const recorder = run?.meta.recorder ?? initialRecorder;
   const status = recorder.status;
@@ -316,6 +321,10 @@ export default function RecordRunScreen() {
       announce('Run finished');
       save.mutate(outcome.input);
       router.replace(`/run/${outcome.runId}`);
+      // A finished run is a good moment to ask for a rating; this one counts too.
+      const totalSessions =
+        (workoutTotals.data?.totalWorkouts ?? 0) + (activityTotals.data?.totalActivities ?? 0) + 1;
+      void maybeAskForRating({ kind: 'run', totalSessions });
     } finally {
       setBusy(false);
     }

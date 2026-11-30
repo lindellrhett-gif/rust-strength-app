@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Redirect, Tabs } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { ConsentScreen } from '@/components/ConsentScreen';
 import { RunRecovery } from '@/components/RunRecovery';
@@ -11,6 +11,7 @@ import { needsConsent } from '@/domain/consent';
 import { hasFeature } from '@/domain/entitlements';
 import { TAB_TITLES } from '@/domain/tabs';
 import { LEGAL } from '@/legal/config';
+import { noteAppOpened } from '@/lib/ratingPrompt';
 import { useAuth } from '@/providers/AuthProvider';
 import { OnboardingProvider } from '@/providers/OnboardingProvider';
 import { colors } from '@/theme/colors';
@@ -22,6 +23,10 @@ export default function TabsLayout() {
   useDailyStepsSync();
   // RevenueCat follows the signed-in account (only once subscriptions are on).
   useSubscriptionIdentity();
+  // The rating prompt waits a few days after first use (src/domain/ratingPrompt.ts).
+  useEffect(() => {
+    void noteAppOpened();
+  }, []);
   // The version agreed to on the consent screen during this session, if any.
   const [acceptedVersion, setAcceptedVersion] = useState<string | null>(null);
   if (!session) return <Redirect href="/(auth)/sign-in" />;
