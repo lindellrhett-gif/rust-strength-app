@@ -53,3 +53,26 @@ tracker does:
 `raw/` is ignored by git — those are large, and they are only an intermediate
 step. The finished `appstore/` images are kept, so there is always a record of
 exactly what was submitted.
+
+## Headings (from 1.2.2)
+
+The listing's screenshots carry a heading above the screen. To make them:
+
+1. Capture on the **iPhone 18 Pro Max simulator** (1320 × 2868, no resizing
+   needed). First set a clean status bar:
+   `xcrun simctl status_bar booted override --time 9:41 --batteryState discharging --batteryLevel 100`
+   then save each screen with `xcrun simctl io booted screenshot raw/<name>.png`.
+2. Name the files as listed in `captions.json`, which also holds each heading,
+   the words shown in blue (`accent`) and the line under it (`sub`).
+3. Run `swift scripts/caption-screenshots.swift`. The finished 1290 × 2796
+   images are written to `appstore/`.
+
+**Other people stay out of the marketing.** Paint over anyone else's
+username, avatar letter or anything personal with
+`swift scripts/replace-names.swift raw/<name>.png edits.json` before captioning
+(the script's header shows the edit format). The 1.2.2 set replaced the
+friends' names on the feed, painted out a restaurant brand in the food diary
+and the bodyweight next to the BW button, and used a simulated run in Central
+Park instead of a real route.
+
+The pre-1.2 screenshots are kept in `appstore-old/`.
