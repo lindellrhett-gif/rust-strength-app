@@ -199,12 +199,20 @@ footer {
 }
 `;
 
+/**
+ * Rust Strength's App Store id (eas.json submit.production.ios.ascAppId).
+ * Every page carries Apple's Smart App Banner: Safari on an iPhone shows an
+ * "Open" or "Get" bar for the app at the top. Other browsers ignore the tag.
+ */
+const APP_STORE_ID = '6811736131';
+
 function page(title, body, { description, lang = 'en' } = {}) {
   return `<!doctype html>
 <html lang="${lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}">
 <title>${escapeHtml(title)} · ${escapeHtml(LEGAL.appName)}</title>
 ${description ? `<meta name="description" content="${escapeHtml(description)}">` : ''}
 <link rel="icon" href="./icon.png">
