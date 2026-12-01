@@ -224,6 +224,12 @@ export const qk = {
   diaryDay: (day: string) => ['diary', 'day', day] as const,
   water: (day: string) => ['diary', 'water', day] as const,
   weighIns: ['weigh-ins'] as const,
+  // The AI coach (migration 0040). Everything under 'coach', so turning it
+  // off or deleting the history clears it all at once.
+  coachChat: ['coach', 'chat'] as const,
+  coachQuota: ['coach', 'quota'] as const,
+  coachNote: (workoutId: string) => ['coach', 'note', workoutId] as const,
+  coachWeekly: (weekStart: string) => ['coach', 'weekly', weekStart] as const,
   nutritionSettings: ['nutrition', 'settings'] as const,
   nutritionGoals: ['nutrition', 'goals'] as const,
   foodSearch: (query: string) => ['foods', 'search', query] as const,

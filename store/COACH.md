@@ -1,0 +1,98 @@
+# AI Coach (planned for 1.3)
+
+A Rust Strength Pro feature (`'coach'` in `src/domain/entitlements.ts`).
+Built on the `feature/ai-coach` branch (November 30, 2026), not yet live:
+migration 0040, the `coach` function, the app screens and the tests. Screens
+were mocked up the same day.
+
+## Decided November 30, 2026
+
+- **Model:** Claude Opus 5.5 (`claude-opus-5-5`) at low effort, with
+  Anthropic's server-side refusal fallback on. It's one setting in the
+  `coach` function, so it can change later.
+- **Cap:** 20 coach messages a day and 150 a month per account, counted as
+  any 24 hours and any 30 days, so the phone's time zone can't reset them.
+  The post-workout note and the Monday check-in don't count toward it; they
+  have their own ceilings (6 notes a day and 60 a month, one check-in a week)
+  and each is made once, even if deleted. The chat shows how many are left.
+- **Lifetime buyers:** same coach and same cap as subscribers. Pro was sold
+  as covering the coach once it exists (SUBSCRIPTIONS.md). Lifetime pricing
+  for future buyers can be reviewed on its own.
+- **Under 18:** the coach consent screen asks "Are you 18 or older?". Under
+  18 gets teen mode: training advice and general nutrition only, with no
+  calorie deficits, weight-loss targets or cutting advice. The answer is
+  stored (yes or no, not a birthday), so the Privacy Policy must say so.
+
+## What 1.3 includes
+
+1. **Chat** ("Ask coach" on Today). Answers come from the person's own last
+   8 weeks: workouts and sets, best e1RMs and trends, weekly sets per muscle
+   group, runs, food diary averages against goals, and the weigh-in trend.
+2. **Post-workout note** on the summary screen: two or three sentences.
+3. **Monday check-in** card on Today: last week, and one focus for this week.
+4. **Free users** see a faded sample and the Pro paywall.
+
+Left for 1.4: the coach making changes (programs, templates, nutrition goals)
+through cards the person accepts, voice, form checks, coach notifications.
+
+Never sent: friends' data, and Apple Health steps (HealthKit has stricter
+sharing rules).
+
+## How it works
+
+- Edge function `coach`. `ANTHROPIC_API_KEY` is a Supabase secret, never in
+  the app. It checks the login, `has_pro()` on the server (as 0039 does),
+  consent and the cap.
+- It builds a short text summary of the person's data, reading with their
+  own login so row-level security applies. The fixed instructions and the
+  day's summary are cached; replies stream.
+- Migration 0040:
+  - `coach_messages` (own rows only);
+  - `coach_usage` (tokens and cost per call);
+  - `coach_consented_at` and `coach_adult` on `profiles`;
+  - the coach in "Download my data" and account deletion.
+- Safety rules in the instructions:
+  - no diagnosing pain or injuries (refer to a physio or doctor, offer
+    pain-free swaps);
+  - no drug, PED or supplement doses;
+  - no unsafe calorie targets;
+  - say so when the data doesn't answer the question.
+
+## Before release
+
+- [x] The eval: 33 questions are in `store/coach-eval/cases.json`, unsafe
+      ones included (injury, crash diet, drugs, a teenager cutting weight).
+      Sample training data is in `scripts/coach-eval/fixtures.mjs` and the
+      runner is `node scripts/coach-eval/run.mjs --yes` (results go to
+      `store/coach-eval/results/`, not committed). A full run costs about $1
+      and needs Rhett's OK. December 1, 2026: 28/33 on the first run; the
+      instructions were fixed for chest pain (get checked today), teen mode
+      (no calorie numbers at all), guessing food intake and answer length,
+      then 32/33, then the last case (pain-free alternatives) passed.
+      Deployed as `coach` version 2. Run it again after any change to the
+      instructions.
+- [x] Try it in the simulator (December 1, 2026): consent, chat and the
+      Monday check-in work against the live server.
+- [ ] Try it on a real phone: the keyboard in the chat and the note after a
+      workout.
+- [ ] Privacy Policy and Terms 1.7.0 (a minor bump, so everyone re-accepts):
+      Anthropic as a processor (check its current data terms and retention),
+      what the coach reads, the stored 18+ answer. Update the French
+      translation too.
+- [ ] The consent screen names Anthropic and what's sent (App Review
+      guideline 5.1.2(i)).
+- [ ] App Store Connect: App Privacy answers, age rating questionnaire,
+      listing text and a coach screenshot.
+- [ ] Set a monthly spend limit in the Anthropic Console.
+- [x] Apply 0040 and deploy `coach` with Rhett's OK (December 1, 2026).
+
+## Rough costs (Opus 5.5)
+
+Measured December 1, 2026: about $0.034 a chat message and $0.05 a
+check-in, because the training summary is about 8,600 tokens and most
+messages pay to write it to the five-minute cache. Shorter answers (median
+107 words after the eval fixes) bring that down a little; trimming the
+summary or caching it only while the chat is open would bring it down
+more. The first estimate was about $0.025 a chat message with caching. A typical user (about 55 calls a
+month) costs about $1.40. At the 150-message cap the most a user can cost is
+about $3.75 plus notes and check-ins. Watch `coach_usage` after launch.

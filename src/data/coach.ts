@@ -1,0 +1,236 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { FunctionsHttpError } from '@supabase/supabase-js';
+
+import { useProfile, useUpdateProfile } from './profile';
+import { useAccess } from './subscription';
+import { coachConsented, deviceTimeZone, reviewWeekStart, type CoachQuota } from '@/domain/coach';
+import { hasFeature } from '@/domain/entitlements';
+import type { Database } from '@/lib/database.types';
+import { qk } from '@/lib/queryClient';
+import { supabase } from '@/lib/supabase';
+import { useToday } from '@/lib/useToday';
+import { useAuth } from '@/providers/AuthProvider';
+
+export type CoachMessage = Database['public']['Tables']['coach_messages']['Row'];
+
+/** What the coach function said went wrong, in words for the person. */
+export class CoachError extends Error {
+  constructor(
+    message: string,
+    /** coach_reserve's reason ('limit_day', 'not_pro'…), or 'not_ready'. */
+    readonly reason: string | null = null,
+    readonly status: number | null = null,
+  ) {
+    super(message);
+    this.name = 'CoachError';
+  }
+}
+
+type CoachBody =
+  | { kind: 'chat'; message: string }
+  | { kind: 'workout_note'; workoutId: string }
+  | { kind: 'weekly' };
+
+interface CoachReply {
+  reply: string;
+  /** An existing note or check-in, returned as it was. */
+  saved: boolean;
+  /** For a chat message: whether the server kept it in the history. */
+  stored?: boolean;
+}
+
+/** One call to supabase/functions/coach. */
+export async function askCoach(body: CoachBody): Promise<CoachReply> {
+  const { data, error } = await supabase.functions.invoke('coach', {
+    body: { ...body, timeZone: deviceTimeZone() },
+  });
+  if (error) {
+    if (error instanceof FunctionsHttpError) {
+      const res = error.context as Response;
+      let payload: { message?: string; reason?: string } = {};
+      try {
+        payload = await res.json();
+      } catch {
+        // Not JSON: keep the general message.
+      }
+      if (payload.reason === 'not_ready' || payload.reason === 'no_working_sets' || payload.reason === 'done_before') {
+        throw new CoachError('No note for this one.', payload.reason, res.status);
+      }
+      throw new CoachError(
+        payload.message ?? 'The coach couldn’t answer just now. Try again.',
+        payload.reason ?? null,
+        res.status,
+      );
+    }
+    throw new CoachError('No connection. Try again when you’re back online.');
+  }
+  return data as CoachReply;
+}
+
+/** Pro (or Pro features open, before subscriptions are on) and the coach turned on. */
+export function useCoachReady(): { ready: boolean; locked: boolean; consented: boolean; loading: boolean } {
+  const access = useAccess();
+  const profile = useProfile();
+  const locked = !hasFeature('coach', access);
+  const consented = coachConsented(profile.data);
+  return { ready: !locked && consented, locked, consented, loading: profile.isLoading };
+}
+
+/** The chat, oldest first: the last 100 messages. */
+export function useCoachChat() {
+  const { userId } = useAuth();
+  return useQuery({
+    queryKey: qk.coachChat,
+    enabled: !!userId,
+    queryFn: async (): Promise<CoachMessage[]> => {
+      const { data, error } = await supabase
+        .from('coach_messages')
+        .select('*')
+        .eq('kind', 'chat')
+        .order('created_at', { ascending: false })
+        .limit(100);
+      if (error) throw error;
+      return (data ?? []).reverse();
+    },
+  });
+}
+
+export function useCoachQuota(enabled = true) {
+  const { userId } = useAuth();
+  return useQuery({
+    queryKey: qk.coachQuota,
+    enabled: enabled && !!userId,
+    queryFn: async (): Promise<CoachQuota> => {
+      const { data, error } = await supabase.rpc('rpc_coach_quota');
+      if (error) throw error;
+      return data as CoachQuota;
+    },
+  });
+}
+
+/**
+ * Sends a chat message. The question shows at once and the answer is added
+ * as soon as it lands. A refused or failed message is taken back out, so the
+ * person can send it again.
+ *
+ * Never retried or queued: the server may already have answered (and counted
+ * it) when the connection drops, so a retry could ask and charge twice, and a
+ * question sent hours later from a queue would surprise the person.
+ */
+export function useSendCoachMessage() {
+  const client = useQueryClient();
+  const { userId } = useAuth();
+  return useMutation<CoachReply, Error, string, { previous: CoachMessage[] | undefined }>({
+    mutationFn: (message) => askCoach({ kind: 'chat', message }),
+    retry: false,
+    networkMode: 'always',
+    onMutate: async (message) => {
+      await client.cancelQueries({ queryKey: qk.coachChat });
+      const previous = client.getQueryData<CoachMessage[]>(qk.coachChat);
+      client.setQueryData<CoachMessage[]>(qk.coachChat, [...(previous ?? []), localMessage(userId, 'user', message)]);
+      return { previous };
+    },
+    onSuccess: (answer) => {
+      client.setQueryData<CoachMessage[]>(qk.coachChat, (now) => [
+        ...(now ?? []),
+        localMessage(userId, 'assistant', answer.reply),
+      ]);
+      // Refetch for the saved copies, unless the server couldn't save them:
+      // then the refetch would take the answer off screen.
+      if (answer.stored !== false) void client.invalidateQueries({ queryKey: qk.coachChat });
+    },
+    onError: (_e, _message, context) => {
+      client.setQueryData(qk.coachChat, context?.previous);
+    },
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: qk.coachQuota });
+    },
+  });
+}
+
+/** A message shown before the server's copy arrives. */
+function localMessage(userId: string | null, role: 'user' | 'assistant', content: string): CoachMessage {
+  return {
+    id: `local-${role}-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    user_id: userId ?? '',
+    kind: 'chat',
+    role,
+    content,
+    workout_id: null,
+    week_start: null,
+    created_at: new Date().toISOString(),
+  };
+}
+
+/**
+ * The note after a workout. The sets may still be on their way to the server
+ * when the summary opens, so "not ready" is tried again a few times.
+ */
+export function useWorkoutNote(workoutId: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: qk.coachNote(workoutId ?? ''),
+    enabled: enabled && !!workoutId,
+    staleTime: Infinity,
+    gcTime: 24 * 60 * 60 * 1000,
+    queryFn: async () => (await askCoach({ kind: 'workout_note', workoutId: workoutId! })).reply,
+    // Only "not ready" is worth asking again; the server counts each try only
+    // if it gets as far as the AI.
+    retry: (failures, error) => error instanceof CoachError && error.reason === 'not_ready' && failures < 5,
+    retryDelay: (attempt) => 3000 * (attempt + 1),
+  });
+}
+
+/** The check-in on last week, made the first time it's asked for this week. */
+export function useWeeklyCheckIn(enabled: boolean) {
+  const today = useToday();
+  const week = reviewWeekStart(today);
+  return useQuery({
+    queryKey: qk.coachWeekly(week),
+    enabled,
+    staleTime: Infinity,
+    gcTime: 7 * 24 * 60 * 60 * 1000,
+    queryFn: async () => (await askCoach({ kind: 'weekly' })).reply,
+    // A network failure is worth one more go; an answer from the server isn't.
+    retry: (failures, error) => error instanceof CoachError && error.status == null && failures < 1,
+  });
+}
+
+/** Turns the coach on, with the answer to "Are you 18 or older?". */
+export function useTurnOnCoach() {
+  const update = useUpdateProfile();
+  return {
+    turnOn: (adult: boolean, callbacks?: { onError?: (e: Error) => void }) =>
+      update.mutate({ coach_consented_at: new Date().toISOString(), coach_adult: adult }, callbacks),
+    isPending: update.isPending,
+  };
+}
+
+/** Deletes the chat (notes and check-ins stay unless the coach is turned off). */
+export function useDeleteCoachChat() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.from('coach_messages').delete().eq('kind', 'chat');
+      if (error) throw error;
+    },
+    onSuccess: () => client.setQueryData(qk.coachChat, []),
+  });
+}
+
+/**
+ * Turns the coach off: every coach message is deleted and consent is taken
+ * back, so nothing more is sent until it's turned on again. The usage record
+ * stays, since the monthly cap counts it.
+ */
+export function useTurnOffCoach() {
+  const client = useQueryClient();
+  const update = useUpdateProfile();
+  return useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.from('coach_messages').delete().not('id', 'is', null);
+      if (error) throw error;
+      await update.mutateAsync({ coach_consented_at: null });
+    },
+    onSuccess: () => client.removeQueries({ queryKey: ['coach'] }),
+  });
+}

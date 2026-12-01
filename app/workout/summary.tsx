@@ -19,6 +19,7 @@ import { longestHolds, summarizeSession, summaryHeadline } from '@/domain/workou
 import { sessionXp } from '@/domain/xp';
 import { compact, trimWeight } from '@/lib/format';
 import { maybeAskForRating } from '@/lib/ratingPrompt';
+import { WorkoutCoachNote } from '@/components/coach/CoachCards';
 import { colors } from '@/theme/colors';
 import { radius, spacing, text } from '@/theme/typography';
 
@@ -128,6 +129,8 @@ export default function WorkoutSummaryScreen() {
           <StatTile value={String(summary.totalSets)} label="working sets" />
           <StatTile value={String(summary.totalReps)} label="reps" />
         </View>
+
+        <WorkoutCoachNote workoutId={id} empty={summary.empty} />
 
         {celebrating != null ? (
           <View style={[styles.levelUp, { borderColor: levelTint(celebrating) }]}>

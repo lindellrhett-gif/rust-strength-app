@@ -117,6 +117,12 @@ export type Database = {
           level_seen: number;
           share_steps: boolean;
           featured_trophies: string[];
+          /**
+           * Migration 0040, the AI coach. Optional for the same reason as
+           * share_choice_at. null consent means never agreed, or turned off.
+           */
+          coach_consented_at?: string | null;
+          coach_adult?: boolean | null;
         };
         Insert: {
           user_id: string;
@@ -147,7 +153,25 @@ export type Database = {
           rest_auto?: boolean;
           level_seen?: number;
           featured_trophies?: string[];
+          coach_consented_at?: string | null;
+          coach_adult?: boolean | null;
         };
+        Relationships: [];
+      };
+      /** Migration 0040. Written only by the coach function. */
+      coach_messages: {
+        Row: {
+          id: string;
+          user_id: string;
+          kind: 'chat' | 'workout_note' | 'weekly';
+          role: 'user' | 'assistant';
+          content: string;
+          workout_id: string | null;
+          week_start: string | null;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
         Relationships: [];
       };
       daily_steps: {
@@ -881,6 +905,11 @@ export type Database = {
       };
     };
     Functions: {
+      /** Migration 0040: chat messages used in the last 24 hours and 30 days, and the caps. */
+      rpc_coach_quota: {
+        Args: Record<string, never>;
+        Returns: { day_used: number; day_limit: number; month_used: number; month_limit: number };
+      };
       rpc_save_run: {
         Args: {
           p_id: string;

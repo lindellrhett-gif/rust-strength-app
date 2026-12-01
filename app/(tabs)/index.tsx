@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Card, LoadingView } from '@/components';
 import { WorkoutTimer } from '@/components/WorkoutTimer';
 import { BodyChart } from '@/components/BodyChart';
+import { TodayCoach } from '@/components/coach/CoachCards';
 import { TodayTiles } from '@/components/TodayTiles';
 import { usePlannedSessions } from '@/data/planned';
 import { useRestDays } from '@/data/restDays';
@@ -119,6 +120,8 @@ export default function Today() {
             </>
           )}
         </Card>
+
+        <TodayCoach />
 
         {/* Takes the rest of the screen, so Today fits without scrolling. */}
         <Card style={styles.chartCard}>
