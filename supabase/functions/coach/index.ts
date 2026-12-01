@@ -14,7 +14,7 @@
  *    made again. A call the AI fails to answer is deleted again, so it
  *    doesn't use up the cap.
  * 4. Claude answers from a text summary of the last 8 weeks
- *    (rpc_coach_context), with the instructions and summary cached.
+ *    (rpc_coach_context). The summary is cached for the chat only.
  *
  * Secrets: ANTHROPIC_API_KEY (Supabase > Edge Functions > Secrets), never in
  * the app. SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are
@@ -164,9 +164,14 @@ Deno.serve(async (req) => {
       // within the same call.
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
+      // The summary is cached only for the chat, where the next question often
+      // follows within five minutes. A note or a check-in is made once, so a
+      // cache write (1.25 times the input price) would never be read back.
       system: [
         { type: 'text', text: COACH_SYSTEM },
-        { type: 'text', text: formatContext(context, { reviewWeek }), cache_control: { type: 'ephemeral' } },
+        request.kind === 'chat'
+          ? { type: 'text', text: formatContext(context, { reviewWeek }), cache_control: { type: 'ephemeral' } }
+          : { type: 'text', text: formatContext(context, { reviewWeek }) },
       ],
       messages,
     } as Parameters<typeof anthropic.beta.messages.create>[0]);

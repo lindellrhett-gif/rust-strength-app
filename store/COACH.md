@@ -44,8 +44,10 @@ sharing rules).
   the app. It checks the login, `has_pro()` on the server (as 0039 does),
   consent and the cap.
 - It builds a short text summary of the person's data, reading with their
-  own login so row-level security applies. The fixed instructions and the
-  day's summary are cached; each answer comes back in one piece (no streaming).
+  own login so row-level security applies. The summary is cached for the
+  chat only, where the next question often comes within five minutes; a note
+  or check-in is made once, so caching it would only add the cache-write
+  charge. Each answer comes back in one piece (no streaming).
 - Migration 0040:
   - `coach_messages` (own rows only);
   - `coach_usage` (tokens and cost per call);
@@ -91,8 +93,10 @@ sharing rules).
 Measured December 1, 2026: about $0.034 a chat message and $0.05 a
 check-in, because the training summary is about 8,600 tokens and most
 messages pay to write it to the five-minute cache. Shorter answers (median
-107 words after the eval fixes) bring that down a little; trimming the
-summary or caching it only while the chat is open would bring it down
-more. The first estimate was about $0.025 a chat message with caching. A typical user (about 55 calls a
+107 words after the eval fixes) bring that down a little. Since `coach`
+version 3 (December 1, 2026) notes and check-ins aren't cached, which saves
+about 1¢ each (check-ins about $0.04); a chat question asked within five
+minutes of the last one reads the cached summary for about 0.2¢ instead of
+3¢. Trimming the summary would save more. The first estimate was about $0.025 a chat message with caching. A typical user (about 55 calls a
 month) costs about $1.40. At the 150-message cap the most a user can cost is
 about $3.75 plus notes and check-ins. Watch `coach_usage` after launch.
