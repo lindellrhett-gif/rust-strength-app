@@ -179,7 +179,16 @@
         }
       ],
       "@bacons/apple-targets",
-      "./plugins/withSceneLifecycle"
+      "./plugins/withSceneLifecycle",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": true,
+            "extraProguardRules": "-keep class * implements expo.modules.apploader.HeadlessAppLoader { <init>(); }"
+          }
+        }
+      ]
     ],
     "experiments": {
       "tsconfigPaths": true

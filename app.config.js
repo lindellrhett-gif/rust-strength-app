@@ -6,7 +6,7 @@
  * EAS sets APP_VARIANT from the build profile in eas.json. Production and
  * preview builds otherwise get app.json unchanged.
  */
-const { withAndroidManifest, withAndroidStyles, withInfoPlist } = require('expo/config-plugins');
+const { withAndroidManifest, withAndroidStyles, withGradleProperties, withInfoPlist } = require('expo/config-plugins');
 
 /**
  * expo-task-manager declares the "fetch" background mode for every app that
@@ -86,6 +86,21 @@ const withDarkAndroidTheme = (config) =>
   });
 
 /**
+ * Release builds shrink and obfuscate the Java and Kotlin code with R8
+ * (app.json, expo-build-properties: enableMinifyInReleaseBuilds), which Google
+ * Play asks for. R8 runs inside Gradle and ran out of memory with the
+ * template's 2 GB heap, so Gradle gets 4 GB. Android only.
+ */
+const GRADLE_JVM_ARGS = '-Xmx4096m -XX:MaxMetaspaceSize=1024m';
+const withGradleHeapForR8 = (config) =>
+  withGradleProperties(config, (c) => {
+    const props = c.modResults.filter((p) => !(p.type === 'property' && p.key === 'org.gradle.jvmargs'));
+    props.push({ type: 'property', key: 'org.gradle.jvmargs', value: GRADLE_JVM_ARGS });
+    c.modResults = props;
+    return c;
+  });
+
+/**
  * Sign in with Google needs Google's iOS client id, which differs between the
  * real app and the dev app (each is tied to its bundle id). They come from
  * the EAS environment as EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID and, for the dev
@@ -142,6 +157,7 @@ module.exports = ({ config }) => {
       withoutAndroidAudioPlaybackService,
       ...(config.plugins ?? []),
       withDarkAndroidTheme,
+      withGradleHeapForR8,
       // In this order: Expo runs the newest Info.plist change first, so this
       // removal, added before expo-system-ui, runs after it.
       withoutIosRootViewBackgroundColor,

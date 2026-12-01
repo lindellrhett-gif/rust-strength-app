@@ -80,6 +80,34 @@ Still to do:
 - A dev-app (`com.ruststrength.app.dev`) Maps key restriction and OAuth
   client, if Android dev builds need maps or Google sign-in.
 
+## Code shrinking (R8)
+
+From versionCode 4, release builds shrink and obfuscate the Java and Kotlin
+code with R8 (app.json, `expo-build-properties`: `enableMinifyInReleaseBuilds`).
+Play Console flagged versionCode 3 for it: an "Obfuscation" score of 1%, and
+anything under 25% may limit the app's visibility and publishing from
+February 2027. Resources are not shrunk (React Native looks some up by name).
+
+- **Keep rule:** expo-modules-core finds its headless app loader by a class
+  name written in the manifest, which R8 can't see, so it removed the class
+  and every background run update failed ("ClassNotFoundException:
+  RNHeadlessAppLoader"). `extraProguardRules` in app.json keeps it. The
+  libraries' own consumer rules cover the rest.
+- **Memory:** R8 ran out of Gradle's default 2 GB heap; app.config.js
+  (`withGradleHeapForR8`) gives Gradle 4 GB.
+- **Mapping file:** Gradle puts it inside the app bundle
+  (`BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map`), and
+  Play reads it from there, so crash reports stay readable with nothing to
+  upload by hand.
+- **Checked on December 1, 2026** with a local release build on the Android
+  16 emulator using the production EAS variables: launch and sign-in kept,
+  starting a run (location permission, the run's foreground service and
+  notification, background location updates, Google Maps loading), discarding
+  it, Rust Strength Pro showing Active through RevenueCat, RevenueCat's
+  Customer Center, and the barcode scanner opening. Not checked: buying, the
+  paywall (the test account already has Pro) and Sign in with Google, which
+  need a Play-installed build on a phone.
+
 ## Google Play declarations
 
 - **Data safety form:** account email (and name from Google sign-in, which

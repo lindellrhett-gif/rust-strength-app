@@ -13,7 +13,7 @@ import { ANDROID_NOTICES } from '../src/legal/noticesAndroid';
 const ANDROID_ONLY = ['expo-system-ui'];
 
 /** In package.json but not in the iOS release bundle: build-only, debug-only, web-only, or Android-only. */
-const NOT_IN_RELEASE = ['@bacons/apple-targets', 'expo-dev-client', 'react-dom', 'react-hook-form', 'zod', ...ANDROID_ONLY];
+const NOT_IN_RELEASE = ['@bacons/apple-targets', 'expo-build-properties', 'expo-dev-client', 'react-dom', 'react-hook-form', 'zod', ...ANDROID_ONLY];
 
 describe('acknowledgements', () => {
   it('list every dependency the app ships', () => {

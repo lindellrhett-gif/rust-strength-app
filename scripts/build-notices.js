@@ -35,7 +35,7 @@ const OUT = path.join(ROOT, '.notices-build');
 const ANDROID_ONLY = ['expo-system-ui'];
 
 /** In package.json but not in an iOS release build: build-time plugins, the debug-only dev client, Android-only packages. */
-const NOT_SHIPPED = new Set(['@bacons/apple-targets', 'expo-dev-client', ...ANDROID_ONLY]);
+const NOT_SHIPPED = new Set(['@bacons/apple-targets', 'expo-build-properties', 'expo-dev-client', ...ANDROID_ONLY]);
 
 /** iOS libraries from CocoaPods rather than npm, with the licence files kept for them. */
 const NATIVE_PODS = [
