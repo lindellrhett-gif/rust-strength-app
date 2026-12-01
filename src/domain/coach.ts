@@ -65,7 +65,7 @@ export function reviewWeekStart(today: string): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** The phone's time zone, which the server uses for "today" and "this month". */
+/** The phone's time zone, which the server uses for "today" in the summary (the caps are rolling, so it doesn't move them). */
 export function deviceTimeZone(): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';

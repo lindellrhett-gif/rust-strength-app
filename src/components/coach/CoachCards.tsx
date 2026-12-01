@@ -93,7 +93,7 @@ export function WorkoutCoachNote({ workoutId, empty }: { workoutId: string; empt
       {note.data ? (
         <Text style={text.bodyMuted}>{note.data}</Text>
       ) : notReady && !note.isFetching ? (
-        <Text style={text.caption}>Your coach will have a note once this workout has synced.</Text>
+        <Text style={text.caption}>No note this time: this workout hasn’t finished syncing.</Text>
       ) : (
         <CoachThinking label="Your coach is reading this workout…" />
       )}

@@ -45,7 +45,7 @@ sharing rules).
   consent and the cap.
 - It builds a short text summary of the person's data, reading with their
   own login so row-level security applies. The fixed instructions and the
-  day's summary are cached; replies stream.
+  day's summary are cached; each answer comes back in one piece (no streaming).
 - Migration 0040:
   - `coach_messages` (own rows only);
   - `coach_usage` (tokens and cost per call);

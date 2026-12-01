@@ -2,10 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FunctionsHttpError } from '@supabase/supabase-js';
 
 import { useProfile, useUpdateProfile } from './profile';
-import { useAccess } from './subscription';
+import { useAccess, useProStatus } from './subscription';
 import { coachConsented, deviceTimeZone, reviewWeekStart, type CoachQuota } from '@/domain/coach';
 import { hasFeature } from '@/domain/entitlements';
-import type { Database } from '@/lib/database.types';
+import type { Database, Profile } from '@/lib/database.types';
 import { qk } from '@/lib/queryClient';
 import { supabase } from '@/lib/supabase';
 import { useToday } from '@/lib/useToday';
@@ -70,10 +70,12 @@ export async function askCoach(body: CoachBody): Promise<CoachReply> {
 /** Pro (or Pro features open, before subscriptions are on) and the coach turned on. */
 export function useCoachReady(): { ready: boolean; locked: boolean; consented: boolean; loading: boolean } {
   const access = useAccess();
+  const proStatus = useProStatus();
   const profile = useProfile();
   const locked = !hasFeature('coach', access);
   const consented = coachConsented(profile.data);
-  return { ready: !locked && consented, locked, consented, loading: profile.isLoading };
+  // Until the Pro status is in, a Pro account would look locked for a moment.
+  return { ready: !locked && consented, locked, consented, loading: profile.isLoading || proStatus.isLoading };
 }
 
 /** The chat, oldest first: the last 100 messages. */
@@ -174,8 +176,9 @@ export function useWorkoutNote(workoutId: string | undefined, enabled: boolean) 
     gcTime: 24 * 60 * 60 * 1000,
     queryFn: async () => (await askCoach({ kind: 'workout_note', workoutId: workoutId! })).reply,
     // Only "not ready" is worth asking again; the server counts each try only
-    // if it gets as far as the AI.
-    retry: (failures, error) => error instanceof CoachError && error.reason === 'not_ready' && failures < 5,
+    // if it gets as far as the AI. Eight tries, 3 to 24 seconds apart, give a
+    // slow upload almost two minutes.
+    retry: (failures, error) => error instanceof CoachError && error.reason === 'not_ready' && failures < 8,
     retryDelay: (attempt) => 3000 * (attempt + 1),
   });
 }
@@ -190,18 +193,43 @@ export function useWeeklyCheckIn(enabled: boolean) {
     staleTime: Infinity,
     gcTime: 7 * 24 * 60 * 60 * 1000,
     queryFn: async () => (await askCoach({ kind: 'weekly' })).reply,
-    // A network failure is worth one more go; an answer from the server isn't.
-    retry: (failures, error) => error instanceof CoachError && error.status == null && failures < 1,
+    // One more go for a network failure, or for "no consent" and "not Pro":
+    // just after turning the coach on or buying Pro, the server may not have
+    // caught up yet. Any other answer from the server stands.
+    retry: (failures, error) =>
+      failures < 1 &&
+      error instanceof CoachError &&
+      (error.status == null || error.reason === 'no_consent' || error.reason === 'not_pro'),
+    retryDelay: 5000,
   });
 }
 
-/** Turns the coach on, with the answer to "Are you 18 or older?". */
+/**
+ * Turns the coach on, with the answer to "Are you 18 or older?". Saved
+ * straight away rather than queued like other profile changes: the chat opens
+ * only once the server has the consent, so nothing is refused for lack of it,
+ * and with no connection the person is told instead.
+ */
 export function useTurnOnCoach() {
-  const update = useUpdateProfile();
+  const client = useQueryClient();
+  const { userId } = useAuth();
+  const mutation = useMutation({
+    networkMode: 'always',
+    retry: false,
+    mutationFn: async (adult: boolean) => {
+      const patch = { coach_consented_at: new Date().toISOString(), coach_adult: adult };
+      const { error } = await supabase.from('profiles').update(patch).eq('user_id', userId!);
+      if (error) throw error;
+      return patch;
+    },
+    onSuccess: (patch) => {
+      client.setQueryData<Profile>(qk.profile, (now) => (now ? ({ ...now, ...patch } as Profile) : now));
+      void client.invalidateQueries({ queryKey: qk.profile });
+    },
+  });
   return {
-    turnOn: (adult: boolean, callbacks?: { onError?: (e: Error) => void }) =>
-      update.mutate({ coach_consented_at: new Date().toISOString(), coach_adult: adult }, callbacks),
-    isPending: update.isPending,
+    turnOn: (adult: boolean, callbacks?: { onError?: (e: Error) => void }) => mutation.mutate(adult, callbacks),
+    isPending: mutation.isPending,
   };
 }
 

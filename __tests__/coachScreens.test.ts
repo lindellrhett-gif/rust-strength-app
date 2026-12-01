@@ -165,7 +165,7 @@ describe('the workout note', () => {
     mockNote = { error: new CoachError('x', 'not_ready'), isError: true, isFetching: true };
     expect(words(note())).toContain('reading this workout');
     mockNote = { error: new CoachError('x', 'not_ready'), isError: true, isFetching: false };
-    expect(words(note())).toContain('once this workout has synced');
+    expect(words(note())).toContain('hasn’t finished syncing');
   });
 
   test('hidden for warm-ups only, a deleted note, or any other error', () => {
