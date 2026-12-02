@@ -84,7 +84,9 @@ export const LEGAL = {
   /**
    * How many days Anthropic keeps what the AI coach sends it, for example 30.
    * Copy it from the data retention terms for this account in the Anthropic
-   * Console, and check there that API data isn't used for training. Until
+   * Console, and check there that API data isn't used for training. The
+   * exceptions in the sentence come from Anthropic's privacy center ("How long
+   * do you store my organization's data?", checked December 2, 2026). Until
    * it's filled in (0), the documents say so in brackets, npm run legal
    * refuses to sync the published site, and a production EAS build fails
    * (scripts/check-build-env.js).
@@ -169,11 +171,11 @@ export function anthropicRetentionSentence(lang: 'en' | 'fr' = 'en'): string {
   const days: number = LEGAL.anthropicRetentionDays;
   if (lang === 'fr') {
     return days > 0
-      ? `Anthropic n’utilise pas ces renseignements pour entraîner ses modèles et ne les conserve pas plus de ${days} jours.`
+      ? `Anthropic n’utilise pas ces renseignements pour entraîner ses modèles et les supprime dans les ${days} jours, sauf s’il doit les conserver plus longtemps pour faire respecter sa politique d’utilisation (jusqu’à 2 ans pour un contenu signalé) ou si la loi l’exige.`
       : '[Durée de conservation chez Anthropic : à confirmer dans la console Anthropic.]';
   }
   return days > 0
-    ? `Anthropic does not use it to train its models and keeps it for no more than ${days} days.`
+    ? `Anthropic does not use it to train its models and deletes it within ${days} days, unless it has to keep it longer to enforce its usage policy (up to 2 years for content flagged as breaking it) or the law requires it.`
     : '[Anthropic retention: to be confirmed in the Anthropic Console.]';
 }
 

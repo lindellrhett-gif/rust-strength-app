@@ -29,8 +29,12 @@ What changed:
 
 ## 1. Before publishing: two things to confirm in the Anthropic Console
 
-**Retention: done December 2, 2026** (30 days, `anthropicRetentionDays: 30`).
-The DPA check below is still open.
+**Both done December 2, 2026.** Retention: 30 days (`anthropicRetentionDays: 30`),
+with the exceptions Anthropic's privacy center lists (up to 2 years for content
+flagged under its usage policy, or as the law requires). DPA: incorporated
+automatically into the Commercial Terms, which cover API keys; it includes the
+EU SCCs (Modules 2 and 3), the UK Addendum and a Swiss addendum. The Commercial
+Terms say Anthropic may not train models on customer content.
 
 1. **Retention and training.** Console → Settings → Privacy (or the data
    retention terms for the organization): how many days API inputs and outputs
