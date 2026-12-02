@@ -1,4 +1,4 @@
--- 0051_change_unit.sql
+-- 0052_change_unit.sql
 --
 -- Bug 4 from the December 2026 audit, and Rhett's answer to its question
 -- (December 2, 2026): all of a person's weights are kept in one unit. Sets

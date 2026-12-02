@@ -1,4 +1,4 @@
--- 0048_report_status_visible.sql
+-- 0050_report_status_visible.sql
 --
 -- Rhett's answer to the audit's question on what reporters see (December 2,
 -- 2026): the status of their report, and nothing else staff add. 0042 hid

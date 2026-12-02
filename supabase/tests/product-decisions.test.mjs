@@ -1,9 +1,9 @@
-// Migrations 0048 to 0051: Rhett's answers to the December 2026 audit's
+// Migrations 0049 to 0052: Rhett's answers to the December 2026 audit's
 // questions (December 2, 2026). Reporters see their report's status and
-// nothing else staff add (0048). The feed counts a lift as one record if its
-// weight or its e1RM went up, as the workout summary does (0049). Streaks
-// count a session on the athlete's local day (0050). Changing units converts
-// everything logged in the old one (0051).
+// nothing else staff add (0049). The feed counts a lift as one record if its
+// weight or its e1RM went up, as the workout summary does (0050). Streaks
+// count a session on the athlete's local day (0051). Changing units converts
+// everything logged in the old one (0052).
 import { randomUUID } from 'node:crypto';
 
 import { asUser, check, createUser, done, errorOf, freshDb } from './harness.mjs';
@@ -15,7 +15,7 @@ const carol = await createUser(db, 'carol@example.com');
 await db.query(`update profiles set share_workouts = true`);
 await db.query(`insert into friendships (requester_id, addressee_id, status) values ($1, $2, 'accepted')`, [alice, bob]);
 
-// --- 0048: a reporter sees the status, not the note --------------------------
+// --- 0049: a reporter sees the status, not the note --------------------------
 await asUser(db, alice, () =>
   db.query(`insert into user_reports (reporter_id, reported_id, reason) values ($1, $2, 'spam')`, [alice, carol]),
 );
@@ -37,7 +37,7 @@ check(
 const others = await asUser(db, bob, () => db.query(`select status from user_reports`));
 check('nobody else sees the report', others.rows.length === 0, others.rows);
 
-// --- 0049: records on the feed -----------------------------------------------
+// --- 0050: records on the feed -----------------------------------------------
 const { rows: ex } = await db.query(`select id from exercises where user_id is null order by name limit 2`);
 const [squat, bench] = ex.map((r) => r.id);
 /** A finished workout of alice's, with sets as [exercise, weight, reps, e1rm]. */
@@ -87,7 +87,7 @@ const summary = await asUser(db, alice, () =>
 );
 check('the summary calls the heavier single a weight record', summary.rows[0]?.is_weight_pr === true, summary.rows);
 
-// --- 0050: a streak counts on the athlete's local day -------------------------
+// --- 0051: a streak counts on the athlete's local day -------------------------
 /** The instant that is `hhmm` on `ymd` in `zone`. */
 function zoned(zone, ymd, hhmm) {
   const guess = new Date(`${ymd}T${hhmm}:00Z`);
@@ -168,7 +168,7 @@ const n = (rows) => rows.reduce((t, r) => t + Number(r.set_count), 0);
 check('a Sunday-night set isn’t counted in the next week', n(thisWeek.rows) === 2, thisWeek.rows);
 check('it counts in its own week', n(lastWeek.rows) === 3, lastWeek.rows);
 
-// --- 0051: changing units converts what was logged ---------------------------
+// --- 0052: changing units converts what was logged ---------------------------
 const frank = await createUser(db, 'frank@example.com');
 await db.query(`update profiles set unit = 'lb', body_weight = 180 where user_id = $1`, [frank]);
 const fw = randomUUID();

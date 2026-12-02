@@ -27,7 +27,7 @@ export default function TabsLayout() {
   useDailyStepsSync();
   // RevenueCat follows the signed-in account (only once subscriptions are on).
   useSubscriptionIdentity();
-  // Friends' streaks count sessions on this person's local days (migration 0050).
+  // Friends' streaks count sessions on this person's local days (migration 0051).
   useSaveTimeZone();
   // The rating prompt waits a few days after first use (src/domain/ratingPrompt.ts).
   useEffect(() => {

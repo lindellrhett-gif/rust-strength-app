@@ -88,7 +88,7 @@ export async function freshDb({ upTo = Infinity } = {}) {
 
 /**
  * A new account, as sign-up makes it: with the Terms and age agreed, so its
- * profile has the consent record migration 0047 asks for. `consent: false`
+ * profile has the consent record migration 0048 asks for. `consent: false`
  * makes one without, like an account whose consent was never saved.
  */
 export async function createUser(db, email, { consent = true } = {}) {

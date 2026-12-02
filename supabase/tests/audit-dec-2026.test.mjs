@@ -49,7 +49,7 @@ const own = await asUser(db, alice, () =>
   db.query(`select id, reporter_id, reported_id, reason, details, created_at from user_reports`),
 );
 check('a reporter can read back their own report', own.rows.length === 1 && own.rows[0].details === 'Ads', own.rows);
-// From 0048 a reporter can read status too (product-decisions.test.mjs).
+// From 0049 a reporter can read status too (product-decisions.test.mjs).
 for (const column of ['reviewer_note', 'reviewed_at']) {
   check(
     `a reporter can't read ${column}`,

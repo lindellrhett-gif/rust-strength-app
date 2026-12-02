@@ -1,4 +1,4 @@
-// Migration 0047: no new health data from a signed-in account without a
+// Migration 0048: no new health data from a signed-in account without a
 // consent record (High 4 of the December 2026 audit). Deleting still works,
 // the consent itself can be saved, and the service role isn't affected.
 import { randomUUID } from 'node:crypto';

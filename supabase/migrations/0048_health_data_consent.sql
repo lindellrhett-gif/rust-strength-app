@@ -1,4 +1,4 @@
--- 0047_health_data_consent.sql
+-- 0049_health_data_consent.sql
 --
 -- High 4 from the December 2026 audit, the database half. The app now asks
 -- for consent before any training screen opens (ConsentGateProvider, in

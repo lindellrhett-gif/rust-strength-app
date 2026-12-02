@@ -60,7 +60,7 @@ export function useUpdateProfile() {
 
 /**
  * Saves the phone's time zone on the profile when it changes (migration
- * 0050), so friends see a streak counted on this person's local days, as
+ * 0051), so friends see a streak counted on this person's local days, as
  * their own screen counts it. Waits until the profile shows the server has
  * the column, and tries once per zone a launch, so a failed save doesn't
  * repeat.
@@ -92,12 +92,12 @@ export class UnitChangeError extends Error {
 
 /**
  * Switches lb and kg and converts everything logged in the old unit with it
- * (rpc_change_unit, migration 0051), so 180 lb becomes 81.65 kg rather than
+ * (rpc_change_unit, migration 0052), so 180 lb becomes 81.65 kg rather than
  * 180 kg. Sent straight away, never queued: it has to run on the server's
  * copy of every set, and not while writes made in the old unit are still
  * waiting to be sent.
  *
- * A server without migration 0051 gets the old profile change instead, so the
+ * A server without migration 0052 gets the old profile change instead, so the
  * setting keeps working until it's applied.
  */
 export function useChangeUnit() {

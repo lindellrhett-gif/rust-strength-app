@@ -124,7 +124,7 @@ export type Database = {
           coach_consented_at?: string | null;
           coach_adult?: boolean | null;
           /**
-           * Migration 0050: the phone's time zone, so friends' streaks count a
+           * Migration 0051: the phone's time zone, so friends' streaks count a
            * session on the athlete's local day. Optional like share_choice_at.
            */
           time_zone?: string | null;
@@ -924,7 +924,7 @@ export type Database = {
         Args: { p_message: string; p_reason: 'unsafe' | 'wrong' | 'other' };
         Returns: undefined;
       };
-      /** Migration 0051: switches lb and kg and converts every stored weight. */
+      /** Migration 0052: switches lb and kg and converts every stored weight. */
       rpc_change_unit: { Args: { p_unit: 'lb' | 'kg' }; Returns: undefined };
       rpc_save_run: {
         Args: {
