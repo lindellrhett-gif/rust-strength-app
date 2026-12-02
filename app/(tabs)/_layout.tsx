@@ -2,10 +2,10 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Redirect, Tabs } from 'expo-router';
 import { useEffect } from 'react';
 
-import { LoadingView } from '@/components';
 import { CoachHeaderButton } from '@/components/coach/CoachCards';
 import { ConsentScreen } from '@/components/ConsentScreen';
 import { RunRecovery } from '@/components/RunRecovery';
+import { StartupSkeleton } from '@/components/StartupSkeleton';
 import { useSubscriptionIdentity } from '@/data/subscription';
 import { useDailyStepsSync } from '@/data/trophies';
 import { hasFeature } from '@/domain/entitlements';
@@ -37,7 +37,7 @@ export default function TabsLayout() {
   // phone, so an offline start still opens (src/domain/consentGate.ts).
   if (consent.gate === 'ask') return <ConsentScreen record={consent.record} onAccepted={consent.accepted} />;
   if (consent.gate === 'unknown') return <ConsentUnknown />;
-  if (consent.gate === 'checking') return <LoadingView label="Loading your account…" />;
+  if (consent.gate === 'checking') return <StartupSkeleton label="Loading your account" />;
 
   // Wrapped here rather than at the root so the welcome cards can only appear
   // once someone is actually signed in, never over the sign-in screen.
