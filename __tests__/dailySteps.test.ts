@@ -1,4 +1,4 @@
-import { MAX_DAILY_STEPS, STEP_DAYS, stepDays, stepsPayload } from '../src/domain/dailySteps';
+import { MAX_DAILY_STEPS, STEP_DAYS, stepDays, stepDaysSince, stepsPayload } from '../src/domain/dailySteps';
 
 describe('daily steps to share', () => {
   const now = new Date(2026, 9, 13, 15, 30); // 13 Oct 2026, 3:30 pm local
@@ -26,5 +26,27 @@ describe('daily steps to share', () => {
       { day: '2026-10-13', steps: 8123 },
       { day: '2026-10-11', steps: MAX_DAILY_STEPS },
     ]);
+  });
+});
+
+describe('steps only from when this account signed in on the phone', () => {
+  const now = new Date(2026, 9, 13, 15, 30);
+  const days = stepDays(now, 3);
+
+  it('drops the days before, and starts the first day then', () => {
+    const since = new Date(2026, 9, 12, 9, 0).getTime();
+    const out = stepDaysSince(days, since);
+    expect(out.map((d) => d.day)).toEqual(['2026-10-13', '2026-10-12']);
+    expect(out[1].start).toBe(since);
+    expect(out[1].end).toBe(new Date(2026, 9, 13).getTime());
+    expect(out[0]).toEqual(days[0]);
+  });
+
+  it('keeps every day for an account that has been here all week', () => {
+    expect(stepDaysSince(days, 0)).toEqual(days);
+  });
+
+  it('nothing yet for an account that signed in just now', () => {
+    expect(stepDaysSince(days, now.getTime())).toEqual([]);
   });
 });

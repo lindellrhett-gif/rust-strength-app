@@ -17,7 +17,12 @@
  *    (rpc_coach_context). The summary is cached for the chat only.
  * 5. The answer is checked in code (checkReply): a calorie number in teen
  *    mode, a dose, or a very low calorie target gets one more try, then a
- *    safe answer. A message about self-harm always gets crisis contacts.
+ *    safe answer. A message about self-harm gets crisis contacts with the
+ *    answer, and with any refusal or error too (refusalMessage).
+ * 6. Spend: answers are capped by kind (MAX_TOKENS) and earlier chat by
+ *    length (HISTORY_CHARS). A call the AI may already have billed (a
+ *    timed-out chat answer, or a first answer whose retry failed) still
+ *    counts toward the cap, so failures can't be repeated for free.
  *
  * Secrets: ANTHROPIC_API_KEY (Supabase > Edge Functions > Secrets), never in
  * the app. SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are
@@ -32,6 +37,7 @@ import {
   COACH_MODEL,
   COACH_SYSTEM,
   type CoachContext,
+  CRISIS_NOTE,
   CUT_SHORT_NOTE,
   estimateCostUsd,
   formatContext,
@@ -40,9 +46,11 @@ import {
   kindTask,
   localToday,
   MAX_REPLY_CHARS,
+  MAX_TOKENS,
   mentionsSelfHarm,
   parseCoachRequest,
   REFUSAL_REPLY,
+  refusalMessage,
   RETRY_NOTE,
   reviewWeekStart,
   SAFE_REPLY,
@@ -99,8 +107,17 @@ Deno.serve(async (req) => {
   if (whoError || !who.user) return reply(401, { message: 'Sign in again.' });
   const userId = who.user.id;
 
-  const request = parseCoachRequest(await req.json().catch(() => null));
-  if (!request) return reply(400, { message: 'That message can’t be sent. Keep it under 1,000 characters.' });
+  const body = await req.json().catch(() => null);
+  const request = parseCoachRequest(body);
+  // What the person wrote, if it's a chat message, even one too long to send:
+  // a refusal still carries crisis contacts if it's about self-harm.
+  const written =
+    body && typeof body === 'object' && typeof (body as { message?: unknown }).message === 'string'
+      ? ((body as { message: string }).message)
+      : null;
+  const refuse = (status: number, message: string, extra: Record<string, unknown> = {}) =>
+    reply(status, { message: refusalMessage(message, written), ...extra });
+  if (!request) return refuse(400, 'That message can’t be sent. Keep it under 1,000 characters.');
 
   // --- A note or check-in that already exists. ------------------------------
   const reviewWeek = request.kind === 'weekly' ? reviewWeekStart(localToday(request.timeZone)) : undefined;
@@ -125,10 +142,10 @@ Deno.serve(async (req) => {
       p_week: reviewWeek ?? null,
     })
     .single<{ status: string; usage_id: string | null }>();
-  if (reserveError || !reserved) return reply(500, { message: 'Couldn’t reach the coach. Try again.' });
+  if (reserveError || !reserved) return refuse(500, 'Couldn’t reach the coach. Try again.');
   if (reserved.status !== 'ok' || !reserved.usage_id) {
     const refused = REFUSED[reserved.status] ?? REFUSED.bad_kind;
-    return reply(refused.status, { message: refused.message, reason: reserved.status });
+    return refuse(refused.status, refused.message, { reason: reserved.status });
   }
   const usageId = reserved.usage_id;
   const release = () => admin.from('coach_usage').delete().eq('id', usageId);
@@ -140,7 +157,7 @@ Deno.serve(async (req) => {
   });
   if (ctxError || !ctxData) {
     await release();
-    return reply(500, { message: 'Couldn’t read your training. Try again.' });
+    return refuse(500, 'Couldn’t read your training. Try again.');
   }
   const context = ctxData as CoachContext;
 
@@ -188,7 +205,7 @@ Deno.serve(async (req) => {
   const ask = async (retry?: string) => {
     const response = await anthropic.beta.messages.create({
       model: COACH_MODEL,
-      max_tokens: 4000,
+      max_tokens: MAX_TOKENS[request.kind],
       // Short answers from data that's already summarised: low effort is
       // plenty, and keeps replies quick and cheap.
       output_config: { effort: 'low' },
@@ -207,11 +224,29 @@ Deno.serve(async (req) => {
     return { response, text: blocks.map((b) => b.text ?? '').join('').trim() };
   };
 
+  // A message about self-harm: its answer always ends with crisis contacts.
+  const crisis = request.kind === 'chat' && mentionsSelfHarm(request.message);
   let text: string;
   let problem: string | null = null;
+  // Set once the AI has answered, so a later failure still records the cost.
+  let usage: Usage | null = null;
+  let model: string = COACH_MODEL;
+  const recordUsage = (u: Usage) =>
+    admin
+      .from('coach_usage')
+      .update({
+        model,
+        input_tokens: u.input_tokens,
+        output_tokens: u.output_tokens,
+        cache_read_tokens: u.cache_read_input_tokens ?? 0,
+        cache_write_tokens: u.cache_creation_input_tokens ?? 0,
+        cost_usd: estimateCostUsd(u, model),
+      })
+      .eq('id', usageId);
   try {
     let { response, text: answer } = await ask();
-    const usage = { ...(response.usage as Usage) };
+    usage = { ...(response.usage as Usage) };
+    model = response.model;
     // The safety checks in code (checkReply): a clear break gets one more
     // try with the rule spelled out, then a safe answer instead.
     if (response.stop_reason !== 'refusal' && answer.length > 0) {
@@ -230,34 +265,53 @@ Deno.serve(async (req) => {
     if (response.stop_reason === 'refusal') {
       text = REFUSAL_REPLY;
     } else if (text.length === 0) {
-      // Nothing to show: treat it as a failed call, which doesn't count.
+      // Nothing to show: a failed call. It was billed, so it's recorded and
+      // counts like any answered call (below).
       throw new Error(`empty answer (${response.stop_reason})`);
     } else if (response.stop_reason === 'max_tokens' && text !== SAFE_REPLY) {
-      text = text.slice(0, MAX_REPLY_CHARS - CUT_SHORT_NOTE.length) + CUT_SHORT_NOTE;
+      // Room for the note saying so, and for the crisis contacts after it.
+      const room = MAX_REPLY_CHARS - CUT_SHORT_NOTE.length - (crisis ? CRISIS_NOTE.length : 0);
+      text = text.slice(0, room) + CUT_SHORT_NOTE;
     }
     // Crisis contacts go with any answer to a message about self-harm, even
-    // if the coach left them out or declined.
-    if (request.kind === 'chat' && mentionsSelfHarm(request.message)) text = withCrisisContacts(text);
+    // if the coach left them out or declined, and are never cut off.
+    if (crisis) text = withCrisisContacts(text, MAX_REPLY_CHARS);
 
-    await admin
-      .from('coach_usage')
-      .update({
-        model: response.model,
-        input_tokens: usage.input_tokens,
-        output_tokens: usage.output_tokens,
-        cache_read_tokens: usage.cache_read_input_tokens ?? 0,
-        cache_write_tokens: usage.cache_creation_input_tokens ?? 0,
-        cost_usd: estimateCostUsd(usage, response.model),
-      })
-      .eq('id', usageId);
+    await recordUsage(usage);
     if (problem) console.warn('coach: an answer failed a safety check and was asked again', problem);
   } catch (e) {
-    await release();
+    const timedOut = e instanceof Anthropic.APIConnectionTimeoutError;
+    if (usage) {
+      // The AI answered (and billed it), but the retry failed or the answer
+      // was empty. A note or check-in keeps its cost but not its workout or
+      // week, so it can be made again.
+      await recordUsage(usage);
+      if (request.kind !== 'chat') {
+        await admin.from('coach_usage').update({ workout_id: null, week_start: null }).eq('id', usageId);
+      }
+    } else if (!(timedOut && request.kind === 'chat')) {
+      // Refused or unreachable: nothing was billed, so it doesn't count. A
+      // note or check-in that timed out is let go too, or it could never be
+      // made again; its answers are short enough that it shouldn't happen.
+      await release();
+    }
+    // A chat answer that timed out stays counted (its tokens unknown): the
+    // AI may have billed it, and asking again for free could be repeated.
     const status = e instanceof Anthropic.APIError ? e.status : undefined;
-    console.error('coach: Claude call failed', status ?? '', e instanceof Error ? e.message : '');
-    return reply(502, { message: 'The coach couldn’t answer just now. Try again in a minute.' });
+    console.error('coach: Claude call failed', status ?? '', timedOut ? 'timeout' : '', e instanceof Error ? e.message : '');
+    return refuse(502, 'The coach couldn’t answer just now. Try again in a minute.');
   }
   text = text.slice(0, MAX_REPLY_CHARS);
+
+  // Turned off while the AI was answering: nothing is saved after that.
+  const { data: still } = await admin
+    .from('profiles')
+    .select('coach_consented_at')
+    .eq('user_id', userId)
+    .maybeSingle<{ coach_consented_at: string | null }>();
+  if (!still?.coach_consented_at) {
+    return refuse(REFUSED.no_consent.status, REFUSED.no_consent.message, { reason: 'no_consent' });
+  }
 
   // --- Saved, so the chat and the cards come back next time. ----------------
   if (request.kind === 'chat') {
@@ -285,6 +339,9 @@ Deno.serve(async (req) => {
       if (first) return reply(200, { reply: first, saved: true });
     } else if (error) {
       console.error('coach: could not save the note', error.message);
+      // Let it go, so it can be made again next time; this answer is still shown.
+      await release();
+      return reply(200, { reply: text, saved: false, stored: false });
     }
   }
 

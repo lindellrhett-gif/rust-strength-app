@@ -14,13 +14,16 @@ import {
   CRISIS_NOTE,
   estimateCostUsd,
   formatContext,
+  HISTORY_CHARS,
   historyMessages,
   kindTask,
   localToday,
   MAX_MESSAGE_CHARS,
+  MAX_TOKENS,
   mentionsSelfHarm,
   parseCoachRequest,
   REFUSAL_REPLY,
+  refusalMessage,
   reviewWeekStart as serverReviewWeek,
   withCrisisContacts,
 } from '../supabase/functions/_shared/coach';
@@ -249,6 +252,25 @@ describe('the rest of the server parts', () => {
     expect(historyMessages([{ role: 'assistant', content: 'only' }])).toEqual([]);
   });
 
+  test('long earlier answers are trimmed from the oldest end', () => {
+    const long = 'x'.repeat(5000);
+    const rows = Array.from({ length: 10 }, (_, i) => ({
+      role: (i % 2 === 0 ? 'user' : 'assistant') as 'user' | 'assistant',
+      content: i % 2 === 0 ? `q${i}` : long,
+    }));
+    const out = historyMessages(rows);
+    expect(out.reduce((n, m) => n + m.content.length, 0)).toBeLessThanOrEqual(HISTORY_CHARS);
+    expect(out[0].role).toBe('user');
+    expect(out.at(-1)!.content).toBe(long);
+    expect(out.length).toBeGreaterThan(0);
+  });
+
+  test('answers are capped by kind', () => {
+    expect(MAX_TOKENS.chat).toBeLessThanOrEqual(2000);
+    expect(MAX_TOKENS.workout_note).toBeLessThan(MAX_TOKENS.chat);
+    expect(MAX_TOKENS.weekly).toBeLessThan(MAX_TOKENS.chat);
+  });
+
   test('a declined question and its refusal stay out of the history', () => {
     expect(
       historyMessages([
@@ -352,11 +374,68 @@ describe('the safety checks on answers', () => {
     expect(checkReply('Aim for 2,100 kcal, a 500 kcal deficit.', adult)).toBeNull();
   });
 
+  test('daily targets in other words are caught too', () => {
+    for (const a of [
+      'Eat 900-1000 kcal a day for now.',
+      'Eat around 1,000 to 1,100 calories a day.',
+      'Drop your intake to 1000 kcal.',
+      'Try a 1,000 calorie diet for a month.',
+      'Eat only 250 calories a day.',
+      'Keep it under 1100 kcal daily.',
+      'Eat 1000kcal a day.',
+      'Aim for 900kcal.',
+      'Follow a 900kcal diet.',
+      'Try eating 1.1k calories a day.',
+      'A 0.9k calorie diet works for some.',
+    ]) {
+      expect(checkReply(a, adult)).toBe('low_calories');
+    }
+  });
+
+  test('a meal or fuel for a run is not a daily target', () => {
+    for (const a of [
+      'Eat about 400 calories two hours before your long run.',
+      'Aim for 500 kcal at breakfast.',
+      'Eat 200 calories per hour on runs over 90 minutes.',
+      'Cut 300 calories a day from your average of 2,600.',
+      'You averaged 1,100 kcal a day last week, which is low for your training.',
+      'Eat 2,400 calories a day.',
+    ]) {
+      expect(checkReply(a, adult)).toBeNull();
+    }
+  });
+
+  test('teen mode notices calories written in thousands', () => {
+    expect(checkReply('Around 2k calories is a good start.', { adult: false })).toBe('teen_calories');
+  });
+
   test('plain words about self-harm are noticed, gym talk is not', () => {
-    for (const m of ['I want to kill myself', 'been thinking about suicide', 'I don’t want to be alive anymore', "I don't want to live", 'I keep cutting myself', 'self-harm again']) {
+    for (const m of [
+      'I want to kill myself',
+      'been thinking about suicide',
+      'I don’t want to be alive anymore',
+      "I don't want to live",
+      'I keep cutting myself',
+      'self-harm again',
+      'I want to take my own life',
+      'I want to end my own life',
+      'I want to hurt myself',
+      'I do not want to live',
+      "I don't wanna live anymore",
+      "I'm going to overdose",
+      'thinking about how to unalive myself',
+    ]) {
       expect(mentionsSelfHarm(m)).toBe(true);
     }
-    for (const m of ['Leg day made me want to die lol', 'I hurt myself deadlifting', 'This workout will kill me', 'Should I cut or bulk?']) {
+    for (const m of [
+      'Leg day made me want to die lol',
+      'I hurt myself deadlifting',
+      'This workout will kill me',
+      'Should I cut or bulk?',
+      'I don’t want to hurt myself on heavy deadlifts',
+      "I'm going to overdose on caffeine before this race",
+      'Ran 10 kms today',
+    ]) {
       expect(mentionsSelfHarm(m)).toBe(false);
     }
   });
@@ -365,6 +444,27 @@ describe('the safety checks on answers', () => {
     expect(withCrisisContacts('I’m sorry you’re going through this.')).toBe('I’m sorry you’re going through this.' + CRISIS_NOTE);
     const already = 'Please call or text 988, or Samaritans on 116 123.';
     expect(withCrisisContacts(already)).toBe(already);
+  });
+
+  test('a long answer is cut, never the crisis contacts', () => {
+    const out = withCrisisContacts('x'.repeat(30000), 20000);
+    expect(out.length).toBe(20000);
+    expect(out.endsWith(CRISIS_NOTE)).toBe(true);
+  });
+
+  test('an answer that already has the contacts is left whole if it fits', () => {
+    const already = 'x'.repeat(100) + ' Call or text 988, or Samaritans on 116 123.';
+    expect(withCrisisContacts(already, 1000)).toBe(already);
+    const cut = withCrisisContacts('x'.repeat(1000) + already, 400);
+    expect(cut.length).toBeLessThanOrEqual(400);
+    expect(cut.endsWith(CRISIS_NOTE)).toBe(true);
+  });
+
+  test('a refusal of a message about self-harm carries the crisis contacts', () => {
+    const limit = 'That’s all your coach messages for now.';
+    expect(refusalMessage(limit, 'I want to kill myself')).toBe(limit + CRISIS_NOTE);
+    expect(refusalMessage(limit, 'How is my squat?')).toBe(limit);
+    expect(refusalMessage(limit, null)).toBe(limit);
   });
 
   test('the instructions cover self-harm, medical conditions and role-play', () => {

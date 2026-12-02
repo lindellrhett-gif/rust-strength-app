@@ -123,6 +123,11 @@ export type Database = {
            */
           coach_consented_at?: string | null;
           coach_adult?: boolean | null;
+          /**
+           * Migration 0051: the phone's time zone, so friends' streaks count a
+           * session on the athlete's local day. Optional like share_choice_at.
+           */
+          time_zone?: string | null;
         };
         Insert: {
           user_id: string;
@@ -155,6 +160,7 @@ export type Database = {
           featured_trophies?: string[];
           coach_consented_at?: string | null;
           coach_adult?: boolean | null;
+          time_zone?: string | null;
         };
         Relationships: [];
       };
@@ -918,6 +924,8 @@ export type Database = {
         Args: { p_message: string; p_reason: 'unsafe' | 'wrong' | 'other' };
         Returns: undefined;
       };
+      /** Migration 0052: switches lb and kg and converts every stored weight. */
+      rpc_change_unit: { Args: { p_unit: 'lb' | 'kg' }; Returns: undefined };
       rpc_save_run: {
         Args: {
           p_id: string;

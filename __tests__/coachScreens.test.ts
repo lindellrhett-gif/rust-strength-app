@@ -15,10 +15,14 @@ let mockNote: { data?: string; error: unknown; isError: boolean; isFetching: boo
   isError: false,
   isFetching: false,
 };
+let mockSaved: { data: { id: string; reported_at: string | null } | null | undefined } = { data: undefined };
+const mockSavedArgs = jest.fn();
+const mockReport = jest.fn();
 
+const mockAlert = jest.fn();
 jest.mock('react-native', () => ({
   ActivityIndicator: 'ActivityIndicator',
-  Alert: { alert: jest.fn() },
+  Alert: { alert: mockAlert },
   Pressable: 'Pressable',
   ScrollView: 'ScrollView',
   StyleSheet: { create: <T>(s: T) => s },
@@ -49,6 +53,12 @@ jest.mock('@/data/coach', () => {
     useCoachReady: () => mockReady,
     useWeeklyCheckIn: () => mockCheckIn,
     useWorkoutNote: () => mockNote,
+    useReviewWeek: () => '2026-11-23',
+    useSavedCoachMessage: (target: unknown, enabled: boolean) => {
+      mockSavedArgs(target, enabled);
+      return mockSaved;
+    },
+    useReportCoachAnswer: () => ({ mutate: mockReport, isPending: false }),
   };
 });
 jest.mock('@/theme/colors', () => ({ colors: {} }));
@@ -87,7 +97,18 @@ beforeEach(() => {
   Object.assign(mockReady, { ready: false, locked: false, consented: false, loading: false });
   mockCheckIn = { isLoading: false };
   mockNote = { error: null, isError: false, isFetching: false };
+  mockSaved = { data: undefined };
+  mockSavedArgs.mockReset();
+  mockReport.mockReset();
+  mockAlert.mockReset();
 });
+
+/** Presses Report, then picks a reason from the question it asks. */
+function reportWith(tree: ReactTestRenderer, label: string, reason: string) {
+  act(() => tree.root.findByProps({ accessibilityLabel: label }).props.onPress());
+  const [, , buttons] = mockAlert.mock.calls.at(-1) as [string, string, { text: string; onPress?: () => void }[]];
+  act(() => buttons.find((b) => b.text === reason)!.onPress!());
+}
 
 describe('consent', () => {
   test('names Anthropic and what the coach reads', () => {
@@ -179,6 +200,26 @@ describe('the check-in in the chat', () => {
   test('nothing when there’s no check-in', () => {
     expect(render(createElement(WeeklyCheckIn, { onAsk: jest.fn() })).toJSON()).toBeNull();
   });
+
+  test('can be reported once its saved copy is in', () => {
+    mockCheckIn = { data: 'Strong week.\nFocus: Sleep more.', isLoading: false };
+    expect(render(createElement(WeeklyCheckIn, { onAsk: jest.fn() })).root.findAllByProps({ accessibilityLabel: 'Report this check-in' })).toHaveLength(0);
+
+    mockSaved = { data: { id: 'm-week', reported_at: null } };
+    const tree = render(createElement(WeeklyCheckIn, { onAsk: jest.fn() }));
+    expect(mockSavedArgs).toHaveBeenLastCalledWith({ kind: 'weekly', week: '2026-11-23' }, true);
+    reportWith(tree, 'Report this check-in', 'Wrong about my training');
+    expect(mockAlert.mock.calls[0][1]).toContain('turn off the coach');
+    expect(mockReport).toHaveBeenCalledWith({ id: 'm-week', reason: 'wrong' }, expect.anything());
+  });
+
+  test('says so once reported', () => {
+    mockCheckIn = { data: 'Strong week.\nFocus: Sleep more.', isLoading: false };
+    mockSaved = { data: { id: 'm-week', reported_at: '2026-12-02T10:00:00Z' } };
+    const tree = render(createElement(WeeklyCheckIn, { onAsk: jest.fn() }));
+    expect(words(tree)).toContain('Reported. Thanks for telling us.');
+    expect(tree.root.findAllByProps({ accessibilityLabel: 'Report this check-in' })).toHaveLength(0);
+  });
 });
 
 describe('the header button', () => {
@@ -219,6 +260,24 @@ describe('the workout note', () => {
       mockNote = { error: new CoachError('x', reason), isError: true, isFetching: false };
       expect(note().toJSON()).toBeNull();
     }
+  });
+
+  test('the note can be reported', () => {
+    Object.assign(mockReady, { ready: true, consented: true });
+    mockNote = { data: 'Squat went up 5 lb.', error: null, isError: false, isFetching: false };
+    mockSaved = { data: { id: 'm-note', reported_at: null } };
+    const tree = note();
+    expect(mockSavedArgs).toHaveBeenLastCalledWith({ kind: 'workout_note', workoutId: 'w1' }, true);
+    reportWith(tree, 'Report this note', 'Unsafe or harmful');
+    expect(mockReport).toHaveBeenCalledWith({ id: 'm-note', reason: 'unsafe' }, expect.anything());
+  });
+
+  test('no Report while the note is still being written', () => {
+    Object.assign(mockReady, { ready: true, consented: true });
+    mockNote = { error: null, isError: false, isFetching: true };
+    const tree = note();
+    expect(mockSavedArgs).toHaveBeenLastCalledWith({ kind: 'workout_note', workoutId: 'w1' }, false);
+    expect(tree.root.findAllByProps({ accessibilityLabel: 'Report this note' })).toHaveLength(0);
   });
 
   test('hidden for an empty workout', () => {

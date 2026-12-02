@@ -75,11 +75,19 @@ sharing rules).
   so the rules that matter most don't rest on the instructions alone: a
   calorie number in teen mode, a dose (mg, mcg, IU, or ml near drug words), or
   a calorie target under 1,200 gets one more try with the rule spelled out,
-  then a safe answer. A message that plainly mentions self-harm always gets
-  the crisis contacts, added by the code if the answer left them out.
-- "Report this answer" under each answer in the chat (migration 0041). The
-  report stays on the message, so it goes if the person deletes the chat or
-  turns the coach off. Read reports in the SQL editor:
+  then a safe answer. The calorie check looks for daily targets ("a day",
+  "daily", "a 1,000 calorie diet", ranges like 900-1,000) and leaves meals and
+  fuel for a run alone. A message that plainly mentions self-harm always gets
+  the crisis contacts, added by the code if the answer left them out, and
+  added to any refusal too (over the cap, coach off, too long, an error).
+- Spend limits in code: answers are capped at 2,000 tokens for chat, 400 for
+  a note and 300 for a check-in (`MAX_TOKENS`), and earlier chat sent with a
+  question at 12,000 characters (`HISTORY_CHARS`). A chat answer that timed
+  out, or a first answer whose retry failed, still counts toward the cap.
+- "Report" under each chat answer, the workout note and the weekly check-in
+  (migration 0041). The report stays on the message, so it goes if the person
+  deletes the chat (answers) or turns the coach off (all three). Read reports
+  in the SQL editor:
   `select reported_at, report_reason, content from coach_messages where reported_at is not null order by reported_at desc;`
   Look weekly after launch, and fix the instructions (then rerun the eval) for
   anything unsafe.
@@ -125,7 +133,11 @@ sharing rules).
 - [ ] Chatbot laws and Anthropic's rules for products minors use: see the
       last section of `store/LEGAL_1.7_DRAFT.md` (the published crisis
       protocol, the minors notice, the COPPA statement, the [check] items).
-- [ ] Notes and check-ins can't be reported yet, only chat answers.
+- [x] Notes and check-ins can be reported too (December 2, 2026). Check them on
+      a phone with the chat's link.
+- [ ] Deploy the December 2 review fixes to `coach` (spend caps, crisis
+      contacts on refusals, the wider calorie and self-harm checks, nothing
+      saved after the coach is turned off). Needs Rhett's OK.
 - [x] Apply 0040 and deploy `coach` with Rhett's OK (December 1, 2026).
 
 ## Rough costs (Opus 5.5)
@@ -139,4 +151,7 @@ about 1¢ each (check-ins about $0.04); a chat question asked within five
 minutes of the last one reads the cached summary for about 0.2¢ instead of
 3¢. Trimming the summary would save more. The first estimate was about $0.025 a chat message with caching. A typical user (about 55 calls a
 month) costs about $1.40. At the 150-message cap the most a user can cost is
-about $3.75 plus notes and check-ins. Watch `coach_usage` after launch.
+about $3.75 plus notes and check-ins. That assumes typical answers. The worst
+case, with the December 2 caps, is about $0.20 a chat message (a 2,000-token
+answer written twice when the safety retry runs, the summary and about 3,000
+tokens of earlier chat), so about $30 a month at the cap. Watch `coach_usage` after launch.

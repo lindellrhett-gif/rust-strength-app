@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
 
 import type { ProfileUpdate } from './mutationDefaults';
 import { mk, ms, qk } from '@/lib/queryClient';
 import { supabase } from '@/lib/supabase';
+import { deviceTimeZone } from '@/domain/coach';
 import type { Profile } from '@/lib/database.types';
 import { useAuth } from '@/providers/AuthProvider';
 
@@ -54,4 +56,89 @@ export function useUpdateProfile() {
       if (isLastSave()) void client.invalidateQueries({ queryKey: qk.profile });
     },
   });
+}
+
+/**
+ * Saves the phone's time zone on the profile when it changes (migration
+ * 0051), so friends see a streak counted on this person's local days, as
+ * their own screen counts it. Waits until the profile shows the server has
+ * the column, and tries once per zone a launch, so a failed save doesn't
+ * repeat.
+ */
+export function useSaveTimeZone() {
+  const profile = useProfile();
+  const update = useUpdateProfile();
+  const tried = useRef<string | null>(null);
+  const zone = deviceTimeZone();
+  const current = profile.data;
+  const hasColumn = !!current && 'time_zone' in current;
+  const saved = current?.time_zone ?? null;
+  const { mutate } = update;
+
+  useEffect(() => {
+    if (!hasColumn || saved === zone || tried.current === zone) return;
+    tried.current = zone;
+    mutate({ time_zone: zone });
+  }, [hasColumn, saved, zone, mutate]);
+}
+
+/** Why a unit change can't be sent now, in words for the person. */
+export class UnitChangeError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'UnitChangeError';
+  }
+}
+
+/**
+ * Switches lb and kg and converts everything logged in the old unit with it
+ * (rpc_change_unit, migration 0052), so 180 lb becomes 81.65 kg rather than
+ * 180 kg. Sent straight away, never queued: it has to run on the server's
+ * copy of every set, and not while writes made in the old unit are still
+ * waiting to be sent.
+ *
+ * A server without migration 0052 gets the old profile change instead, so the
+ * setting keeps working until it's applied.
+ */
+export function useChangeUnit() {
+  const client = useQueryClient();
+  const { userId } = useAuth();
+
+  const mutation = useMutation({
+    networkMode: 'always',
+    retry: false,
+    mutationFn: async (unit: 'lb' | 'kg') => {
+      const { error } = await supabase.rpc('rpc_change_unit', { p_unit: unit });
+      if (error?.code === 'PGRST202') {
+        const { error: patchError } = await supabase.from('profiles').update({ unit }).eq('user_id', userId!);
+        if (patchError) throw patchError;
+        return;
+      }
+      if (error) {
+        throw new UnitChangeError(
+          /fetch|network/i.test(error.message) ? 'No connection. Try again when you’re back online.' : error.message,
+        );
+      }
+    },
+    // Every weight on screen was in the old unit.
+    onSettled: () => client.invalidateQueries(),
+  });
+  /**
+   * Refused while any other write is on its way, queued or retrying: it was
+   * made in the old unit and would land after the conversion.
+   */
+  const change = (unit: 'lb' | 'kg', callbacks?: { onError?: (e: Error) => void }) => {
+    const waiting = client
+      .getMutationCache()
+      .getAll()
+      .some((m) => m.state.status === 'pending');
+    if (waiting) {
+      callbacks?.onError?.(
+        new UnitChangeError('Some changes are still being sent. Try again once they have synced.'),
+      );
+      return;
+    }
+    mutation.mutate(unit, callbacks);
+  };
+  return { change, isPending: mutation.isPending };
 }
