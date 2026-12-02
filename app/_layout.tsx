@@ -6,9 +6,9 @@ import { LogBox } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { LoadingView } from '@/components';
 import { AppErrorBoundary } from '@/components/AppErrorBoundary';
 import { OfflineBanner } from '@/components/OfflineBanner';
+import { StartupSkeleton } from '@/components/StartupSkeleton';
 import { registerMutationDefaults } from '@/data/mutationDefaults';
 import { useProfile } from '@/data/profile';
 import { tabTitle } from '@/domain/tabs';
@@ -71,7 +71,8 @@ function RestTimerGate({ children }: { children: React.ReactNode }) {
 
 function RootNavigator() {
   const { initializing } = useAuth();
-  if (initializing) return <LoadingView label="Loading…" />;
+  // Shaped like Today, where most launches land, until the session is known.
+  if (initializing) return <StartupSkeleton label="Loading" />;
   return (
     <ConsentGateProvider>
       <AppStack />
