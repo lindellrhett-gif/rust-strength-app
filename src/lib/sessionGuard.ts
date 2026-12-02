@@ -29,6 +29,14 @@ export function isAnonymousDataRequest(
   return url.includes('/rest/v1/') && authorization === `Bearer ${anonKey}`;
 }
 
+/** A queued write made by another account than the one signed in now: never sent, never retried. */
+export class OtherAccountError extends Error {
+  constructor() {
+    super('This was saved by another account on this phone, so it wasn’t sent.');
+    this.name = 'OtherAccountError';
+  }
+}
+
 /**
  * How many times to retry after a failure; a missing session gets longer to come
  * back. Long enough to outlast the minute supabase-js waits after a failed refresh
@@ -49,6 +57,7 @@ function isSessionUnavailable(error: unknown): boolean {
 }
 
 export function shouldRetry(failureCount: number, error: unknown): boolean {
+  if (error instanceof OtherAccountError) return false;
   const limit = isSessionUnavailable(error) ? SESSION_RETRIES : DEFAULT_RETRIES;
   return failureCount < limit;
 }

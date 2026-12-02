@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { hasAppleSignIn } from '@/domain/socialAuth';
+import { discardActiveRun } from '@/lib/activeRun';
 import type { Profile } from '@/lib/database.types';
 import { subscriptionsOn } from '@/lib/purchases';
 import { qk, invalidateFriendData } from '@/lib/queryClient';
@@ -58,6 +59,9 @@ export function useDeleteMyAccount() {
         const { error } = await supabase.rpc('rpc_delete_my_account');
         if (error) throw error;
       }
+      // The account is gone, so is its run: stop GPS and erase the recording,
+      // including a finished run whose save never went through.
+      await discardActiveRun().catch(() => undefined);
       // The session now points at a user that no longer exists.
       await supabase.auth.signOut();
       client.clear();

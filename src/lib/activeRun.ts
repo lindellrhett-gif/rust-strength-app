@@ -48,12 +48,24 @@ export async function finishActiveRun(
       runId,
       startedAt: recorder.startedAt ?? end,
       unit: run.meta.unit,
-      // The choice made on the recording screen, else the one the run started with.
+      // The choice made on the recording screen, else the one saved with the run
+      // (the screen saves every change, so after a restart it's still the latest).
       mapVisibility: opts.mapVisibility ?? run.meta.mapVisibility,
       steps,
       routeId: run.meta.routeId ?? null,
     }),
   };
+}
+
+/**
+ * Stops GPS when the session ends without a sign-out: it expired, was revoked
+ * or the account was deleted elsewhere. Nobody is signed in to record for, so
+ * tracking stops at once. The recording stays, stamped with its owner: only
+ * that person is offered it after signing back in, and anyone else signing in
+ * has it deleted (discardRunsNotOwnedBy).
+ */
+export async function stopTrackingForEndedSession(): Promise<void> {
+  await stopRunTracking();
 }
 
 /** Stops GPS and deletes the run from the phone. With an id, only that run. */

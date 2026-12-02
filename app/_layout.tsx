@@ -23,6 +23,7 @@ import {
 // fixes even when it relaunches the app in the background.
 import '@/lib/runTracker';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
+import { ConsentGateProvider, useConsentGate } from '@/providers/ConsentGateProvider';
 import { RestTimerProvider } from '@/providers/RestTimerProvider';
 import { colors } from '@/theme/colors';
 
@@ -71,6 +72,15 @@ function RestTimerGate({ children }: { children: React.ReactNode }) {
 function RootNavigator() {
   const { initializing } = useAuth();
   if (initializing) return <LoadingView label="Loading…" />;
+  return (
+    <ConsentGateProvider>
+      <AppStack />
+    </ConsentGateProvider>
+  );
+}
+
+function AppStack() {
+  const { gate } = useConsentGate();
 
   return (
     <Stack
@@ -95,11 +105,7 @@ function RootNavigator() {
         options={({ route }) => ({ title: tabTitle(getFocusedRouteNameFromRoute(route)) })}
       />
       <Stack.Screen name="(auth)" options={{ title: 'Sign in' }} />
-      <Stack.Screen name="workout/[id]" options={{ headerShown: true, title: 'Workout' }} />
-      <Stack.Screen name="friend/[id]" options={{ headerShown: true, title: 'Profile' }} />
-      <Stack.Screen name="exercise/[id]" options={{ headerShown: true, title: 'Progress' }} />
-      <Stack.Screen name="templates/index" options={{ headerShown: true, title: 'Presets' }} />
-      <Stack.Screen name="templates/[id]" options={{ headerShown: true, title: 'Preset' }} />
+      {/* Readable before agreeing: the consent screen links to them. */}
       <Stack.Screen name="legal/privacy" options={{ headerShown: true, title: 'Privacy Policy' }} />
       <Stack.Screen name="legal/terms" options={{ headerShown: true, title: 'Terms of Service' }} />
       <Stack.Screen name="legal/privacy-fr" options={{ headerShown: true, title: 'Politique de confidentialité' }} />
@@ -110,81 +116,93 @@ function RootNavigator() {
         name="legal/privacy-center"
         options={{ headerShown: true, title: 'Privacy & legal' }}
       />
-      <Stack.Screen
-        name="workout/review"
-        options={{ headerShown: true, title: 'Review workout' }}
-      />
-      <Stack.Screen
-        name="workout/summary"
-        options={{ headerShown: true, title: 'Workout complete' }}
-      />
-      <Stack.Screen
-        name="activity/new"
-        options={{ headerShown: true, presentation: 'modal', title: 'Log activity' }}
-      />
-      <Stack.Screen
-        name="generate"
-        options={{ headerShown: true, presentation: 'modal', title: 'Generate workout' }}
-      />
-      <Stack.Screen
-        name="set/new"
-        options={{ headerShown: true, presentation: 'modal', title: 'Add set' }}
-      />
-      {/* No swipe-to-dismiss: a stray swipe must never abandon a run. */}
-      <Stack.Screen
-        name="run/record"
-        options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
-      />
-      <Stack.Screen name="run/index" options={{ headerShown: true, title: 'Running' }} />
-      <Stack.Screen name="run/[id]" options={{ headerShown: true, title: 'Run' }} />
-      <Stack.Screen
-        name="run/edit/[id]"
-        options={{ headerShown: true, presentation: 'modal', title: 'Edit run' }}
-      />
-      <Stack.Screen name="run/trim/[id]" options={{ headerShown: true, title: 'Trim run' }} />
-      <Stack.Screen name="run/settings" options={{ headerShown: true, title: 'Running settings' }} />
-      <Stack.Screen name="run/privacy-zones" options={{ headerShown: true, title: 'Privacy zones' }} />
-      <Stack.Screen name="run/route/[id]" options={{ headerShown: true, title: 'Route' }} />
-      <Stack.Screen
-        name="run/manual"
-        options={{ headerShown: true, presentation: 'modal', title: 'Enter a run' }}
-      />
-      <Stack.Screen name="recent" options={{ headerShown: true, title: 'Recent workouts' }} />
-      <Stack.Screen name="stats" options={{ headerShown: true, title: 'All stats' }} />
-      <Stack.Screen name="coach" options={{ headerShown: true, title: 'Coach' }} />
-      <Stack.Screen name="trophies" options={{ headerShown: true, title: 'Trophies and badges' }} />
-      <Stack.Screen name="leaderboard" options={{ headerShown: true, title: 'Leaderboard' }} />
-      <Stack.Screen name="find-friends" options={{ headerShown: true, title: 'Find friends' }} />
-      <Stack.Screen
-        name="nutrition/add"
-        options={{ headerShown: true, presentation: 'modal', title: 'Add food' }}
-      />
-      <Stack.Screen
-        name="nutrition/quick"
-        options={{ headerShown: true, presentation: 'modal', title: 'Quick add' }}
-      />
-      <Stack.Screen
-        name="nutrition/food-edit"
-        options={{ headerShown: true, presentation: 'modal', title: 'Food' }}
-      />
-      <Stack.Screen
-        name="nutrition/recipe"
-        options={{ headerShown: true, presentation: 'modal', title: 'Recipe' }}
-      />
-      <Stack.Screen name="nutrition/goals" options={{ headerShown: true, title: 'Goals' }} />
-      <Stack.Screen name="nutrition/weight" options={{ headerShown: true, title: 'Weight' }} />
-      <Stack.Screen name="nutrition/reports" options={{ headerShown: true, title: 'Nutrition reports' }} />
-      <Stack.Screen name="nutrition/settings" options={{ headerShown: true, title: 'Diary settings' }} />
-      {/* The camera fills the screen; its own Close button leaves. */}
-      <Stack.Screen name="nutrition/scan" options={{ presentation: 'fullScreenModal' }} />
-      <Stack.Screen
-        name="share/workout/[id]"
-        options={{ headerShown: true, presentation: 'modal', title: 'Share workout' }}
-      />
-      <Stack.Screen
-        name="share/run/[id]"
-        options={{ headerShown: true, presentation: 'modal', title: 'Share run' }}
-      />
+      {/*
+        Everything that records or shows training waits for the consent check
+        (src/providers/ConsentGateProvider.tsx). Until then the tabs show the
+        consent screen, a wait or Try again, and none of these can be opened.
+      */}
+      <Stack.Protected guard={gate === 'open'}>
+        <Stack.Screen name="workout/[id]" options={{ headerShown: true, title: 'Workout' }} />
+        <Stack.Screen name="friend/[id]" options={{ headerShown: true, title: 'Profile' }} />
+        <Stack.Screen name="exercise/[id]" options={{ headerShown: true, title: 'Progress' }} />
+        <Stack.Screen name="templates/index" options={{ headerShown: true, title: 'Presets' }} />
+        <Stack.Screen name="templates/[id]" options={{ headerShown: true, title: 'Preset' }} />
+        <Stack.Screen
+          name="workout/review"
+          options={{ headerShown: true, title: 'Review workout' }}
+        />
+        <Stack.Screen
+          name="workout/summary"
+          options={{ headerShown: true, title: 'Workout complete' }}
+        />
+        <Stack.Screen
+          name="activity/new"
+          options={{ headerShown: true, presentation: 'modal', title: 'Log activity' }}
+        />
+        <Stack.Screen
+          name="generate"
+          options={{ headerShown: true, presentation: 'modal', title: 'Generate workout' }}
+        />
+        <Stack.Screen
+          name="set/new"
+          options={{ headerShown: true, presentation: 'modal', title: 'Add set' }}
+        />
+        {/* No swipe-to-dismiss: a stray swipe must never abandon a run. */}
+        <Stack.Screen
+          name="run/record"
+          options={{ presentation: 'fullScreenModal', gestureEnabled: false }}
+        />
+        <Stack.Screen name="run/index" options={{ headerShown: true, title: 'Running' }} />
+        <Stack.Screen name="run/[id]" options={{ headerShown: true, title: 'Run' }} />
+        <Stack.Screen
+          name="run/edit/[id]"
+          options={{ headerShown: true, presentation: 'modal', title: 'Edit run' }}
+        />
+        <Stack.Screen name="run/trim/[id]" options={{ headerShown: true, title: 'Trim run' }} />
+        <Stack.Screen name="run/settings" options={{ headerShown: true, title: 'Running settings' }} />
+        <Stack.Screen name="run/privacy-zones" options={{ headerShown: true, title: 'Privacy zones' }} />
+        <Stack.Screen name="run/route/[id]" options={{ headerShown: true, title: 'Route' }} />
+        <Stack.Screen
+          name="run/manual"
+          options={{ headerShown: true, presentation: 'modal', title: 'Enter a run' }}
+        />
+        <Stack.Screen name="recent" options={{ headerShown: true, title: 'Recent workouts' }} />
+        <Stack.Screen name="stats" options={{ headerShown: true, title: 'All stats' }} />
+        <Stack.Screen name="coach" options={{ headerShown: true, title: 'Coach' }} />
+        <Stack.Screen name="trophies" options={{ headerShown: true, title: 'Trophies and badges' }} />
+        <Stack.Screen name="leaderboard" options={{ headerShown: true, title: 'Leaderboard' }} />
+        <Stack.Screen name="find-friends" options={{ headerShown: true, title: 'Find friends' }} />
+        <Stack.Screen
+          name="nutrition/add"
+          options={{ headerShown: true, presentation: 'modal', title: 'Add food' }}
+        />
+        <Stack.Screen
+          name="nutrition/quick"
+          options={{ headerShown: true, presentation: 'modal', title: 'Quick add' }}
+        />
+        <Stack.Screen
+          name="nutrition/food-edit"
+          options={{ headerShown: true, presentation: 'modal', title: 'Food' }}
+        />
+        <Stack.Screen
+          name="nutrition/recipe"
+          options={{ headerShown: true, presentation: 'modal', title: 'Recipe' }}
+        />
+        <Stack.Screen name="nutrition/goals" options={{ headerShown: true, title: 'Goals' }} />
+        <Stack.Screen name="nutrition/weight" options={{ headerShown: true, title: 'Weight' }} />
+        <Stack.Screen name="nutrition/reports" options={{ headerShown: true, title: 'Nutrition reports' }} />
+        <Stack.Screen name="nutrition/settings" options={{ headerShown: true, title: 'Diary settings' }} />
+        {/* The camera fills the screen; its own Close button leaves. */}
+        <Stack.Screen name="nutrition/scan" options={{ presentation: 'fullScreenModal' }} />
+        <Stack.Screen
+          name="share/workout/[id]"
+          options={{ headerShown: true, presentation: 'modal', title: 'Share workout' }}
+        />
+        <Stack.Screen
+          name="share/run/[id]"
+          options={{ headerShown: true, presentation: 'modal', title: 'Share run' }}
+        />
+      </Stack.Protected>
     </Stack>
   );
 }

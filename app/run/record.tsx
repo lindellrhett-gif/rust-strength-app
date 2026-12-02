@@ -103,8 +103,14 @@ export default function RecordRunScreen() {
   const [steps, setSteps] = useState<number | null>(null);
   // Whether friends see this run's map: asked on this screen every time,
   // starting from the run's default (off unless changed in Running settings).
+  // Each change is saved with the run on the phone, so finishing it from the
+  // recovery prompt after the app closes keeps the choice.
   const [mapChoice, setShareMapChoice] = useState<boolean | null>(null);
   const shareMap = mapChoice ?? run?.meta.mapVisibility === 'friends';
+  const chooseShareMap = (share: boolean) => {
+    setShareMapChoice(share);
+    void runStore.setMapVisibility(share ? 'friends' : 'private');
+  };
   // A saved route to follow: chosen before the start, then kept with the run.
   const [chosenRoute, setChosenRoute] = useState<string | null>(params.routeId ?? null);
   const [pickingRoute, setPickingRoute] = useState(false);
@@ -470,7 +476,7 @@ export default function RecordRunScreen() {
           </View>
           <Switch
             value={shareMap}
-            onValueChange={setShareMapChoice}
+            onValueChange={chooseShareMap}
             accessibilityLabel="Show map to friends"
             trackColor={{ true: colors.primary, false: colors.border }}
           />

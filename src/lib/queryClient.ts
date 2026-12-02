@@ -3,6 +3,7 @@ import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persi
 import { QueryClient, defaultShouldDehydrateQuery, type QueryKey } from '@tanstack/react-query';
 import type {
   PersistQueryClientOptions,
+  PersistedClient,
   Persister,
 } from '@tanstack/react-query-persist-client';
 import Constants from 'expo-constants';
@@ -39,13 +40,59 @@ export const queryClient = new QueryClient({
 });
 
 /**
+ * Whose data the cache and the queued writes are. Set from the session as soon
+ * as it is known (the copy on the phone is restored only after that) and on
+ * every change of account, by AuthProvider. Undefined until the first session
+ * has resolved; null while nobody is signed in.
+ */
+let cacheOwner: string | null | undefined;
+
+export function setCacheOwner(userId: string | null): void {
+  cacheOwner = userId;
+}
+
+export function currentCacheOwner(): string | null | undefined {
+  return cacheOwner;
+}
+
+let launchOwnerKnown: (userId: string | null) => void = () => undefined;
+/** The account signed in when the app opened: what the copy on the phone is checked against. */
+const launchOwner = new Promise<string | null>((resolve) => {
+  launchOwnerKnown = resolve;
+});
+
+/** Called once, with the first session the app resolves (null for signed out). */
+export function resolveLaunchOwner(userId: string | null): void {
+  cacheOwner ??= userId;
+  launchOwnerKnown(userId);
+}
+
+/**
+ * Every write is stamped with the account it was made by, when it's made. A
+ * write is never sent under another account (see forThisAccount in
+ * src/data/mutationDefaults.ts), even one retrying when someone else signs in.
+ */
+queryClient.getMutationCache().subscribe((event) => {
+  if (event.type !== 'added') return;
+  const mutation = event.mutation;
+  if (typeof mutation.options.meta?.owner === 'string' || typeof cacheOwner !== 'string') return;
+  mutation.setOptions({ ...mutation.options, meta: { ...mutation.options.meta, owner: cacheOwner } });
+});
+
+/** The copy on the phone, with the account it belongs to. Older copies have no owner. */
+type OwnedClient = PersistedClient & { owner?: string };
+
+/**
  * The cache, written to the phone.
  *
  * Two jobs: the app opens and shows your training with no signal, and writes
  * queued in a dead spot survive the app being killed in your pocket.
  *
  * This puts training data on disk, so it MUST be cleared when the signed-in
- * account changes — see `AuthProvider`.
+ * account changes — see `AuthProvider`. It is also stamped with the account,
+ * and only given back to that account: a copy left behind by an interrupted
+ * sign-out, or by a session that ended while the app was closed, is deleted
+ * instead of being shown to whoever opens the app next.
  */
 const disk = createAsyncStoragePersister({
   storage: AsyncStorage,
@@ -70,17 +117,38 @@ const CACHE_VERSION = Constants.expoConfig?.version ?? 'unknown';
  */
 export const persister: Persister = {
   ...disk,
+  // Stamped when the snapshot is taken, not when the throttled write lands, so
+  // a snapshot of one account's data can't be written under the next one's.
+  persistClient: (client) => {
+    if (typeof cacheOwner !== 'string') return;
+    return disk.persistClient({ ...client, owner: cacheOwner } as OwnedClient);
+  },
   restoreClient: async () => {
-    const stored = await disk.restoreClient();
+    // Waits for the session, so nothing is shown before we know whose it is.
+    const [stored, owner] = (await Promise.all([disk.restoreClient(), launchOwner])) as [
+      OwnedClient | undefined,
+      string | null,
+    ];
     if (!stored) return stored;
+    // Signed out, or someone else's copy: none of it is theirs to see or send.
+    if (!owner || (stored.owner !== undefined && stored.owner !== owner)) {
+      await disk.removeClient();
+      return undefined;
+    }
+    // A copy from before owners were stamped is always from an older version,
+    // so its answers go anyway; its queued writes are kept for the signed-in
+    // account, and each is still refused by the server if it isn't theirs.
     const current =
-      stored.buster === CACHE_VERSION && Date.now() - stored.timestamp <= CACHE_MAX_AGE;
+      stored.owner === owner &&
+      stored.buster === CACHE_VERSION &&
+      Date.now() - stored.timestamp <= CACHE_MAX_AGE;
     if (current) return stored;
     return {
       buster: CACHE_VERSION,
       timestamp: Date.now(),
+      owner,
       clientState: { ...stored.clientState, queries: [] },
-    };
+    } as OwnedClient;
   },
 };
 
