@@ -22,6 +22,8 @@
 --   - profiles, so the consent itself can be saved;
 --   - the service role and the SQL editor (no signed-in user), so staff,
 --     imports and the coach function's own writes are unaffected.
+-- A write made by another trigger isn't checked again either, so a new
+-- trigger that writes to one of these tables must check consent itself.
 -- A trigger rather than a row policy, because the save RPCs (rpc_save_run,
 -- rpc_sync_daily_steps and others) run as their owner and skip row policies;
 -- triggers run either way.

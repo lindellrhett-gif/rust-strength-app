@@ -85,9 +85,6 @@ interface Usage {
   cache_creation_input_tokens?: number | null;
 }
 
-/** The AI answered with no text: a failed call, which doesn't count. */
-class EmptyAnswer extends Error {}
-
 /** Adds a second call's tokens to the first's, so the cost covers both. */
 function addUsage(total: Usage, more: Usage) {
   total.input_tokens += more.input_tokens;
@@ -268,8 +265,9 @@ Deno.serve(async (req) => {
     if (response.stop_reason === 'refusal') {
       text = REFUSAL_REPLY;
     } else if (text.length === 0) {
-      // Nothing to show: treat it as a failed call, which doesn't count.
-      throw new EmptyAnswer(`empty answer (${response.stop_reason})`);
+      // Nothing to show: a failed call. It was billed, so it's recorded and
+      // counts like any answered call (below).
+      throw new Error(`empty answer (${response.stop_reason})`);
     } else if (response.stop_reason === 'max_tokens' && text !== SAFE_REPLY) {
       // Room for the note saying so, and for the crisis contacts after it.
       const room = MAX_REPLY_CHARS - CUT_SHORT_NOTE.length - (crisis ? CRISIS_NOTE.length : 0);
@@ -283,10 +281,10 @@ Deno.serve(async (req) => {
     if (problem) console.warn('coach: an answer failed a safety check and was asked again', problem);
   } catch (e) {
     const timedOut = e instanceof Anthropic.APIConnectionTimeoutError;
-    if (usage && !(e instanceof EmptyAnswer)) {
-      // The first answer came back (and was billed); the retry failed. A note
-      // or check-in keeps its cost but not its workout or week, so it can be
-      // made again.
+    if (usage) {
+      // The AI answered (and billed it), but the retry failed or the answer
+      // was empty. A note or check-in keeps its cost but not its workout or
+      // week, so it can be made again.
       await recordUsage(usage);
       if (request.kind !== 'chat') {
         await admin.from('coach_usage').update({ workout_id: null, week_start: null }).eq('id', usageId);

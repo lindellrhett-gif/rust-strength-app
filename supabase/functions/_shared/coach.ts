@@ -248,10 +248,10 @@ export const CRISIS_NOTE =
 /**
  * The crisis contacts added unless the answer already has them. `max` keeps
  * the whole note when the answer has to fit a length: the answer is cut, not
- * the contacts. An answer that already has them is left as it is.
+ * the contacts. An answer that already has them and fits is left as it is.
  */
 export function withCrisisContacts(text: string, max = Infinity): string {
-  if (/\b988\b/.test(text) && /116 ?123/.test(text)) return text;
+  if (/\b988\b/.test(text) && /116 ?123/.test(text) && text.length <= max) return text;
   return text.slice(0, Math.max(0, max - CRISIS_NOTE.length)) + CRISIS_NOTE;
 }
 

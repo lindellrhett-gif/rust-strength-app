@@ -27,9 +27,6 @@
 -- Safe to re-run.
 
 alter table profiles add column if not exists time_zone text;
-alter table profiles drop constraint if exists profiles_time_zone_length;
-alter table profiles add constraint profiles_time_zone_length
-  check (time_zone is null or length(time_zone) between 1 and 64);
 
 create or replace function private.known_time_zone()
 returns trigger
@@ -50,6 +47,12 @@ revoke all on function private.known_time_zone() from public, anon, authenticate
 drop trigger if exists known_time_zone on profiles;
 create trigger known_time_zone before insert or update of time_zone on profiles
   for each row execute function private.known_time_zone();
+
+-- Anything saved before the check (a re-run), so no row can trip the
+-- functions below.
+update profiles p set time_zone = null
+ where p.time_zone is not null
+   and not exists (select 1 from pg_timezone_names n where n.name = p.time_zone);
 
 create or replace function streak_stats(p_user uuid, p_today date)
 returns table (current_streak int, best_streak int, consistency_30 int)

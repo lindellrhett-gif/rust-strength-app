@@ -14,9 +14,10 @@ import { stepsCountFrom } from './stepsOwner';
 /** Coming back to the app more often than this doesn't upload again. */
 const MIN_GAP_MS = 10 * 60_000;
 
-let lastSync: { userId: string; at: number } | null = null;
-/** The upload in progress, and whose it is. */
-let running: { userId: string; done: Promise<boolean> } | null = null;
+/** When each account last uploaded, so coming back often doesn't upload again. */
+const lastSync = new Map<string, number>();
+/** Uploads in progress, one per account. */
+const running = new Map<string, Promise<boolean>>();
 
 /** The account signed in right now, from the saved session. */
 async function signedInUser(): Promise<string | null> {
@@ -33,11 +34,10 @@ export function syncDailySteps(userId: string, opts: { force?: boolean } = {}): 
   const now = Date.now();
   // One upload per account at a time. Another account's still going finds
   // it has been signed out and sends nothing.
-  if (running?.userId === userId) return running.done;
-  if (!opts.force && lastSync?.userId === userId && now - lastSync.at < MIN_GAP_MS) return Promise.resolve(false);
-  const run: { userId: string; done: Promise<boolean> } = { userId, done: Promise.resolve(false) };
-  running = run;
-  run.done = (async () => {
+  const inFlight = running.get(userId);
+  if (inFlight) return inFlight;
+  if (!opts.force && now - (lastSync.get(userId) ?? 0) < MIN_GAP_MS) return Promise.resolve(false);
+  const done = (async () => {
     try {
       if ((await getStepAccess()) !== 'granted') return false;
       const since = await stepsCountFrom(userId, now);
@@ -48,13 +48,14 @@ export function syncDailySteps(userId: string, opts: { force?: boolean } = {}): 
       if ((await signedInUser()) !== userId) return false;
       const { error } = await supabase.rpc('rpc_sync_daily_steps', { p_days: payload });
       if (error) return false;
-      lastSync = { userId, at: now };
+      lastSync.set(userId, now);
       return true;
     } catch {
       return false;
     } finally {
-      if (running === run) running = null;
+      running.delete(userId);
     }
   })();
-  return run.done;
+  running.set(userId, done);
+  return done;
 }

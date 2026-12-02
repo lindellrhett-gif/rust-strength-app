@@ -452,9 +452,12 @@ describe('the safety checks on answers', () => {
     expect(out.endsWith(CRISIS_NOTE)).toBe(true);
   });
 
-  test('an answer that already has the contacts is left whole', () => {
+  test('an answer that already has the contacts is left whole if it fits', () => {
     const already = 'x'.repeat(100) + ' Call or text 988, or Samaritans on 116 123.';
-    expect(withCrisisContacts(already, 50)).toBe(already);
+    expect(withCrisisContacts(already, 1000)).toBe(already);
+    const cut = withCrisisContacts('x'.repeat(1000) + already, 400);
+    expect(cut.length).toBeLessThanOrEqual(400);
+    expect(cut.endsWith(CRISIS_NOTE)).toBe(true);
   });
 
   test('a refusal of a message about self-harm carries the crisis contacts', () => {

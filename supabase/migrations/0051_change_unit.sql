@@ -42,6 +42,8 @@ as $$
 $$;
 
 revoke all on function private.unit_convert(double precision, double precision) from public, anon, authenticated;
+-- An earlier draft's name for it.
+drop function if exists private.unit_round(double precision);
 
 create or replace function rpc_change_unit(p_unit text)
 returns void
