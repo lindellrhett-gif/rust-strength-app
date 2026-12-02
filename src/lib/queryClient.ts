@@ -303,6 +303,9 @@ export const qk = {
   coachQuota: ['coach', 'quota'] as const,
   coachNote: (workoutId: string) => ['coach', 'note', workoutId] as const,
   coachWeekly: (weekStart: string) => ['coach', 'weekly', weekStart] as const,
+  /** The saved copy of a note or check-in, for its Report link. */
+  coachSaved: (kind: 'workout_note' | 'weekly', key: string) => ['coach', 'saved', kind, key] as const,
+  coachSavedAll: ['coach', 'saved'] as const,
   nutritionSettings: ['nutrition', 'settings'] as const,
   nutritionGoals: ['nutrition', 'goals'] as const,
   foodSearch: (query: string) => ['foods', 'search', query] as const,

@@ -25,11 +25,14 @@ export function CoachCard({
   children,
   linkLabel,
   onLink,
+  footer,
 }: {
   title: string;
   children: ReactNode;
   linkLabel?: string;
   onLink?: () => void;
+  /** Under the link: the Report link, for a note or check-in. */
+  footer?: ReactNode;
 }) {
   return (
     <View style={styles.coachCard}>
@@ -44,6 +47,7 @@ export function CoachCard({
           <Ionicons name="chevron-forward" size={16} color={colors.primary} />
         </Pressable>
       ) : null}
+      {footer}
     </View>
   );
 }

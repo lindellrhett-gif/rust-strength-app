@@ -183,10 +183,14 @@ export function useWorkoutNote(workoutId: string | undefined, enabled: boolean) 
   });
 }
 
+/** The Monday of the week the current check-in covers, as the coach function works it out. */
+export function useReviewWeek(): string {
+  return reviewWeekStart(useToday());
+}
+
 /** The check-in on last week, made the first time it's asked for this week. */
 export function useWeeklyCheckIn(enabled: boolean) {
-  const today = useToday();
-  const week = reviewWeekStart(today);
+  const week = useReviewWeek();
   return useQuery({
     queryKey: qk.coachWeekly(week),
     enabled,
@@ -235,10 +239,43 @@ export function useTurnOnCoach() {
 
 export type CoachReportReason = 'unsafe' | 'wrong' | 'other';
 
+/** A saved note or check-in: what its Report link needs. */
+export type SavedCoachMessage = Pick<CoachMessage, 'id' | 'reported_at' | 'report_reason'>;
+
 /**
- * Reports one of the coach's answers (migration 0041), kept on the message
- * for review. Needs the server's copy, so a just-arrived answer can be
- * reported once the chat has refreshed.
+ * The server's copy of a note or check-in, for its Report link. The note and
+ * check-in queries keep only the text, as the coach function returns it, so
+ * the id comes from here. Null if it wasn't saved.
+ */
+export function useSavedCoachMessage(
+  target: { kind: 'workout_note'; workoutId: string } | { kind: 'weekly'; week: string },
+  enabled: boolean,
+) {
+  const { userId } = useAuth();
+  const key = target.kind === 'workout_note' ? target.workoutId : target.week;
+  return useQuery({
+    queryKey: qk.coachSaved(target.kind, key),
+    enabled: enabled && !!userId && !!key,
+    queryFn: async (): Promise<SavedCoachMessage | null> => {
+      const query = supabase
+        .from('coach_messages')
+        .select('id, reported_at, report_reason')
+        .eq('kind', target.kind)
+        .eq('role', 'assistant');
+      const { data, error } = await (target.kind === 'workout_note'
+        ? query.eq('workout_id', key)
+        : query.eq('week_start', key)
+      ).maybeSingle();
+      if (error) throw error;
+      return (data as SavedCoachMessage | null) ?? null;
+    },
+  });
+}
+
+/**
+ * Reports one of the coach's answers, notes or check-ins (migration 0041),
+ * kept on the message for review. Needs the server's copy, so a just-arrived
+ * answer can be reported once the chat has refreshed.
  */
 export function useReportCoachAnswer() {
   const client = useQueryClient();
@@ -251,8 +288,12 @@ export function useReportCoachAnswer() {
       return { id, reason };
     },
     onSuccess: ({ id, reason }) => {
+      const reported = { reported_at: new Date().toISOString(), report_reason: reason };
       client.setQueryData<CoachMessage[]>(qk.coachChat, (now) =>
-        now?.map((m) => (m.id === id ? { ...m, reported_at: new Date().toISOString(), report_reason: reason } : m)),
+        now?.map((m) => (m.id === id ? { ...m, ...reported } : m)),
+      );
+      client.setQueriesData<SavedCoachMessage | null>({ queryKey: qk.coachSavedAll }, (now) =>
+        now && now.id === id ? { ...now, ...reported } : now,
       );
     },
   });

@@ -3,7 +3,15 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { CoachCard, CoachThinking } from './CoachParts';
-import { CoachError, useCoachReady, useWeeklyCheckIn, useWorkoutNote } from '@/data/coach';
+import { ReportLink } from './CoachReport';
+import {
+  CoachError,
+  useCoachReady,
+  useReviewWeek,
+  useSavedCoachMessage,
+  useWeeklyCheckIn,
+  useWorkoutNote,
+} from '@/data/coach';
 import { splitCheckIn } from '@/domain/coach';
 import { colors } from '@/theme/colors';
 import { radius, spacing, text } from '@/theme/typography';
@@ -78,6 +86,8 @@ export function TodayCoach() {
  */
 export function WeeklyCheckIn({ onAsk }: { onAsk: (question: string) => void }) {
   const checkIn = useWeeklyCheckIn(true);
+  const week = useReviewWeek();
+  const saved = useSavedCoachMessage({ kind: 'weekly', week }, !!checkIn.data);
   const parts = checkIn.data ? splitCheckIn(checkIn.data) : null;
   // Nothing to show if it couldn't be made: the chat still works.
   if (!checkIn.isLoading && !parts) return null;
@@ -86,6 +96,11 @@ export function WeeklyCheckIn({ onAsk }: { onAsk: (question: string) => void }) 
       title="Your week"
       linkLabel={parts ? 'Talk it through' : undefined}
       onLink={() => onAsk(parts?.focus ? `About my focus this week: ${parts.focus}` : 'How did my last week go?')}
+      footer={
+        parts && saved.data ? (
+          <ReportLink messageId={saved.data.id} reported={!!saved.data.reported_at} what="check-in" />
+        ) : null
+      }
     >
       {checkIn.isLoading ? (
         <CoachThinking label="Looking at last week…" />
@@ -115,6 +130,7 @@ export function WorkoutCoachNote({ workoutId, empty }: { workoutId: string; empt
   const router = useRouter();
   const { ready } = useCoachReady();
   const note = useWorkoutNote(workoutId, ready && !empty);
+  const saved = useSavedCoachMessage({ kind: 'workout_note', workoutId }, ready && !empty && !!note.data);
 
   if (!ready || empty) return null;
   const notReady = note.error instanceof CoachError && note.error.reason === 'not_ready';
@@ -127,6 +143,11 @@ export function WorkoutCoachNote({ workoutId, empty }: { workoutId: string; empt
       title="Coach note"
       linkLabel={note.data ? 'Ask about this workout' : undefined}
       onLink={() => router.push({ pathname: '/coach', params: { ask: 'About the workout I just finished: ' } })}
+      footer={
+        note.data && saved.data ? (
+          <ReportLink messageId={saved.data.id} reported={!!saved.data.reported_at} what="note" />
+        ) : null
+      }
     >
       {note.data ? (
         <Text style={text.bodyMuted}>{note.data}</Text>
