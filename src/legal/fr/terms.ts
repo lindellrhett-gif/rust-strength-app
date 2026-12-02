@@ -6,7 +6,7 @@ import { LEGAL, representative } from '../config';
  * TERMS_FR_SOURCE_VERSION must equal LEGAL.version, and a test checks that.
  * Translation not yet reviewed by a French-speaking lawyer.
  */
-export const TERMS_FR_SOURCE_VERSION = '1.6.2';
+export const TERMS_FR_SOURCE_VERSION = '1.7.0';
 
 export const TERMS_OF_SERVICE_FR = `# Conditions d’utilisation
 
@@ -27,6 +27,8 @@ ${LEGAL.appName} est un outil de consignation et de calcul. Ce **n’est pas** u
 - Les trophées et les séries sont là pour vous motiver. Rien dans l’Application ne constitue une recommandation de vous entraîner malgré la douleur, une blessure ou l’épuisement.
 - Les calories et les nutriments du journal alimentaire proviennent des étiquettes des aliments, d’USDA FoodData Central, d’Open Food Facts (dont les fiches sont ajoutées par ses utilisateurs) et de ce que vous saisissez. Ils peuvent être erronés ou manquants. Vérifiez l’étiquette quand c’est important pour vous.
 - L’objectif calorique est une **estimation** tirée d’une équation standard (Mifflin-St Jeor) et des chiffres que vous entrez. Ce n’est ni un plan de régime ni un conseil en nutrition. Les objectifs de perte de poids ne sont offerts qu’aux adultes, d’après l’année de naissance que vous entrez.
+
+**Le coach IA.** Les réponses, les notes d’entraînement et les bilans du coach sont rédigés par une intelligence artificielle à partir des renseignements que vous enregistrez. Ils peuvent être erronés ou incomplets, et ne constituent pas des conseils médicaux, nutritionnels ou professionnels. Le coach n’est ni une personne, ni un thérapeute, ni un conseiller. Ne l’utilisez pas à la place d’un médecin, d’un physiothérapeute, d’un diététiste ou d’un entraîneur qualifié, et arrêtez-vous pour obtenir de l’aide si quelque chose vous fait mal. Vous êtes responsable de ce que vous décidez de faire. Si vous pensez à vous faire du mal, communiquez avec une ligne d’écoute ou les services d’urgence, pas avec le coach : la façon dont le coach répond à ces messages est décrite (en anglais) à ${LEGAL.coachSafetyUrl}
 
 **Soulever des poids comporte un risque réel de blessure grave.** Vous êtes l’unique responsable de décider ce qui est sécuritaire pour vous. Consultez un médecin ou un entraîneur qualifié avant de commencer ou de modifier un programme d’entraînement, en particulier si vous avez un problème de santé ou une blessure. Ne tentez pas de soulever une charge parce que l’Application vous l’a suggérée. Utilisez une technique, un équipement et des pareurs appropriés.
 
@@ -60,6 +62,7 @@ L’Application comporte une dimension sociale : d’autres utilisateurs peuvent
 - Sonder, balayer, surcharger ou perturber le service, en faire l’ingénierie inverse ou en moissonner les données
 - Utiliser des moyens automatisés pour créer des comptes ou extraire des données
 - Utiliser l’Application pour concevoir un produit concurrent
+- Tenter d’amener le coach IA à produire du contenu nuisible, de contourner ses limites ou ses règles de sécurité, ou de l’utiliser à toute autre fin que votre propre entraînement
 
 ## 5. Contenu que vous créez
 
@@ -100,6 +103,7 @@ Les fonctionnalités de base de l’Application sont gratuites. ${LEGAL.appName}
 - **Annulation.** Vous pouvez annuler à tout moment dans les réglages de votre appareil (Réglages > votre nom > Abonnements). Pro reste alors actif jusqu’à la fin de la période que vous avez payée. Supprimer l’Application ou votre compte n’annule pas votre abonnement.
 - **Remboursements.** Les achats sont traités par Apple; les demandes de remboursement doivent donc être adressées à Apple, selon ses politiques. Nous ne pouvons pas émettre de remboursement nous-mêmes.
 - **Changements de prix.** Si le prix change, Apple vous en informe à l’avance et, lorsque ses règles ou la loi l’exigent, vous demande votre accord avant de vous facturer le nouveau prix.
+- **Le coach IA.** Pro comprend le coach IA, avec des limites sur le nombre de messages que vous pouvez envoyer : 20 sur toute période de 24 heures et 150 sur toute période de 30 jours. Les notes d’entraînement et les bilans hebdomadaires ne sont pas comptés dans ces limites. Nous pouvons modifier ces limites, ou le fournisseur d’IA, pour que le coach continue de fonctionner à un coût raisonnable; si nous réduisons les limites, nous l’annoncerons d’abord dans l’Application.
 - **Modifications de Pro.** Nous pouvons ajouter, modifier ou retirer des fonctionnalités de Pro. Si une modification réduit de façon importante ce que comprend Pro, nous vous en informerons avant son entrée en vigueur, et vous pourrez annuler.
 
 ## 10. Disponibilité
