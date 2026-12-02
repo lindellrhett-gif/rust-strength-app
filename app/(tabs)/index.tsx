@@ -2,7 +2,8 @@ import { useRouter } from 'expo-router';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Card, LoadingView } from '@/components';
+import { Button, Card } from '@/components';
+import { TodaySkeleton } from '@/components/StartupSkeleton';
 import { WorkoutTimer } from '@/components/WorkoutTimer';
 import { BodyChart } from '@/components/BodyChart';
 import { TodayCoach } from '@/components/coach/CoachCards';
@@ -47,7 +48,7 @@ export default function Today() {
     router.push(`/workout/${workout.id}`);
   };
 
-  if (profile.isLoading && open.isLoading) return <LoadingView />;
+  if (profile.isLoading && open.isLoading) return <TodaySkeleton />;
 
   return (
     <SafeAreaView style={styles.safe} edges={['left', 'right']}>
