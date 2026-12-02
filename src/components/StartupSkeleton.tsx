@@ -119,7 +119,7 @@ const styles = StyleSheet.create({
   },
   // Nudged to where the real title and coach icon sit, measured in the simulator.
   headerTitle: { marginTop: 8 },
-  headerButton: { position: 'absolute', right: spacing.lg, bottom: 9 },
+  headerButton: { position: 'absolute', right: spacing.lg + 6, bottom: 9 },
   today: { flex: 1, backgroundColor: colors.background },
   // The padding and gaps of Today's ScrollView.
   content: { flexGrow: 1, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.md },
