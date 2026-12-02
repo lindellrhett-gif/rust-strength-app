@@ -34,8 +34,8 @@ export function StartupSkeleton({ label = 'Loading your account' }: { label?: st
   return (
     <SkeletonPulse label={label} style={styles.shell}>
       <View style={[styles.header, { paddingTop: headerHeight - HEADER_BAR, height: headerHeight }]}>
-        <SkeletonBlock width={64} height={18} />
-        <SkeletonBlock width={28} height={28} round={radius.pill} style={styles.headerButton} />
+        <SkeletonBlock width={48} height={16} style={styles.headerTitle} />
+        <SkeletonBlock width={20} height={20} round={radius.pill} style={styles.headerButton} />
       </View>
       <View style={styles.today}>
         <TodayBody />
@@ -64,8 +64,8 @@ function TodayBody() {
       <View style={styles.tiles}>
         {TILE_WIDTHS.map((w, i) => (
           <View key={i} style={styles.tile}>
-            <SkeletonBlock width={w} height={26} round={6} />
-            <SkeletonBlock width="80%" height={12} round={4} />
+            <SkeletonBlock width={w} height={28} round={6} />
+            <SkeletonBlock width="80%" height={14} round={4} />
           </View>
         ))}
       </View>
@@ -90,8 +90,8 @@ function TodayBody() {
       <View style={styles.askRow}>
         <SkeletonBlock width={20} height={20} round={radius.pill} />
         <View style={styles.askMain}>
-          <SkeletonBlock width="45%" height={15} round={4} />
-          <SkeletonBlock width="70%" height={11} round={4} />
+          <SkeletonBlock width="45%" height={17} round={4} />
+          <SkeletonBlock width="70%" height={14} round={4} />
         </View>
       </View>
 
@@ -104,9 +104,10 @@ function TodayBody() {
 
 // Uneven, like real numbers: "87%", "4,210", "1,450", "6".
 const TILE_WIDTHS = ['45%', '65%', '60%', '30%'] as const;
-// Button heights from src/components/Button.tsx: padding on both sides of a 16pt label.
+// Button heights from src/components/Button.tsx: padding on both sides of a 16pt
+// label, and the secondary buttons' 1pt border, measured in the simulator.
 const BUTTON_LG = spacing.lg * 2 + 20;
-const BUTTON_MD = spacing.md * 2 + 20;
+const BUTTON_MD = spacing.md * 2 + 21;
 
 const styles = StyleSheet.create({
   shell: { flex: 1, backgroundColor: colors.background },
@@ -116,7 +117,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.background,
   },
-  headerButton: { position: 'absolute', right: spacing.lg, bottom: (HEADER_BAR - 28) / 2 },
+  // Nudged to where the real title and coach icon sit, measured in the simulator.
+  headerTitle: { marginTop: 8 },
+  headerButton: { position: 'absolute', right: spacing.lg, bottom: 9 },
   today: { flex: 1, backgroundColor: colors.background },
   // The padding and gaps of Today's ScrollView.
   content: { flexGrow: 1, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.md },
@@ -130,7 +133,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: radius.lg,
     padding: spacing.md,
-    gap: spacing.sm,
+    gap: 6,
   },
   card: {
     backgroundColor: colors.surface,
@@ -154,7 +157,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.lg,
   },
-  askMain: { flex: 1, gap: spacing.sm },
+  askMain: { flex: 1, gap: 6 },
   chartCard: { flexGrow: 1 },
   chart: { flex: 1 },
   tabBar: {

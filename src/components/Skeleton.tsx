@@ -15,7 +15,7 @@ import { radius } from '@/theme/typography';
 /** One full breath of the pulse, dim and back, in milliseconds. */
 const PULSE_MS = 1600;
 /** How far the pulse dims the blocks. */
-const PULSE_LOW = 0.45;
+const PULSE_LOW = 0.4;
 
 /**
  * One pulse for every skeleton on screen. Launch hands from one skeleton to
@@ -141,6 +141,6 @@ function useReduceMotion(): boolean | undefined {
 }
 
 const styles = StyleSheet.create({
-  // Raised against the card it sits on, so it reads as "something goes here".
-  block: { backgroundColor: colors.surfaceRaised },
+  // Lighter than the card it sits on, so it reads as "something goes here".
+  block: { backgroundColor: colors.border },
 });
