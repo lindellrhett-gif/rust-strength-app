@@ -133,7 +133,7 @@ export function CoachConsent() {
         {adult === false ? (
           <Text style={text.caption}>
             The coach will help with training, technique and eating well, but won’t set weight-loss or calorie-cutting
-            goals.
+            goals. AI chatbots may not be right for everyone under 18. A parent or guardian can help you decide.
           </Text>
         ) : null}
       </View>

@@ -33,6 +33,7 @@ execFileSync(
     'src/legal/privacy.ts',
     'src/legal/terms.ts',
     'src/legal/healthData.ts',
+    'src/legal/coachSafety.ts',
     'src/legal/fr/terms.ts',
     'src/legal/fr/privacy.ts',
     '--outDir',
@@ -52,6 +53,7 @@ const { LEGAL, hasUnresolvedPlaceholders } = require(path.join(OUT, 'config.js')
 const { PRIVACY_POLICY } = require(path.join(OUT, 'privacy.js'));
 const { TERMS_OF_SERVICE } = require(path.join(OUT, 'terms.js'));
 const { HEALTH_DATA_POLICY } = require(path.join(OUT, 'healthData.js'));
+const { COACH_SAFETY } = require(path.join(OUT, 'coachSafety.js'));
 // The French translations, for Quebec. tsc keeps the folder: src/legal/fr ->
 // .legal-build/fr. A translation behind the English is a broken promise
 // ("both versions are equally valid"), so the build stops on one.
@@ -257,6 +259,7 @@ fs.writeFileSync(path.join(legalDir, 'TERMS.md'), TERMS_OF_SERVICE);
 fs.writeFileSync(path.join(legalDir, 'HEALTH_DATA.md'), HEALTH_DATA_POLICY);
 fs.writeFileSync(path.join(legalDir, 'TERMS_FR.md'), TERMS_OF_SERVICE_FR);
 fs.writeFileSync(path.join(legalDir, 'PRIVACY_FR.md'), PRIVACY_POLICY_FR);
+fs.writeFileSync(path.join(legalDir, 'COACH_SAFETY.md'), COACH_SAFETY);
 
 // The French pages. Their file names are LEGAL.termsFrUrl and
 // LEGAL.privacyFrUrl, which the English documents print.
@@ -294,6 +297,15 @@ fs.writeFileSync(
   }),
 );
 
+// The AI coach's self-harm and crisis protocol, which California's SB 243
+// asks to be published on the website. Its address is LEGAL.coachSafetyUrl.
+fs.writeFileSync(
+  path.join(docs, 'coach-safety.html'),
+  page('How the AI coach handles crisis messages', markdownToHtml(COACH_SAFETY), {
+    description: `How the ${LEGAL.appName} AI coach responds to messages about self-harm or a crisis.`,
+  }),
+);
+
 fs.writeFileSync(
   path.join(docs, 'index.html'),
   page(
@@ -310,6 +322,7 @@ actually be set to.</p>
     <li><a href="./privacy.html">Privacy Policy</a></li>
     <li><a href="./terms.html">Terms of Service</a></li>
     <li><a href="./health-data.html">Consumer Health Data Privacy Policy</a></li>
+    <li><a href="./coach-safety.html">How the AI coach handles crisis messages</a></li>
     <li><a href="./delete-account.html">Delete your account and data</a></li>
     <li><a href="./support.html">Support</a></li>
   </ul>
@@ -467,9 +480,12 @@ fs.writeFileSync(
 );
 
 // The published site lives in its own PUBLIC repo so this app repo can stay
-// private (GitHub Pages is only free on public repos). If that folder is
-// checked out next to this one, keep it in sync automatically.
-const SITE_REPO = process.env.SITE_DIR || path.join(ROOT, '..', 'rust-strength-site');
+// private (GitHub Pages is only free on public repos): the rust-strength/
+// folder of the Bluestem Software website. The old rust-strength-site repo
+// only redirects there now, and some live pages on bluestemsoftware.com come
+// from the Android branch, so nothing is synced unless SITE_DIR names the
+// folder to copy the pages into (store/LEGAL_1.7_PUBLISH.md, step 2).
+const SITE_REPO = process.env.SITE_DIR || '';
 
 // Copy the app icon so the site has a favicon and header mark.
 const icon = path.join(ROOT, 'assets', 'icon.png');
@@ -484,6 +500,8 @@ fs.writeFileSync(path.join(docs, '.nojekyll'), '');
 const unresolved = hasUnresolvedPlaceholders();
 if (unresolved) {
   console.log('Not syncing the published site: src/legal/config.ts still has placeholders.');
+} else if (!SITE_REPO) {
+  console.log('Not syncing the published site: set SITE_DIR to the folder to copy the pages into.');
 } else if (fs.existsSync(SITE_REPO)) {
   for (const f of fs.readdirSync(docs)) {
     fs.copyFileSync(path.join(docs, f), path.join(SITE_REPO, f));
@@ -499,7 +517,10 @@ if (unresolved) {
 
 fs.rmSync(OUT, { recursive: true, force: true });
 
-console.log('\nWrote legal/PRIVACY.md, legal/TERMS.md, legal/HEALTH_DATA.md and docs/*.html');
+console.log(
+  '\nWrote legal/PRIVACY.md, legal/TERMS.md, legal/HEALTH_DATA.md, legal/COACH_SAFETY.md, ' +
+    'legal/PRIVACY_FR.md, legal/TERMS_FR.md and docs/*.html',
+);
 if (unresolved) {
   console.log(
     '\n⚠️  src/legal/config.ts still has TODO placeholders. Fill them in and\n' +
