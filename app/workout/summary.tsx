@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Card, LoadingView, StatTile } from '@/components';
 import { LevelCard, levelTint } from '@/components/LevelCard';
 import { SaveTemplateModal } from '@/components/SaveTemplateModal';
+import { SharePrompt } from '@/components/SharePrompt';
 import { TrophyIcon } from '@/components/TrophyIcon';
 import { useMyLevel } from '@/data/level';
 import { useAllTimeTotals } from '@/data/stats';
@@ -131,6 +132,11 @@ export default function WorkoutSummaryScreen() {
         </View>
 
         <WorkoutCoachNote workoutId={id} empty={summary.empty} />
+
+        {/* The one-time sharing question, for someone with a friend who hasn't
+            answered it on the Friends tab: right after a workout is when they
+            are most likely to see it. It goes for good once answered. */}
+        {!summary.empty ? <SharePrompt /> : null}
 
         {celebrating != null ? (
           <View style={[styles.levelUp, { borderColor: levelTint(celebrating) }]}>

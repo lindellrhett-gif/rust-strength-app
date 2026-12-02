@@ -4,7 +4,10 @@
  * Sharing starts off for new accounts: Quebec's Law 25 (s 9.1) and the UK
  * Children's Code both ask for the most private setting by default. A feed
  * nobody joins is no use, though, so the app asks once, at the moment it
- * becomes meaningful: when the person has their first accepted friend.
+ * becomes meaningful: when the person has their first accepted friend. The
+ * question shows on the Friends tab and on the summary after a workout (most
+ * new accounts never answered it when it was only on the Friends tab), and
+ * an answer in either place is the answer for both.
  *
  * `share_choice_at` records that they have answered (or set the switch in
  * Profile themselves). The prompt never nags: one answer, either way, and it
