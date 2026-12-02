@@ -89,7 +89,7 @@ export const LEGAL = {
    * refuses to sync the published site, and a production EAS build fails
    * (scripts/check-build-env.js).
    */
-  anthropicRetentionDays: 0,
+  anthropicRetentionDays: 30,
 
   // --- Settled by the decisions already made -------------------------------
 

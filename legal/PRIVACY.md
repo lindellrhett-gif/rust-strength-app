@@ -145,7 +145,7 @@ We use these service providers:
 | RevenueCat | Runs Rust Strength Pro: shows the plans, checks purchases with Apple, tells the app whether you have Pro, and provides the screen for managing your plan and getting help with a purchase | Your random account identifier, the purchase details described in Section 1, technical information about the app and your device needed to process purchases (such as the app version, operating system, and your App Store country and currency), and anything you choose to answer in its purchase-help screen, such as why you cancelled. Not your training, runs or any other app data. The app connects your account to RevenueCat when you sign in, so it can tell whether you have Pro |
 | Anthropic | Writes the AI coach's answers, notes and check-ins, if you have Rust Strength Pro and turn the coach on | The summary of your training, runs, food diary and weigh-ins described in Section 2, your message and your recent chat with the coach, and whether you said you are 18 or older. Not your email address, name, username or anyone else's data |
 
-Supabase, Google, RevenueCat and Anthropic process this on our behalf under their own security and privacy terms. [Anthropic retention: to be confirmed in the Anthropic Console.] Apple handles map requests, payments and Sign in with Apple under Apple's privacy policy; Google handles Sign in with Google under Google's privacy policy; Open Food Facts handles lookups under its own terms. We may also disclose information if legally required, or to investigate abuse or protect someone's safety.
+Supabase, Google, RevenueCat and Anthropic process this on our behalf under their own security and privacy terms. Anthropic does not use it to train its models and keeps it for no more than 30 days. Apple handles map requests, payments and Sign in with Apple under Apple's privacy policy; Google handles Sign in with Google under Google's privacy policy; Open Food Facts handles lookups under its own terms. We may also disclose information if legally required, or to investigate abuse or protect someone's safety.
 
 **Recipe websites.** If you import a recipe from a link, your phone loads that page itself, as a browser would, so the website you chose receives the request and your IP address. The link is not sent to us.
 
@@ -163,7 +163,7 @@ We use **no** advertising, crash-reporting or tracking services, and no analytic
 
 We keep your data while your account exists. When you delete your account, your data is deleted immediately and permanently — see Section 8. The offline copy on your phone is cleared at the same time, and deleting the app removes it too. Backups and server logs held by our provider may persist for a short period afterwards under that provider's retention schedule.
 
-Your chat with the AI coach, its notes and check-ins stay until you delete them, turn the coach off, or delete your account. The record of each coach answer, used for the message limits, stays while your account exists. [Anthropic retention: to be confirmed in the Anthropic Console.]
+Your chat with the AI coach, its notes and check-ins stay until you delete them, turn the coach off, or delete your account. The record of each coach answer, used for the message limits, stays while your account exists. Anthropic does not use it to train its models and keeps it for no more than 30 days.
 
 ## 8. Deleting your account and data
 

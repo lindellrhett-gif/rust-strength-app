@@ -29,6 +29,9 @@ What changed:
 
 ## 1. Before publishing: two things to confirm in the Anthropic Console
 
+**Retention: done December 2, 2026** (30 days, `anthropicRetentionDays: 30`).
+The DPA check below is still open.
+
 1. **Retention and training.** Console → Settings → Privacy (or the data
    retention terms for the organization): how many days API inputs and outputs
    are kept, and that they aren't used for training. Put the number in
