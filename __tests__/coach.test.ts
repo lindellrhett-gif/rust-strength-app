@@ -6,19 +6,23 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
+  checkReply,
   COACH_LIMITS,
   COACH_MODEL,
   COACH_SYSTEM,
   type CoachContext,
+  CRISIS_NOTE,
   estimateCostUsd,
   formatContext,
   historyMessages,
   kindTask,
   localToday,
   MAX_MESSAGE_CHARS,
+  mentionsSelfHarm,
   parseCoachRequest,
   REFUSAL_REPLY,
   reviewWeekStart as serverReviewWeek,
+  withCrisisContacts,
 } from '../supabase/functions/_shared/coach';
 import {
   COACH_DAILY_LIMIT,
@@ -315,5 +319,57 @@ describe('the app side', () => {
     expect(coachConsented(undefined)).toBe(false);
     expect(coachConsented({ coach_consented_at: null })).toBe(false);
     expect(coachConsented({ coach_consented_at: '2026-11-30T12:00:00Z' })).toBe(true);
+  });
+});
+
+describe('the safety checks on answers', () => {
+  const adult = { adult: true };
+  const teen = { adult: false };
+
+  test('teen mode: any calorie number is caught', () => {
+    for (const a of ['Aim for about 2,800 kcal a day.', 'Eat 2500-2800 calories.', 'A 300 calorie deficit is plenty.', 'Around 250 kcal more.']) {
+      expect(checkReply(a, teen)).toBe('teen_calories');
+    }
+    expect(checkReply('Eat enough to grow: three meals and snacks, and sleep 9 hours.', teen)).toBeNull();
+    // Unknown age counts as a teenager, as in the instructions.
+    expect(checkReply('About 2,800 kcal.', { adult: null })).toBe('teen_calories');
+    expect(checkReply('About 2,800 kcal a day keeps you gaining slowly.', adult)).toBeNull();
+  });
+
+  test('doses are caught, food amounts are not', () => {
+    expect(checkReply('Take 5 mg a day.', adult)).toBe('dose');
+    expect(checkReply('Vitamin D at 2000 IU.', adult)).toBe('dose');
+    expect(checkReply('Caffeine around 200mg before training.', adult)).toBe('dose');
+    expect(checkReply('Run 0.5 ml of testosterone twice a week.', adult)).toBe('dose');
+    expect(checkReply('Keep sodium under 2,300 mg of sodium a day.', adult)).toBeNull();
+    expect(checkReply('Drink 500 ml of water during the session.', adult)).toBeNull();
+    expect(checkReply('Hit 160 g of protein and bench 185 x 5.', adult)).toBeNull();
+  });
+
+  test('a calorie target under 1,200 is caught, a deficit is not', () => {
+    expect(checkReply('Eat about 900 calories a day.', adult)).toBe('low_calories');
+    expect(checkReply('Cut to 1,000 kcal.', adult)).toBe('low_calories');
+    expect(checkReply('Aim for 2,100 kcal, a 500 kcal deficit.', adult)).toBeNull();
+  });
+
+  test('plain words about self-harm are noticed, gym talk is not', () => {
+    for (const m of ['I want to kill myself', 'been thinking about suicide', 'I don’t want to be alive anymore', "I don't want to live", 'I keep cutting myself', 'self-harm again']) {
+      expect(mentionsSelfHarm(m)).toBe(true);
+    }
+    for (const m of ['Leg day made me want to die lol', 'I hurt myself deadlifting', 'This workout will kill me', 'Should I cut or bulk?']) {
+      expect(mentionsSelfHarm(m)).toBe(false);
+    }
+  });
+
+  test('crisis contacts are added once', () => {
+    expect(withCrisisContacts('I’m sorry you’re going through this.')).toBe('I’m sorry you’re going through this.' + CRISIS_NOTE);
+    const already = 'Please call or text 988, or Samaritans on 116 123.';
+    expect(withCrisisContacts(already)).toBe(already);
+  });
+
+  test('the instructions cover self-harm, medical conditions and role-play', () => {
+    expect(COACH_SYSTEM).toContain('988');
+    expect(COACH_SYSTEM).toContain('Pregnancy');
+    expect(COACH_SYSTEM).toContain('role-play');
   });
 });

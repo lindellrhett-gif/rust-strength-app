@@ -169,6 +169,9 @@ export type Database = {
           workout_id: string | null;
           week_start: string | null;
           created_at: string;
+          /** Migration 0041: set by rpc_coach_report. */
+          reported_at?: string | null;
+          report_reason?: 'unsafe' | 'wrong' | 'other' | null;
         };
         Insert: never;
         Update: never;
@@ -909,6 +912,11 @@ export type Database = {
       rpc_coach_quota: {
         Args: Record<string, never>;
         Returns: { day_used: number; day_limit: number; month_used: number; month_limit: number };
+      };
+      /** Migration 0041: flags one of the coach's answers to the caller. */
+      rpc_coach_report: {
+        Args: { p_message: string; p_reason: 'unsafe' | 'wrong' | 'other' };
+        Returns: undefined;
       };
       rpc_save_run: {
         Args: {

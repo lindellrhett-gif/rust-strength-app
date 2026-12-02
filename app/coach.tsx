@@ -7,10 +7,12 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { LoadingView } from '@/components';
 import { AiTag, CoachConsent, CoachLocked, CoachThinking } from '@/components/coach/CoachParts';
 import {
+  type CoachReportReason,
   useCoachChat,
   useCoachQuota,
   useCoachReady,
   useDeleteCoachChat,
+  useReportCoachAnswer,
   useSendCoachMessage,
   useTurnOffCoach,
 } from '@/data/coach';
@@ -48,6 +50,7 @@ function CoachChat() {
   const send = useSendCoachMessage();
   const deleteChat = useDeleteCoachChat();
   const turnOff = useTurnOffCoach();
+  const reportAnswer = useReportCoachAnswer();
   const [draft, setDraft] = useState(typeof params.ask === 'string' ? params.ask.slice(0, COACH_MAX_MESSAGE_CHARS) : '');
   const scroll = useRef<ScrollView>(null);
 
@@ -67,6 +70,29 @@ function CoachChat() {
         Alert.alert('Message not sent', e.message);
       },
     });
+  };
+
+  /** Asks why, then keeps the report with the answer for review. */
+  const report = (id: string) => {
+    if (id.startsWith('local-')) {
+      Alert.alert('Report this answer', 'This answer is still being saved. Try again in a moment.');
+      return;
+    }
+    const fileReport = (reason: CoachReportReason) =>
+      reportAnswer.mutate(
+        { id, reason },
+        { onError: (e) => Alert.alert('Couldn’t send the report', e.message) },
+      );
+    Alert.alert(
+      'Report this answer',
+      'What’s wrong with it? The answer is kept with your report so it can be checked. It goes if you delete the chat.',
+      [
+        { text: 'Unsafe or harmful', onPress: () => fileReport('unsafe') },
+        { text: 'Wrong about my training', onPress: () => fileReport('wrong') },
+        { text: 'Something else', onPress: () => fileReport('other') },
+        { text: 'Cancel', style: 'cancel' },
+      ],
+    );
   };
 
   const openOptions = () =>
@@ -149,10 +175,25 @@ function CoachChat() {
               <Text style={styles.mineText}>{m.content}</Text>
             </View>
           ) : (
-            <View key={m.id} style={styles.coach}>
-              <Text style={styles.coachText} selectable>
-                {m.content}
-              </Text>
+            <View key={m.id} style={styles.coachGroup}>
+              <View style={styles.coach}>
+                <Text style={styles.coachText} selectable>
+                  {m.content}
+                </Text>
+              </View>
+              {m.reported_at ? (
+                <Text style={[text.caption, styles.reportLink]}>Reported. Thanks for telling us.</Text>
+              ) : (
+                <Pressable
+                  onPress={() => report(m.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Report this answer"
+                  hitSlop={8}
+                  style={styles.reportLink}
+                >
+                  <Text style={styles.reportText}>Report</Text>
+                </Pressable>
+              )}
             </View>
           ),
         )}
@@ -225,9 +266,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   mineText: { color: colors.text, fontSize: 16, lineHeight: 22 },
+  coachGroup: { alignSelf: 'flex-start', maxWidth: '92%', gap: 2 },
   coach: {
     alignSelf: 'flex-start',
-    maxWidth: '92%',
     backgroundColor: colors.posterLift,
     borderRadius: radius.lg,
     borderBottomLeftRadius: 4,
@@ -235,6 +276,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   coachText: { color: colors.posterTitle, fontSize: 16, lineHeight: 23 },
+  reportLink: { alignSelf: 'flex-start', paddingHorizontal: spacing.sm, paddingVertical: 2 },
+  reportText: { color: colors.textFaint, fontSize: 13 },
   note: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.xs },
   composer: {
     borderTopWidth: 1,

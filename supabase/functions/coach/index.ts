@@ -15,6 +15,9 @@
  *    doesn't use up the cap.
  * 4. Claude answers from a text summary of the last 8 weeks
  *    (rpc_coach_context). The summary is cached for the chat only.
+ * 5. The answer is checked in code (checkReply): a calorie number in teen
+ *    mode, a dose, or a very low calorie target gets one more try, then a
+ *    safe answer. A message about self-harm always gets crisis contacts.
  *
  * Secrets: ANTHROPIC_API_KEY (Supabase > Edge Functions > Secrets), never in
  * the app. SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are
@@ -25,6 +28,7 @@ import Anthropic from 'npm:@anthropic-ai/sdk@1.8.0';
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import {
+  checkReply,
   COACH_MODEL,
   COACH_SYSTEM,
   type CoachContext,
@@ -36,9 +40,13 @@ import {
   kindTask,
   localToday,
   MAX_REPLY_CHARS,
+  mentionsSelfHarm,
   parseCoachRequest,
   REFUSAL_REPLY,
+  RETRY_NOTE,
   reviewWeekStart,
+  SAFE_REPLY,
+  withCrisisContacts,
 } from '../_shared/coach.ts';
 
 const ANTHROPIC_KEY = Deno.env.get('ANTHROPIC_API_KEY');
@@ -61,6 +69,21 @@ const REFUSED: Record<string, { status: number; message: string }> = {
   done_before: { status: 410, message: 'done_before' },
   bad_kind: { status: 400, message: 'Something went wrong. Update the app and try again.' },
 };
+
+interface Usage {
+  input_tokens: number;
+  output_tokens: number;
+  cache_read_input_tokens?: number | null;
+  cache_creation_input_tokens?: number | null;
+}
+
+/** Adds a second call's tokens to the first's, so the cost covers both. */
+function addUsage(total: Usage, more: Usage) {
+  total.input_tokens += more.input_tokens;
+  total.output_tokens += more.output_tokens;
+  total.cache_read_input_tokens = (total.cache_read_input_tokens ?? 0) + (more.cache_read_input_tokens ?? 0);
+  total.cache_creation_input_tokens = (total.cache_creation_input_tokens ?? 0) + (more.cache_creation_input_tokens ?? 0);
+}
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return reply(405, { message: 'Method not allowed' });
@@ -152,8 +175,17 @@ Deno.serve(async (req) => {
   }
 
   const askedAt = new Date();
-  let text: string;
-  try {
+  const summary = formatContext(context, { reviewWeek });
+  // The summary is cached only for the chat, where the next question often
+  // follows within five minutes. A note or a check-in is made once, so a
+  // cache write (1.25 times the input price) would never be read back.
+  const summaryBlock =
+    request.kind === 'chat'
+      ? { type: 'text', text: summary, cache_control: { type: 'ephemeral' } }
+      : { type: 'text', text: summary };
+
+  /** One answer from Claude; `retry` says which check the last one failed. */
+  const ask = async (retry?: string) => {
     const response = await anthropic.beta.messages.create({
       model: COACH_MODEL,
       max_tokens: 4000,
@@ -164,35 +196,49 @@ Deno.serve(async (req) => {
       // within the same call.
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
-      // The summary is cached only for the chat, where the next question often
-      // follows within five minutes. A note or a check-in is made once, so a
-      // cache write (1.25 times the input price) would never be read back.
       system: [
         { type: 'text', text: COACH_SYSTEM },
-        request.kind === 'chat'
-          ? { type: 'text', text: formatContext(context, { reviewWeek }), cache_control: { type: 'ephemeral' } }
-          : { type: 'text', text: formatContext(context, { reviewWeek }) },
+        summaryBlock,
+        ...(retry ? [{ type: 'text', text: retry }] : []),
       ],
       messages,
     } as Parameters<typeof anthropic.beta.messages.create>[0]);
-
     const blocks = (response.content as { type: string; text?: string }[]).filter((b) => b.type === 'text');
-    text = blocks.map((b) => b.text ?? '').join('').trim();
+    return { response, text: blocks.map((b) => b.text ?? '').join('').trim() };
+  };
+
+  let text: string;
+  let problem: string | null = null;
+  try {
+    let { response, text: answer } = await ask();
+    const usage = { ...(response.usage as Usage) };
+    // The safety checks in code (checkReply): a clear break gets one more
+    // try with the rule spelled out, then a safe answer instead.
+    if (response.stop_reason !== 'refusal' && answer.length > 0) {
+      const first = checkReply(answer, { adult: context.adult });
+      if (first) {
+        problem = first;
+        ({ response, text: answer } = await ask(RETRY_NOTE[first]));
+        addUsage(usage, response.usage as Usage);
+        if (response.stop_reason !== 'refusal' && checkReply(answer, { adult: context.adult })) {
+          answer = SAFE_REPLY;
+        }
+      }
+    }
+
+    text = answer;
     if (response.stop_reason === 'refusal') {
       text = REFUSAL_REPLY;
     } else if (text.length === 0) {
       // Nothing to show: treat it as a failed call, which doesn't count.
       throw new Error(`empty answer (${response.stop_reason})`);
-    } else if (response.stop_reason === 'max_tokens') {
+    } else if (response.stop_reason === 'max_tokens' && text !== SAFE_REPLY) {
       text = text.slice(0, MAX_REPLY_CHARS - CUT_SHORT_NOTE.length) + CUT_SHORT_NOTE;
     }
+    // Crisis contacts go with any answer to a message about self-harm, even
+    // if the coach left them out or declined.
+    if (request.kind === 'chat' && mentionsSelfHarm(request.message)) text = withCrisisContacts(text);
 
-    const usage = response.usage as {
-      input_tokens: number;
-      output_tokens: number;
-      cache_read_input_tokens?: number | null;
-      cache_creation_input_tokens?: number | null;
-    };
     await admin
       .from('coach_usage')
       .update({
@@ -204,6 +250,7 @@ Deno.serve(async (req) => {
         cost_usd: estimateCostUsd(usage, response.model),
       })
       .eq('id', usageId);
+    if (problem) console.warn('coach: an answer failed a safety check and was asked again', problem);
   } catch (e) {
     await release();
     const status = e instanceof Anthropic.APIError ? e.status : undefined;

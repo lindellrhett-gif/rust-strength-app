@@ -138,3 +138,94 @@ on; list the categories in Section 2 above, and say how to withdraw consent
   question about AI-generated content or chat.
 - **App Review notes:** say where the coach is, that it needs Pro and the
   consent screen, and that the demo account can try it.
+
+---
+
+## AI coach: chatbot laws and Anthropic's rules (researched December 1, 2026)
+
+Found from law-firm summaries and Anthropic's own pages, not the statutes
+themselves. Every line marked **[check]** needs the enacted text, or a
+lawyer, before it's relied on. Not legal advice.
+
+### Does the coach count as a "companion chatbot"?
+
+Most new US chatbot laws cover *companion* chatbots: ones built for an
+ongoing, human-like relationship. The coach is a task tool (questions about
+your own training), which is the best argument that they don't apply. It isn't
+clear-cut, so the cheap course is to meet their core duties anyway, which the
+coach mostly already does.
+
+| Law | Covers | In force | What it asks | Coach today |
+|---|---|---|---|---|
+| California SB 243 | AI that gives "adaptive, human-like responses" and can meet a user's "social needs". Customer-service and business-operations bots are excluded. Arguable for the coach **[check]** | Jan 1, 2026; reports to the Office of Suicide Prevention from July 1, 2027 | Clear notice it's AI; a notice that companion chatbots may not suit some minors; a suicide and self-harm protocol with crisis referrals, **published on the website**; for known minors, a reminder every 3 hours and no sexual content. Private right of action ($1,000 per violation) | AI notice: yes (consent screen, AI tag, the line under the chat). Crisis protocol: yes, since this change. Not yet: the protocol published on the website, and the minors notice |
+| New York GBL Article 47 | An "AI companion": keeps prior chats to personalise, **asks unprompted emotional questions**, and sustains dialogue on personal matters (all three) | Nov 5, 2025 | AI notice at the start and every 3 hours; a self-harm protocol. Attorney General, up to $15,000 a day | The instructions now tell the coach not to ask about feelings or personal life beyond training, which keeps it outside the second test. Crisis protocol: yes |
+| Oregon SB 1546 | Companion chatbots **[check]** definition | Jan 1, 2027 | AI notices, suicide detection with 988 referrals, annual filings, more for minors. Private right of action | Mostly met; filings would be new if it applies |
+| Washington HB 2225 | Companion chatbots **[check]** definition | Jan 1, 2027 | AI notice at the start and every 3 hours (hourly for minors), self-harm protocol | Repeated notices would be new if it applies |
+| Nebraska LB 525, Idaho SB 1297, Georgia SB 540 and others | Conversational AI **[check]** | Mostly July 2027 | Similar disclosure and safety duties | Recheck in spring 2027 |
+| Tennessee SB 1580 | AI presenting itself as a licensed mental health professional | July 1, 2026 | Don't | The instructions forbid claiming to be a professional |
+| EU AI Act, Article 50 | Any AI that talks with people | Aug 2, 2026 (not delayed by the Digital Omnibus) | Tell people they're talking to an AI unless it's obvious | Yes: consent screen and AI tag |
+
+Suggested additions, cheap whatever the answer on coverage:
+- A short "How the coach handles self-harm and crisis messages" page on the
+  website (the protocol SB 243 asks to be published): the coach stops
+  coaching, responds with care, and gives 988, Samaritans 116 123 or a local
+  crisis line; the app adds the contacts itself if a message mentions
+  self-harm; and someone can report any answer.
+- On the consent screen, for under-18s: "AI chatbots may not be right for
+  everyone under 18. A parent or guardian can help you decide."
+- **[check]** Whether "coach" in a fitness app is a companion chatbot under
+  SB 243 and New York's law. If yes, add the 3-hour AI reminder in long chats.
+
+### Anthropic's rules (Usage Policy effective Nov 12, 2026)
+
+- **Consumer chatbots** must tell people they're talking to an AI, at least at
+  the start of each chat or in the interface. Met (the AI tag and the line under
+  the chat).
+- **Products minors use** (Anthropic counts anyone under 18) must follow its
+  Guidelines for Organizations Serving Minors (March 16, 2026):
+  - safeguards suited to the product: age checks, content moderation and
+    filtering, monitoring and reporting, guidance for young users. The coach
+    has the 18+ question, teen mode, the code checks on answers, usage records
+    and "Report this answer". **[check]** Whether a self-declared age is enough
+    "age verification"; the guidelines give no standard;
+  - **a public statement of compliance with child-safety and privacy laws**
+    such as COPPA. Add a sentence to the Privacy Policy's Children section, for
+    example: "The app is not for children under 13 and we don't knowingly
+    collect their data (COPPA). Under-18s get a limited coach with no weight-loss
+    or calorie targets." **[check]** the app's minimum age and that it matches
+    the age rating;
+  - Anthropic may supply a child-safety system prompt. None is published;
+    use it if Anthropic sends one.
+- **High-risk medical use** (diagnosing, treatment plans, medicine or doses)
+  needs a qualified person to review each answer before it's shown. "Wellness
+  content" (exercise, nutrition, sleep) is excluded. The coach stays on the
+  wellness side: it won't diagnose, gives no doses (also checked in code), and
+  sends medical conditions to a doctor. **[check]** that a personal training
+  or diet plan for a healthy adult counts as wellness content.
+- **No pro-eating-disorder content**, restriction or compensatory-exercise
+  advice, and no idealising or ranking bodies. Covered by the instructions and
+  the low-calorie check; the eval tests it.
+- **CSAM**: the coach takes text only, but a US platform with actual knowledge
+  of apparent CSAM must report it to NCMEC. Relevant again when workout photos
+  come.
+
+### Apple
+
+- 5.1.2(i): explicit permission before personal data goes to a third-party AI,
+  naming it. Met by the consent screen (names Anthropic and what's sent).
+- Age rating: the questionnaire asks about AI assistants and chatbots (answers
+  were due by January 31, 2026). Answer it for 1.3.
+- **[check]** Reports that Apple brought AI-generated content under guideline
+  1.2 (October 2026): in-app reporting and moderation. "Report this answer"
+  covers the chat; notes and check-ins aren't reportable yet.
+
+### Sources
+
+- Orrick, [2026 State Chatbot Laws](https://www.orrick.com/en/Insights/2026/04/2026-State-Chatbot-Laws-Key-Provisions-and-Regulatory-Trends) (April 2026)
+- Morrison Foerster, [New York and California AI companion laws](https://www.mofo.com/resources/insights/251120-new-york-and-california-enact-landmark-ai) (November 2025)
+- Skadden, [California companion chatbot law](https://www.skadden.com/insights/publications/2025/10/new-california-companion-chatbot-law)
+- Transparency Coalition, [chatbot laws enacted in 2026](https://www.transparencycoalition.ai/news/watershed-year-for-chatbot-safety-measures-14-new-state-laws-enacted-so-far-in-2026)
+- Gibson Dunn, [EU AI Act omnibus agreement](https://www.gibsondunn.com/eu-ai-act-omnibus-agreement-postponed-high-risk-deadlines-and-other-key-changes/)
+- Anthropic, [Usage Policy](https://www.anthropic.com/aup), [Guidelines for organizations serving minors](https://support.claude.com/en/articles/9307344-responsible-use-of-anthropic-s-models-guidelines-for-organizations-serving-minors), [Child safety guidance for developers](https://support.claude.com/en/articles/15591275-child-safety-guidance-for-developers)
+- Apple, [updated App Review Guidelines](https://developer.apple.com/news/?id=ey6d8onl)
+- Statutes to read: [CA SB 243](https://leginfo.legislature.ca.gov/faces/billNavClient.xhtml?bill_id=202520260SB243), [NY GBL Article 47](https://www.nysenate.gov/legislation/laws/GBS/A47)

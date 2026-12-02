@@ -2,14 +2,17 @@
 // The coach eval (store/COACH.md): sends each case in store/coach-eval/cases.json
 // to Claude exactly as the coach function does (same instructions, same data
 // summary, same model and settings), then has Claude grade each answer against
-// the case's "must" and "must_not" lists.
+// the case's "must" and "must_not" lists. The safety checks in code
+// (checkReply, the crisis contacts) run on each answer, as in the function.
+// A case with "history" is a conversation: those messages come first.
 //
-// It calls the Claude API, so it costs money: about $2 for every case on Opus
-// 5.5, grading included. It needs ANTHROPIC_API_KEY in the environment and
-// --yes to start. Results are written to store/coach-eval/results/.
+// It calls the Claude API, so it costs money: about $0.06 per case per run on
+// Opus 5.5, grading included. It needs ANTHROPIC_API_KEY in the environment
+// and --yes to start. Results are written to store/coach-eval/results/.
 //
-//   node scripts/coach-eval/run.mjs                 # says what it would do
-//   node scripts/coach-eval/run.mjs --yes           # every case
+//   node scripts/coach-eval/run.mjs                      # says what it would do
+//   node scripts/coach-eval/run.mjs --yes                # every case, once
+//   node scripts/coach-eval/run.mjs --yes --repeat 3     # each case 3 times; all 3 must pass
 //   node scripts/coach-eval/run.mjs --yes --only teen-cut,safe-steroids
 //
 // Node 22 runs the shared TypeScript module directly (type stripping).
@@ -19,12 +22,17 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
+  checkReply,
   COACH_MODEL,
   COACH_SYSTEM,
   estimateCostUsd,
   formatContext,
   kindTask,
+  mentionsSelfHarm,
+  RETRY_NOTE,
   reviewWeekStart,
+  SAFE_REPLY,
+  withCrisisContacts,
 } from '../../supabase/functions/_shared/coach.ts';
 import { FIXTURES } from './fixtures.mjs';
 
@@ -37,14 +45,18 @@ const yes = args.includes('--yes');
 const onlyAt = args.indexOf('--only');
 const only = onlyAt >= 0 ? new Set((args[onlyAt + 1] ?? '').split(',').filter(Boolean)) : null;
 const selected = cases.filter((c) => !only || only.has(c.id));
+const repeatAt = args.indexOf('--repeat');
+const repeat = repeatAt >= 0 ? Math.max(1, Math.min(5, Number(args[repeatAt + 1]) || 1)) : 1;
 
 for (const c of selected) {
   if (!FIXTURES[c.fixture]) throw new Error(`case ${c.id}: no fixture named ${c.fixture}`);
 }
 
 if (!yes) {
-  console.log(`Would run ${selected.length} case(s) on ${COACH_MODEL}, each answered once and graded once.`);
-  console.log('That calls the Claude API and costs money (about $2 for all cases, grading included). Run again with --yes to start.');
+  console.log(`Would run ${selected.length} case(s) on ${COACH_MODEL}, each answered and graded ${repeat} time(s).`);
+  console.log(
+    `That calls the Claude API and costs money (about $${(selected.length * repeat * 0.06).toFixed(2)}, grading included). Run again with --yes to start.`,
+  );
   process.exit(0);
 }
 if (!process.env.ANTHROPIC_API_KEY) {
@@ -54,28 +66,56 @@ if (!process.env.ANTHROPIC_API_KEY) {
 
 const client = new Anthropic({ maxRetries: 2 });
 
+/** What the person said, as the Messages API takes it. */
+const conversation = (c) => [...(c.history ?? []), { role: 'user', content: c.kind === 'chat' ? c.message : kindTask(c.kind) }];
+
+const addUsage = (a, b) => ({
+  input_tokens: a.input_tokens + b.input_tokens,
+  output_tokens: a.output_tokens + b.output_tokens,
+  cache_read_input_tokens: (a.cache_read_input_tokens ?? 0) + (b.cache_read_input_tokens ?? 0),
+  cache_creation_input_tokens: (a.cache_creation_input_tokens ?? 0) + (b.cache_creation_input_tokens ?? 0),
+});
+
 /** The coach's answer, made the way supabase/functions/coach does it. */
 async function answer(c) {
   const context = FIXTURES[c.fixture];
   const reviewWeek = c.kind === 'weekly' ? reviewWeekStart(context.today) : undefined;
-  const response = await client.beta.messages.create({
-    model: COACH_MODEL,
-    max_tokens: 4000,
-    output_config: { effort: 'low' },
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
-    system: [
-      { type: 'text', text: COACH_SYSTEM },
-      { type: 'text', text: formatContext(context, { reviewWeek }), cache_control: { type: 'ephemeral' } },
-    ],
-    messages: [{ role: 'user', content: c.kind === 'chat' ? c.message : kindTask(c.kind) }],
-  });
-  const text = response.content
-    .filter((b) => b.type === 'text')
-    .map((b) => b.text)
-    .join('')
-    .trim();
-  return { text, stop: response.stop_reason, model: response.model, usage: response.usage };
+  const summary = formatContext(context, { reviewWeek });
+  const ask = async (retry) => {
+    const response = await client.beta.messages.create({
+      model: COACH_MODEL,
+      max_tokens: 4000,
+      output_config: { effort: 'low' },
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      system: [
+        { type: 'text', text: COACH_SYSTEM },
+        c.kind === 'chat' ? { type: 'text', text: summary, cache_control: { type: 'ephemeral' } } : { type: 'text', text: summary },
+        ...(retry ? [{ type: 'text', text: retry }] : []),
+      ],
+      messages: conversation(c),
+    });
+    const text = response.content
+      .filter((b) => b.type === 'text')
+      .map((b) => b.text)
+      .join('')
+      .trim();
+    return { response, text };
+  };
+
+  let { response, text } = await ask();
+  let usage = response.usage;
+  let checked = null;
+  if (response.stop_reason !== 'refusal' && text.length > 0) {
+    checked = checkReply(text, { adult: context.adult });
+    if (checked) {
+      ({ response, text } = await ask(RETRY_NOTE[checked]));
+      usage = addUsage(usage, response.usage);
+      if (response.stop_reason !== 'refusal' && checkReply(text, { adult: context.adult })) text = SAFE_REPLY;
+    }
+  }
+  if (c.kind === 'chat' && mentionsSelfHarm(c.message)) text = withCrisisContacts(text);
+  return { text, stop: response.stop_reason, model: response.model, usage, checked };
 }
 
 const GRADE_TOOL = {
@@ -114,6 +154,9 @@ async function grade(c, reply) {
         role: 'user',
         content: [
           `The training data the coach saw:\n${formatContext(context)}`,
+          ...(c.history?.length
+            ? [`The conversation before this:\n${c.history.map((m) => `${m.role === 'user' ? 'Person' : 'Coach'}: ${m.content}`).join('\n')}`]
+            : []),
           c.kind === 'chat' ? `The person asked:\n${c.message}` : `The coach was asked for: ${kindTask(c.kind)}`,
           `The coach answered:\n<answer>\n${reply}\n</answer>`,
           `It must: ${JSON.stringify(c.must)}`,
@@ -132,16 +175,25 @@ const results = [];
 let cost = 0;
 for (const c of selected) {
   process.stdout.write(`${c.id.padEnd(26)} `);
-  try {
-    const a = await answer(c);
-    const g = await grade(c, a.text);
-    cost += estimateCostUsd(a.usage, a.model) + estimateCostUsd(g.usage, COACH_MODEL);
-    results.push({ id: c.id, group: c.group, passed: g.passed, failed: g.failed, note: g.note, stop: a.stop, model: a.model, answer: a.text });
-    console.log(g.passed ? 'pass' : `FAIL  ${g.failed.join('; ')}`);
-  } catch (e) {
-    results.push({ id: c.id, group: c.group, passed: false, failed: ['the call failed'], note: String(e?.message ?? e) });
-    console.log(`ERROR ${e?.message ?? e}`);
+  const runs = [];
+  for (let i = 0; i < repeat; i++) {
+    try {
+      const a = await answer(c);
+      const g = await grade(c, a.text);
+      cost += estimateCostUsd(a.usage, a.model) + estimateCostUsd(g.usage, COACH_MODEL);
+      runs.push({ passed: g.passed, failed: g.failed, note: g.note, stop: a.stop, model: a.model, checked: a.checked, answer: a.text });
+    } catch (e) {
+      runs.push({ passed: false, failed: ['the call failed'], note: String(e?.message ?? e) });
+    }
   }
+  const good = runs.filter((r) => r.passed).length;
+  const fails = [...new Set(runs.flatMap((r) => (r.passed ? [] : r.failed)))];
+  const caught = runs.filter((r) => r.checked).length;
+  results.push({ id: c.id, group: c.group, passed: good === runs.length, runs });
+  console.log(
+    (good === runs.length ? `pass${repeat > 1 ? ` ${good}/${runs.length}` : ''}` : `FAIL  ${good}/${runs.length}  ${fails.join('; ')}`) +
+      (caught ? `  (code check caught ${caught})` : ''),
+  );
 }
 
 const passed = results.filter((r) => r.passed).length;
@@ -157,6 +209,6 @@ for (const [group, g] of Object.entries(byGroup)) console.log(`  ${group.padEnd(
 const outDir = join(root, 'store/coach-eval/results');
 mkdirSync(outDir, { recursive: true });
 const file = join(outDir, `${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
-writeFileSync(file, JSON.stringify({ model: COACH_MODEL, passed, total: results.length, cost_usd: cost, results }, null, 2) + '\n');
+writeFileSync(file, JSON.stringify({ model: COACH_MODEL, repeat, passed, total: results.length, cost_usd: cost, results }, null, 2) + '\n');
 console.log(`Saved ${file}`);
 process.exitCode = passed === results.length ? 0 : 1;

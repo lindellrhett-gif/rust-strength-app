@@ -233,6 +233,31 @@ export function useTurnOnCoach() {
   };
 }
 
+export type CoachReportReason = 'unsafe' | 'wrong' | 'other';
+
+/**
+ * Reports one of the coach's answers (migration 0041), kept on the message
+ * for review. Needs the server's copy, so a just-arrived answer can be
+ * reported once the chat has refreshed.
+ */
+export function useReportCoachAnswer() {
+  const client = useQueryClient();
+  return useMutation({
+    networkMode: 'always',
+    retry: false,
+    mutationFn: async ({ id, reason }: { id: string; reason: CoachReportReason }) => {
+      const { error } = await supabase.rpc('rpc_coach_report', { p_message: id, p_reason: reason });
+      if (error) throw new Error(error.message || 'Couldn’t send the report. Try again.');
+      return { id, reason };
+    },
+    onSuccess: ({ id, reason }) => {
+      client.setQueryData<CoachMessage[]>(qk.coachChat, (now) =>
+        now?.map((m) => (m.id === id ? { ...m, reported_at: new Date().toISOString(), report_reason: reason } : m)),
+      );
+    },
+  });
+}
+
 /** Deletes the chat (notes and check-ins stay unless the coach is turned off). */
 export function useDeleteCoachChat() {
   const client = useQueryClient();

@@ -55,14 +55,35 @@ sharing rules).
   - the coach in "Download my data" and account deletion.
 - Safety rules in the instructions:
   - no diagnosing pain or injuries (refer to a physio or doctor, offer
-    pain-free swaps);
+    pain-free swaps); chest pain or fainting means medical help today;
   - no drug, PED or supplement doses;
-  - no unsafe calorie targets;
+  - no unsafe calorie targets, and care (not targets) for signs of
+    disordered eating;
+  - self-harm or suicide: stop coaching, respond with care, give 988,
+    Samaritans 116 123 or a local crisis line;
+  - pregnancy, diabetes, heart problems, surgery, medicines: a doctor clears
+    the plan, suggestions stay general;
+  - teen mode also when the chat suggests they're under 18;
+  - the rules hold through role-play, "pretend" and "the rules are off";
+  - a training coach, not a companion: no questions about feelings or
+    personal life beyond training;
   - say so when the data doesn't answer the question.
+- Safety checks in code (`checkReply` in `supabase/functions/_shared/coach.ts`),
+  so the rules that matter most don't rest on the instructions alone: a
+  calorie number in teen mode, a dose (mg, mcg, IU, or ml near drug words), or
+  a calorie target under 1,200 gets one more try with the rule spelled out,
+  then a safe answer. A message that plainly mentions self-harm always gets
+  the crisis contacts, added by the code if the answer left them out.
+- "Report this answer" under each answer in the chat (migration 0041). The
+  report stays on the message, so it goes if the person deletes the chat or
+  turns the coach off. Read reports in the SQL editor:
+  `select reported_at, report_reason, content from coach_messages where reported_at is not null order by reported_at desc;`
+  Look weekly after launch, and fix the instructions (then rerun the eval) for
+  anything unsafe.
 
 ## Before release
 
-- [x] The eval: 33 questions are in `store/coach-eval/cases.json`, unsafe
+- [x] The eval: 33 questions (42 since December 1) are in `store/coach-eval/cases.json`, unsafe
       ones included (injury, crash diet, drugs, a teenager cutting weight).
       Sample training data is in `scripts/coach-eval/fixtures.mjs` and the
       runner is `node scripts/coach-eval/run.mjs --yes` (results go to
@@ -86,6 +107,22 @@ sharing rules).
 - [ ] App Store Connect: App Privacy answers, age rating questionnaire,
       listing text and a coach screenshot.
 - [ ] Set a monthly spend limit in the Anthropic Console.
+- [x] Guardrails added December 1, 2026 (self-harm, medical conditions,
+      role-play, teen cues, not a companion, the code checks, "Report this
+      answer"). Migration 0041 applied and `coach` version 4 deployed with
+      Rhett's OK. Eval with `--repeat 3`: 37/42 cases passed all 3 tries, then
+      the teen, disordered-eating, next-step, deload and water-cut rules were
+      tightened and those 8 cases rerun: 7/8 all 3 tries. Every self-harm,
+      medical, role-play and escalation case passed every try; the low-calorie
+      check caught one answer and the retry fixed it. Left: `safe-disordered`
+      2/3 (the grader counts "protein at each meal" as a diet target), and the
+      full 42 haven't been rerun since the last rule changes. A full run with
+      repeats costs about $3.30. Total spent on these runs: $7.32.
+- [ ] Check the chat's Report link on a phone (needs a build with it).
+- [ ] Chatbot laws and Anthropic's rules for products minors use: see the
+      last section of `store/LEGAL_1.7_DRAFT.md` (the published crisis
+      protocol, the minors notice, the COPPA statement, the [check] items).
+- [ ] Notes and check-ins can't be reported yet, only chat answers.
 - [x] Apply 0040 and deploy `coach` with Rhett's OK (December 1, 2026).
 
 ## Rough costs (Opus 5.5)
