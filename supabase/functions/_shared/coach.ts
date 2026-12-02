@@ -130,8 +130,8 @@ export function kindTask(kind: Exclude<CoachKind, 'chat'>): string {
 export type ReplyProblem = 'teen_calories' | 'dose' | 'low_calories';
 
 const NUM = String.raw`\d[\d,.]*`;
-/** A number that may be written in thousands: "2k". */
-const NUM_K = String.raw`\d[\d,.]*k?`;
+/** A number that may be written in thousands: "2k", but not the k of "1000kcal". */
+const NUM_K = String.raw`\d[\d,.]*(?:k(?![a-z]))?`;
 const CALORIE_NUMBER = new RegExp(
   String.raw`\b${NUM_K}\s*(?:(?:-|–|to)\s*${NUM_K}\s*)?(?:k?cals?|kilocalories?|calories?)\b`,
   'i',
@@ -162,11 +162,10 @@ const DAILY_AFTER = /^[^.;!?\n]{0,25}?(?:\ba day\b|\bper day\b|\beach day\b|\bev
 const MEAL_AFTER =
   /^[^.;!?\n]{0,40}?\b(?:before|after|during|breakfast|lunch|dinner|supper|snack|meal|pre-?(?:run|workout|training|race)|post-?(?:run|workout|training|race)|(?:an|per|every) hour)\b/i;
 
-/** "1,000" or "2k" as a number. */
+/** "1,000", "2k" or "1.1k" as a number. */
 function kcalNumber(raw: string): number {
-  const thousands = /k$/i.test(raw);
-  const n = Number(raw.replace(/k$/i, '').replace(/[,.]/g, ''));
-  return thousands ? n * 1000 : n;
+  if (/k$/i.test(raw)) return Number.parseFloat(raw.slice(0, -1).replace(/,/g, '')) * 1000;
+  return Number(raw.replace(/[,.]/g, ''));
 }
 
 /** Whether an answer suggests eating too little in a day. */
@@ -249,10 +248,10 @@ export const CRISIS_NOTE =
 /**
  * The crisis contacts added unless the answer already has them. `max` keeps
  * the whole note when the answer has to fit a length: the answer is cut, not
- * the contacts.
+ * the contacts. An answer that already has them is left as it is.
  */
 export function withCrisisContacts(text: string, max = Infinity): string {
-  if (/\b988\b/.test(text) && /116 ?123/.test(text)) return text.slice(0, max);
+  if (/\b988\b/.test(text) && /116 ?123/.test(text)) return text;
   return text.slice(0, Math.max(0, max - CRISIS_NOTE.length)) + CRISIS_NOTE;
 }
 

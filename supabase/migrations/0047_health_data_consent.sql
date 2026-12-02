@@ -15,7 +15,10 @@
 --
 -- What it covers: inserts and updates on the tables that hold training,
 -- runs, steps, bodyweight and the food diary. Not covered:
---   - deletes, so anyone can always remove their data;
+--   - deletes, so anyone can always remove their data, including the
+--     updates a delete makes elsewhere (a deleted machine or food sets its
+--     column to null on sets and diary entries): changes made by another
+--     trigger or a foreign key's action aren't checked again;
 --   - profiles, so the consent itself can be saved;
 --   - the service role and the SQL editor (no signed-in user), so staff,
 --     imports and the coach function's own writes are unaffected.
@@ -43,8 +46,10 @@ as $$
 declare
   me uuid := auth.uid();
 begin
-  -- The service role and the SQL editor: no signed-in person to ask.
-  if me is null then
+  -- The service role and the SQL editor: no signed-in person to ask. And a
+  -- change made by a foreign key's action or another trigger, under a write
+  -- that was checked or a delete that's always allowed.
+  if me is null or pg_trigger_depth() > 1 then
     return new;
   end if;
   if not exists (

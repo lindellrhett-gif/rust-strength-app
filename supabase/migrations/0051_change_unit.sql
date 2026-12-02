@@ -14,16 +14,19 @@
 -- and not while other writes are waiting to be sent, since those were
 -- written in the old unit.
 --
--- Values are rounded to 0.01, and a value within 0.02 of a quarter (the
--- smallest plate step) lands on it, so switching back and forth doesn't
--- drift: 225 lb -> 102.06 kg -> 225 lb, 180 lb -> 81.65 kg -> 180 lb.
--- Choosing the unit already set does nothing.
+-- Values are rounded to 0.01 (private.unit_convert), and every plate step
+-- comes back exactly after switching there and back. Choosing the unit
+-- already set does nothing.
 --
 -- Additive: an older app that still patches profiles.unit keeps working as
 -- before, relabelling only.
 -- Safe to re-run.
 
-create or replace function private.unit_round(x double precision)
+-- x converted by factor f, to 0.01, or to a quarter (the smallest plate
+-- step) when it's within 0.02 of one and converting that quarter back gives
+-- x again. So 225 lb -> 102.06 kg -> 225 lb and 135 lb -> 61.24 kg -> 135 lb,
+-- and a value can't creep when someone switches back and forth.
+create or replace function private.unit_convert(x double precision, f double precision)
 returns double precision
 language sql
 immutable
@@ -31,12 +34,14 @@ set search_path = pg_catalog
 as $$
   select case
     when x is null then null
-    when abs(x - round((x * 4)::numeric) / 4) < 0.02 then (round((x * 4)::numeric) / 4)::float8
-    else round(x::numeric, 2)::float8
+    when abs(x * f - round((x * f * 4)::numeric) / 4) < 0.02
+     and round((round((x * f * 4)::numeric) / 4 / f)::numeric, 2) = round(x::numeric, 2)
+      then (round((x * f * 4)::numeric) / 4)::float8
+    else round((x * f)::numeric, 2)::float8
   end
 $$;
 
-revoke all on function private.unit_round(double precision) from public, anon, authenticated;
+revoke all on function private.unit_convert(double precision, double precision) from public, anon, authenticated;
 
 create or replace function rpc_change_unit(p_unit text)
 returns void
@@ -70,23 +75,23 @@ begin
   f := case when v_to = 'kg' then 0.45359237 else 1 / 0.45359237 end;
 
   update sets
-     set weight = private.unit_round(weight * f),
+     set weight = private.unit_convert(weight, f),
          e1rm = round((e1rm * f)::numeric, 2)::float8,
-         assist_weight = private.unit_round(assist_weight * f),
-         added_weight = private.unit_round(added_weight * f)
+         assist_weight = private.unit_convert(assist_weight, f),
+         added_weight = private.unit_convert(added_weight, f)
    where user_id = me;
 
   update workout_exercises
-     set suggested_weight = private.unit_round(suggested_weight * f)
+     set suggested_weight = private.unit_convert(suggested_weight, f)
    where user_id = me and suggested_weight is not null;
 
   update machines
-     set increment = greatest(0.01, private.unit_round(increment * f))::real
+     set increment = greatest(0.01, private.unit_convert(increment, f))::real
    where user_id = me;
 
   update profiles
      set unit = v_to,
-         body_weight = private.unit_round(body_weight * f)
+         body_weight = private.unit_convert(body_weight, f)
    where user_id = me;
 end;
 $$;

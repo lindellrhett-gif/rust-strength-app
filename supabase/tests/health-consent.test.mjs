@@ -76,6 +76,20 @@ check(
   (await errorOf(() => asUser(db, agreed, () => db.query(`delete from workouts where id = $1`, [workout])))) === null,
 );
 
+// Deleting a machine sets machine_id to null on its sets: an update made by
+// the delete, which mustn't be refused.
+const machine = await db.query(`insert into machines (user_id, label) values ($1, 'Rack') returning id`, [never]);
+const loose = randomUUID();
+await db.query(`insert into workouts (id, user_id, ended_at) values ($1, $2, now())`, [loose, never]);
+await db.query(
+  `insert into sets (user_id, workout_id, exercise_id, machine_id, weight, reps) values ($1, $2, $3, $4, 50, 5)`,
+  [never, loose, exercise, machine.rows[0].id],
+);
+const machineDelete = await errorOf(() =>
+  asUser(db, never, () => db.query(`delete from machines where id = $1`, [machine.rows[0].id])),
+);
+check('deleting a machine its sets used still works', machineDelete === null, machineDelete);
+
 // --- The consent itself, and then logging. -----------------------------------
 const consent = await errorOf(() =>
   asUser(db, never, () =>

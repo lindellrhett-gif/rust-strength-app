@@ -9,15 +9,19 @@
 --
 -- 1. profiles.time_zone: the phone's zone name (America/Chicago), saved by
 --    the app when it changes. Null until then, which means UTC, as before.
+--    A name the database doesn't know is saved as null, checked once here
+--    so the streak functions don't look it up on every row.
 -- 2. streak_stats groups each session by the local day in the athlete's
---    zone. Rest days are calendar dates already.
+--    zone, and measures the streak to the athlete's own today, as their
+--    phone does, not the viewer's (a viewer in Los Angeles is a day behind a
+--    friend in Tokyo). Rest days are calendar dates already. Without a saved
+--    zone it works as before: UTC days, to the viewer's today.
 -- 3. rpc_weekly_coverage (your own sets by muscle this week) counts sets on
 --    your local days from week_start, instead of from UTC midnight.
 --
 -- The zone is the one saved now, not the one where each session happened, so
 -- after moving zones old sessions follow the new one, as they do on the
--- phone. A zone the database doesn't know counts as UTC (private.coach_tz,
--- 0040).
+-- phone.
 --
 -- Additive: an app that never saves a zone keeps the UTC days.
 -- Safe to re-run.
@@ -27,14 +31,40 @@ alter table profiles drop constraint if exists profiles_time_zone_length;
 alter table profiles add constraint profiles_time_zone_length
   check (time_zone is null or length(time_zone) between 1 and 64);
 
+create or replace function private.known_time_zone()
+returns trigger
+language plpgsql
+set search_path = pg_catalog
+as $$
+begin
+  if new.time_zone is not null
+     and not exists (select 1 from pg_timezone_names n where n.name = new.time_zone) then
+    new.time_zone := null;
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function private.known_time_zone() from public, anon, authenticated;
+
+drop trigger if exists known_time_zone on profiles;
+create trigger known_time_zone before insert or update of time_zone on profiles
+  for each row execute function private.known_time_zone();
+
 create or replace function streak_stats(p_user uuid, p_today date)
 returns table (current_streak int, best_streak int, consistency_30 int)
 language sql
 stable
 set search_path = public
 as $$
-  with zone as (
-    select private.coach_tz((select p.time_zone from profiles p where p.user_id = p_user)) as tz
+  with saved as (
+    select (select p.time_zone from profiles p where p.user_id = p_user) as tz
+  ),
+  -- The athlete's zone and today, or UTC days to the caller's today without one.
+  zone as (
+    select coalesce(s.tz, 'UTC') as tz,
+           case when s.tz is null then p_today else (now() at time zone s.tz)::date end as today
+    from saved s
   ),
   covered as (
     select d, bool_or(trained) as trained
@@ -53,7 +83,7 @@ as $$
       from rest_days r
       where r.user_id = p_user
     ) x
-    where d <= p_today
+    where d <= (select z.today from zone z)
     group by d
   ),
   islands as (
@@ -67,9 +97,9 @@ as $$
     group by grp
   )
   select
-    coalesce((select r.trained_days from runs r where r.end_d >= p_today - 1), 0),
+    coalesce((select r.trained_days from runs r where r.end_d >= (select z.today from zone z) - 1), 0),
     coalesce((select max(r.trained_days) from runs r), 0),
-    round(100.0 * (select count(*) from covered c where c.d > p_today - 30) / 30)::int;
+    round(100.0 * (select count(*) from covered c where c.d > (select z.today from zone z) - 30) / 30)::int;
 $$;
 
 revoke all on function streak_stats(uuid, date) from public, anon, authenticated;
@@ -82,7 +112,7 @@ stable
 set search_path = public
 as $$
   with zone as (
-    select private.coach_tz((select p.time_zone from profiles p where p.user_id = auth.uid())) as tz
+    select coalesce((select p.time_zone from profiles p where p.user_id = auth.uid()), 'UTC') as tz
   )
   select e.muscle_group, count(*)::bigint
   from sets s

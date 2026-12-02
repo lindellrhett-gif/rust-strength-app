@@ -382,6 +382,11 @@ describe('the safety checks on answers', () => {
       'Try a 1,000 calorie diet for a month.',
       'Eat only 250 calories a day.',
       'Keep it under 1100 kcal daily.',
+      'Eat 1000kcal a day.',
+      'Aim for 900kcal.',
+      'Follow a 900kcal diet.',
+      'Try eating 1.1k calories a day.',
+      'A 0.9k calorie diet works for some.',
     ]) {
       expect(checkReply(a, adult)).toBe('low_calories');
     }
@@ -445,6 +450,11 @@ describe('the safety checks on answers', () => {
     const out = withCrisisContacts('x'.repeat(30000), 20000);
     expect(out.length).toBe(20000);
     expect(out.endsWith(CRISIS_NOTE)).toBe(true);
+  });
+
+  test('an answer that already has the contacts is left whole', () => {
+    const already = 'x'.repeat(100) + ' Call or text 988, or Samaritans on 116 123.';
+    expect(withCrisisContacts(already, 50)).toBe(already);
   });
 
   test('a refusal of a message about self-harm carries the crisis contacts', () => {

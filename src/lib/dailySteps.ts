@@ -15,7 +15,8 @@ import { stepsCountFrom } from './stepsOwner';
 const MIN_GAP_MS = 10 * 60_000;
 
 let lastSync: { userId: string; at: number } | null = null;
-let running: Promise<boolean> | null = null;
+/** The upload in progress, and whose it is. */
+let running: { userId: string; done: Promise<boolean> } | null = null;
 
 /** The account signed in right now, from the saved session. */
 async function signedInUser(): Promise<string | null> {
@@ -30,9 +31,13 @@ async function signedInUser(): Promise<string | null> {
  */
 export function syncDailySteps(userId: string, opts: { force?: boolean } = {}): Promise<boolean> {
   const now = Date.now();
-  if (running) return running;
+  // One upload per account at a time. Another account's still going finds
+  // it has been signed out and sends nothing.
+  if (running?.userId === userId) return running.done;
   if (!opts.force && lastSync?.userId === userId && now - lastSync.at < MIN_GAP_MS) return Promise.resolve(false);
-  running = (async () => {
+  const run: { userId: string; done: Promise<boolean> } = { userId, done: Promise.resolve(false) };
+  running = run;
+  run.done = (async () => {
     try {
       if ((await getStepAccess()) !== 'granted') return false;
       const since = await stepsCountFrom(userId, now);
@@ -48,8 +53,8 @@ export function syncDailySteps(userId: string, opts: { force?: boolean } = {}): 
     } catch {
       return false;
     } finally {
-      running = null;
+      if (running === run) running = null;
     }
   })();
-  return running;
+  return run.done;
 }

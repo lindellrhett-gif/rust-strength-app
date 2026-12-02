@@ -88,41 +88,64 @@ const summary = await asUser(db, alice, () =>
 check('the summary calls the heavier single a weight record', summary.rows[0]?.is_weight_pr === true, summary.rows);
 
 // --- 0050: a streak counts on the athlete's local day -------------------------
+/** The instant that is `hhmm` on `ymd` in `zone`. */
+function zoned(zone, ymd, hhmm) {
+  const guess = new Date(`${ymd}T${hhmm}:00Z`);
+  const f = new Intl.DateTimeFormat('en-CA', {
+    timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  });
+  const part = (t) => f.formatToParts(guess).find((x) => x.type === t).value;
+  const shown = new Date(`${part('year')}-${part('month')}-${part('day')}T${part('hour')}:${part('minute')}:00Z`);
+  return new Date(guess.getTime() - (shown.getTime() - guess.getTime())).toISOString();
+}
+const todayIn = (zone) => new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(new Date());
+const daysBefore = (ymd, n) => {
+  const d = new Date(`${ymd}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - n);
+  return d.toISOString().slice(0, 10);
+};
 const dave = await createUser(db, 'dave@example.com');
-const streak = async () => (await db.query(`select * from streak_stats($1, '2026-12-01'::date)`, [dave])).rows[0];
-// 11 p.m. in Chicago on December 1 is 05:00 UTC on December 2.
-await db.query(`insert into workouts (user_id, started_at, ended_at) values ($1, $2, $3)`, [
-  dave,
-  '2026-12-02T05:00:00Z',
-  '2026-12-02T06:00:00Z',
-]);
-let s = await streak();
+const streakOn = async (today) => (await db.query(`select * from streak_stats($1, $2::date)`, [dave, today])).rows[0];
+const workoutAt = (start) =>
+  db.query(`insert into workouts (user_id, started_at, ended_at) values ($1, $2, $3::timestamptz + interval '1 hour')`, [
+    dave,
+    start,
+    start,
+  ]);
+
+// Without a saved zone, as before: UTC days, to the caller's today. 11 p.m.
+// in Chicago on December 1 is 05:00 UTC on December 2.
+await workoutAt('2026-12-02T05:00:00Z');
+let s = await streakOn('2026-12-01');
 check('without a saved zone the day is UTC, as before', s.current_streak === 0, s);
+await db.query(`delete from workouts where user_id = $1`, [dave]);
+
+// With the zone saved: yesterday at 11 p.m. in Chicago, which is today in UTC.
+const chicago = todayIn('America/Chicago');
+await workoutAt(zoned('America/Chicago', daysBefore(chicago, 1), '23:00'));
 await asUser(db, dave, () => db.query(`update profiles set time_zone = 'America/Chicago' where user_id = $1`, [dave]));
-s = await streak();
-check('with the zone saved, an evening workout counts on its own day', s.current_streak === 1, s);
-await db.query(`update profiles set time_zone = 'Not/AZone' where user_id = $1`, [dave]);
-s = await streak();
-check('an unknown zone counts as UTC', s.current_streak === 0, s);
-// East of UTC: 00:30 on December 2 in Auckland is 11:30 UTC on December 1.
+s = await streakOn('2000-01-01');
+check('with the zone saved, a late workout counts on its local day, to the athlete’s today', s.current_streak === 1, s);
+s = (await db.query(`select * from streak_stats($1, $2::date)`, [dave, daysBefore(chicago, 5)])).rows[0];
+check('whatever today the viewer passes', s.current_streak === 1, s);
+
+// East of UTC: yesterday at 00:30 in Auckland is the day before in UTC.
+await db.query(`delete from workouts where user_id = $1`, [dave]);
+const auckland = todayIn('Pacific/Auckland');
+await workoutAt(zoned('Pacific/Auckland', daysBefore(auckland, 1), '00:30'));
+await db.query(`update profiles set time_zone = null where user_id = $1`, [dave]);
+s = await streakOn(auckland);
+check('in UTC days the Auckland workout looks two days old', s.current_streak === 0, s);
 await db.query(`update profiles set time_zone = 'Pacific/Auckland' where user_id = $1`, [dave]);
-const erin = dave;
-await db.query(`delete from workouts where user_id = $1`, [erin]);
-await db.query(`insert into workouts (user_id, started_at, ended_at) values ($1, $2, $3)`, [
-  erin,
-  '2026-11-30T11:30:00Z',
-  '2026-11-30T12:30:00Z',
-]);
-s = (await db.query(`select * from streak_stats($1, '2026-11-30'::date)`, [erin])).rows[0];
-check('east of UTC, a past-midnight workout isn’t counted a day early', s.current_streak === 0, s);
-s = (await db.query(`select * from streak_stats($1, '2026-12-01'::date)`, [erin])).rows[0];
-check('it counts on its local day', s.current_streak === 1, s);
-check(
-  'a zone longer than 64 characters is refused',
-  /profiles_time_zone_length/.test(
-    (await errorOf(() => db.query(`update profiles set time_zone = $2 where user_id = $1`, [erin, 'x'.repeat(65)]))) ?? '',
-  ),
-);
+s = await streakOn(auckland);
+check('on Auckland days it was yesterday, so the streak is alive', s.current_streak === 1, s);
+
+await db.query(`update profiles set time_zone = 'Not/AZone' where user_id = $1`, [dave]);
+const { rows: unknown } = await db.query(`select time_zone from profiles where user_id = $1`, [dave]);
+check('a zone the database doesn’t know is saved as none', unknown[0].time_zone === null, unknown);
+await db.query(`update profiles set time_zone = $2 where user_id = $1`, [dave, 'x'.repeat(200)]);
+const { rows: long } = await db.query(`select time_zone from profiles where user_id = $1`, [dave]);
+check('nor is a very long one', long[0].time_zone === null, long);
 
 // Weekly coverage counts sets on your own local days.
 await db.query(`update profiles set time_zone = 'America/Chicago' where user_id = $1`, [alice]);
@@ -203,6 +226,25 @@ check(
     a.machine.increment === 10,
   a,
 );
+
+// Every plate step comes back exactly after a switch there and back.
+const steps = [];
+for (let lb = 2.5; lb <= 600; lb += 2.5) steps.push(lb);
+const kgSteps = [];
+for (let kg = 1.25; kg <= 300; kg += 1.25) kgSteps.push(kg);
+const { rows: trip } = await db.query(
+  `select x, private.unit_convert(private.unit_convert(x, 0.45359237), 1 / 0.45359237) as lb_back
+     from unnest($1::float8[]) x`,
+  [steps],
+);
+const lbDrift = trip.filter((r) => r.lb_back !== r.x);
+check('every 2.5 lb step up to 600 survives lb to kg and back', lbDrift.length === 0, lbDrift.slice(0, 5));
+const { rows: tripKg } = await db.query(
+  `select x, private.unit_convert(private.unit_convert(x, 1 / 0.45359237), 0.45359237) as back from unnest($1::float8[]) x`,
+  [kgSteps],
+);
+const kgDrift = tripKg.filter((r) => r.back !== r.x);
+check('every 1.25 kg step up to 300 survives kg to lb and back', kgDrift.length === 0, kgDrift.slice(0, 5));
 
 check(
   'anything but lb or kg is refused',

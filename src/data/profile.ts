@@ -1,4 +1,4 @@
-import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 
 import type { ProfileUpdate } from './mutationDefaults';
@@ -103,18 +103,11 @@ export class UnitChangeError extends Error {
 export function useChangeUnit() {
   const client = useQueryClient();
   const { userId } = useAuth();
-  const queued = useMutationState({
-    filters: { status: 'pending' },
-    select: (mutation) => mutation.state.isPaused,
-  }).filter(Boolean).length;
 
   const mutation = useMutation({
     networkMode: 'always',
     retry: false,
     mutationFn: async (unit: 'lb' | 'kg') => {
-      if (queued > 0) {
-        throw new UnitChangeError('Some changes are still waiting to be sent. Try again once they have synced.');
-      }
       const { error } = await supabase.rpc('rpc_change_unit', { p_unit: unit });
       if (error?.code === 'PGRST202') {
         const { error: patchError } = await supabase.from('profiles').update({ unit }).eq('user_id', userId!);
@@ -130,5 +123,22 @@ export function useChangeUnit() {
     // Every weight on screen was in the old unit.
     onSettled: () => client.invalidateQueries(),
   });
-  return { change: mutation.mutate, isPending: mutation.isPending };
+  /**
+   * Refused while any other write is on its way, queued or retrying: it was
+   * made in the old unit and would land after the conversion.
+   */
+  const change = (unit: 'lb' | 'kg', callbacks?: { onError?: (e: Error) => void }) => {
+    const waiting = client
+      .getMutationCache()
+      .getAll()
+      .some((m) => m.state.status === 'pending');
+    if (waiting) {
+      callbacks?.onError?.(
+        new UnitChangeError('Some changes are still being sent. Try again once they have synced.'),
+      );
+      return;
+    }
+    mutation.mutate(unit, callbacks);
+  };
+  return { change, isPending: mutation.isPending };
 }

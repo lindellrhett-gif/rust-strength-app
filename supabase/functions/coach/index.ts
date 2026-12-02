@@ -37,6 +37,7 @@ import {
   COACH_MODEL,
   COACH_SYSTEM,
   type CoachContext,
+  CRISIS_NOTE,
   CUT_SHORT_NOTE,
   estimateCostUsd,
   formatContext,
@@ -83,6 +84,9 @@ interface Usage {
   cache_read_input_tokens?: number | null;
   cache_creation_input_tokens?: number | null;
 }
+
+/** The AI answered with no text: a failed call, which doesn't count. */
+class EmptyAnswer extends Error {}
 
 /** Adds a second call's tokens to the first's, so the cost covers both. */
 function addUsage(total: Usage, more: Usage) {
@@ -223,6 +227,8 @@ Deno.serve(async (req) => {
     return { response, text: blocks.map((b) => b.text ?? '').join('').trim() };
   };
 
+  // A message about self-harm: its answer always ends with crisis contacts.
+  const crisis = request.kind === 'chat' && mentionsSelfHarm(request.message);
   let text: string;
   let problem: string | null = null;
   // Set once the AI has answered, so a later failure still records the cost.
@@ -263,22 +269,28 @@ Deno.serve(async (req) => {
       text = REFUSAL_REPLY;
     } else if (text.length === 0) {
       // Nothing to show: treat it as a failed call, which doesn't count.
-      throw new Error(`empty answer (${response.stop_reason})`);
+      throw new EmptyAnswer(`empty answer (${response.stop_reason})`);
     } else if (response.stop_reason === 'max_tokens' && text !== SAFE_REPLY) {
-      text = text.slice(0, MAX_REPLY_CHARS - CUT_SHORT_NOTE.length) + CUT_SHORT_NOTE;
+      // Room for the note saying so, and for the crisis contacts after it.
+      const room = MAX_REPLY_CHARS - CUT_SHORT_NOTE.length - (crisis ? CRISIS_NOTE.length : 0);
+      text = text.slice(0, room) + CUT_SHORT_NOTE;
     }
     // Crisis contacts go with any answer to a message about self-harm, even
-    // if the coach left them out or declined.
-    // The contacts are kept whole if the answer has to be cut to fit.
-    if (request.kind === 'chat' && mentionsSelfHarm(request.message)) text = withCrisisContacts(text, MAX_REPLY_CHARS);
+    // if the coach left them out or declined, and are never cut off.
+    if (crisis) text = withCrisisContacts(text, MAX_REPLY_CHARS);
 
     await recordUsage(usage);
     if (problem) console.warn('coach: an answer failed a safety check and was asked again', problem);
   } catch (e) {
     const timedOut = e instanceof Anthropic.APIConnectionTimeoutError;
-    if (usage) {
-      // The first answer came back (and was billed); the retry failed.
+    if (usage && !(e instanceof EmptyAnswer)) {
+      // The first answer came back (and was billed); the retry failed. A note
+      // or check-in keeps its cost but not its workout or week, so it can be
+      // made again.
       await recordUsage(usage);
+      if (request.kind !== 'chat') {
+        await admin.from('coach_usage').update({ workout_id: null, week_start: null }).eq('id', usageId);
+      }
     } else if (!(timedOut && request.kind === 'chat')) {
       // Refused or unreachable: nothing was billed, so it doesn't count. A
       // note or check-in that timed out is let go too, or it could never be
