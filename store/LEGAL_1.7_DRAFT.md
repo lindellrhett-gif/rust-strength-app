@@ -1,5 +1,9 @@
 # Privacy Policy and Terms 1.7.0: draft for the AI coach
 
+**Status, December 2, 2026:** written into `src/legal/` as 1.7.0. What's
+left before publishing, and the App Store answers, are in
+`store/LEGAL_1.7_PUBLISH.md`.
+
 A draft for Rhett to review, not legal advice. The wording, and whether it's
 enough, are his call (and a lawyer's, if he wants one). Nothing here is in the
 app yet: once he's happy, the text goes into `src/legal/privacy.ts`,
@@ -17,8 +21,8 @@ Things to check before publishing, marked **[check]** below:
 - The Washington and other state health-data rules: sharing health data with
   a processor to provide the service the person asked for.
 
-Don't run `npm run legal` on the release branch until the Android branch is
-merged (it would overwrite the old site's redirect pages).
+`npm run legal` only syncs the site when `SITE_DIR` is set (since 1.7.0), so it
+can't overwrite the old site's redirect pages any more.
 
 ---
 
