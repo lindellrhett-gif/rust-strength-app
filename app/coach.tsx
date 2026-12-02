@@ -203,7 +203,7 @@ function CoachChat() {
         {messages.length > 0 ? (
           <View style={styles.note}>
             <AiTag />
-            <Text style={text.caption}>From your last 8 weeks. AI can be wrong, and it isn’t medical advice.</Text>
+            <Text style={[text.caption, styles.noteText]}>From your last 8 weeks. AI can be wrong, and it isn’t medical advice.</Text>
           </View>
         ) : null}
       </ScrollView>
@@ -266,8 +266,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   mineText: { color: colors.text, fontSize: 16, lineHeight: 22 },
-  coachGroup: { alignSelf: 'flex-start', maxWidth: '92%', gap: 2 },
+  // A set width (not maxWidth) so the bubble inside wraps its text at 92% of the screen.
+  coachGroup: { width: '92%', gap: 2 },
   coach: {
+    maxWidth: '100%',
     alignSelf: 'flex-start',
     backgroundColor: colors.posterLift,
     borderRadius: radius.lg,
@@ -279,6 +281,7 @@ const styles = StyleSheet.create({
   reportLink: { alignSelf: 'flex-start', paddingHorizontal: spacing.sm, paddingVertical: 2 },
   reportText: { color: colors.textFaint, fontSize: 13 },
   note: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.xs },
+  noteText: { flex: 1 },
   composer: {
     borderTopWidth: 1,
     borderTopColor: colors.border,
