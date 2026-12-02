@@ -107,6 +107,8 @@ describe('consent', () => {
     const under18 = tree.root.find((n) => (n.type as unknown) === 'Pressable' && n.props.accessibilityRole === 'radio' && words({ root: n } as never).includes('under 18'));
     act(() => under18.props.onPress());
     expect(words(tree)).toContain('won’t set weight-loss or calorie-cutting goals');
+    // California SB 243's notice for minors (store/LEGAL_1.7_DRAFT.md).
+    expect(words(tree)).toContain('AI chatbots may not be right for everyone under 18');
     expect(button(tree, 'Turn on coach').props.disabled).toBe(false);
     act(() => button(tree, 'Turn on coach').props.onPress());
     expect(mockTurnOn).toHaveBeenCalledWith(false, expect.anything());

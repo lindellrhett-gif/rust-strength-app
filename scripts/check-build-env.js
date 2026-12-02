@@ -42,4 +42,20 @@ if (revenueCatKey.startsWith('test_') && process.env.EAS_BUILD_PROFILE !== 'deve
   process.exit(1);
 }
 
+// The legal documents ship inside the app, and every user accepts them again
+// on a version bump. A production build must not carry the Privacy Policy's
+// bracketed placeholder for Anthropic's retention (src/legal/config.ts,
+// anthropicRetentionDays; see store/LEGAL_1.7_PUBLISH.md).
+if (process.env.EAS_BUILD_PROFILE === 'production') {
+  const config = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'legal', 'config.ts'), 'utf8');
+  const days = /anthropicRetentionDays:\s*(\d+)/.exec(config);
+  if (!days || Number(days[1]) <= 0) {
+    console.error(
+      '\nsrc/legal/config.ts: anthropicRetentionDays is not set, so the Privacy Policy still has a placeholder.\n' +
+        'Fill it in from the Anthropic Console (store/LEGAL_1.7_PUBLISH.md, step 1) before a production build.\n',
+    );
+    process.exit(1);
+  }
+}
+
 console.log(`Build env OK: ${REQUIRED.join(', ')} present.`);
