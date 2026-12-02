@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Redirect, Tabs } from 'expo-router';
 import { useEffect, useState } from 'react';
 
+import { CoachHeaderButton } from '@/components/coach/CoachCards';
 import { ConsentScreen } from '@/components/ConsentScreen';
 import { RunRecovery } from '@/components/RunRecovery';
 import { useProfile } from '@/data/profile';
@@ -15,6 +16,9 @@ import { noteAppOpened } from '@/lib/ratingPrompt';
 import { useAuth } from '@/providers/AuthProvider';
 import { OnboardingProvider } from '@/providers/OnboardingProvider';
 import { colors } from '@/theme/colors';
+
+// The coach is a tap away on the tabs where questions come up most.
+const coachHeader = () => <CoachHeaderButton />;
 
 export default function TabsLayout() {
   const { session } = useAuth();
@@ -65,6 +69,7 @@ export default function TabsLayout() {
           name="index"
           options={{
             title: TAB_TITLES.index,
+            headerRight: coachHeader,
             tabBarIcon: ({ color, size }) => <Ionicons name="barbell" color={color} size={size} />,
           }}
         />
@@ -73,6 +78,7 @@ export default function TabsLayout() {
           name="food"
           options={{
             title: TAB_TITLES.food,
+            headerRight: coachHeader,
             tabBarIcon: ({ color, size }) => <Ionicons name="nutrition" color={color} size={size} />,
           }}
         />
@@ -80,6 +86,7 @@ export default function TabsLayout() {
           name="progress"
           options={{
             title: TAB_TITLES.progress,
+            headerRight: coachHeader,
             tabBarIcon: ({ color, size }) => (
               <Ionicons name="stats-chart" color={color} size={size} />
             ),

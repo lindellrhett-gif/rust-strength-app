@@ -57,7 +57,7 @@ jest.mock('@/theme/typography', () => ({ radius: {}, spacing: {}, text: {} }));
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- after the mocks above
 const { CoachConsent } = require('@/components/coach/CoachParts') as typeof import('@/components/coach/CoachParts');
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- after the mocks above
-const { TodayCoach, WorkoutCoachNote } = require('@/components/coach/CoachCards') as typeof import('@/components/coach/CoachCards');
+const { CoachHeaderButton, TodayCoach, WeeklyCheckIn, WorkoutCoachNote } = require('@/components/coach/CoachCards') as typeof import('@/components/coach/CoachCards');
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- after the mocks above
 const { CoachError } = require('@/data/coach') as { CoachError: new (m: string, r: string) => Error };
 
@@ -128,20 +128,63 @@ describe('Today', () => {
     expect(mockPush).toHaveBeenCalledWith('/coach');
   });
 
-  test('coach on: the check-in, split into the week and the focus', () => {
+  test('coach on: one row with this week’s focus, leading to the chat', () => {
     Object.assign(mockReady, { ready: true, consented: true });
     mockCheckIn = { data: 'Strong week: 4 workouts.\nFocus: Add one pull day.', isLoading: false };
-    const text = words(render(createElement(TodayCoach)));
+    const tree = render(createElement(TodayCoach));
+    const text = words(tree);
     expect(text).toContain('Your week');
-    expect(text).toContain('Strong week: 4 workouts.');
-    expect(text).toContain('FOCUS THIS WEEK');
-    expect(text).toContain('Add one pull day.');
+    expect(text).toContain('Focus: Add one pull day.');
+    // The rest of the check-in is in the chat, so Today stays short.
+    expect(text).not.toContain('Strong week');
+    expect(tree.root.findAll((n) => (n.type as unknown) === 'Text' && n.props.numberOfLines === 1)).toHaveLength(1);
+    act(() => tree.root.findAllByProps({ accessibilityRole: 'button' })[0].props.onPress());
+    expect(mockPush).toHaveBeenCalledWith('/coach');
+  });
+
+  test('coach on, no focus line: the summary instead', () => {
+    Object.assign(mockReady, { ready: true, consented: true });
+    mockCheckIn = { data: 'Strong week: 4 workouts.', isLoading: false };
+    expect(words(render(createElement(TodayCoach)))).toContain('Strong week: 4 workouts.');
   });
 
   test('while it’s being written', () => {
     Object.assign(mockReady, { ready: true, consented: true });
     mockCheckIn = { isLoading: true };
     expect(words(render(createElement(TodayCoach)))).toContain('Looking at last week…');
+  });
+});
+
+describe('the check-in in the chat', () => {
+  test('the week and the focus, and Talk it through fills the box', () => {
+    mockCheckIn = { data: 'Strong week: 4 workouts.\nFocus: Add one pull day.', isLoading: false };
+    const onAsk = jest.fn();
+    const tree = render(createElement(WeeklyCheckIn, { onAsk }));
+    const text = words(tree);
+    expect(text).toContain('Your week');
+    expect(text).toContain('Strong week: 4 workouts.');
+    expect(text).toContain('FOCUS THIS WEEK');
+    expect(text).toContain('Add one pull day.');
+    act(() => tree.root.findAllByProps({ accessibilityRole: 'button' })[0].props.onPress());
+    expect(onAsk).toHaveBeenCalledWith('About my focus this week: Add one pull day.');
+  });
+
+  test('while it’s being written', () => {
+    mockCheckIn = { isLoading: true };
+    expect(words(render(createElement(WeeklyCheckIn, { onAsk: jest.fn() })))).toContain('Looking at last week…');
+  });
+
+  test('nothing when there’s no check-in', () => {
+    expect(render(createElement(WeeklyCheckIn, { onAsk: jest.fn() })).toJSON()).toBeNull();
+  });
+});
+
+describe('the header button', () => {
+  test('opens the coach', () => {
+    const tree = render(createElement(CoachHeaderButton));
+    const press = tree.root.findByProps({ accessibilityLabel: 'Ask your coach' });
+    act(() => press.props.onPress());
+    expect(mockPush).toHaveBeenCalledWith('/coach');
   });
 });
 

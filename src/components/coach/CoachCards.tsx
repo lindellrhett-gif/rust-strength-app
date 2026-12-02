@@ -9,8 +9,29 @@ import { colors } from '@/theme/colors';
 import { radius, spacing, text } from '@/theme/typography';
 
 /**
- * Today's way into the coach: the Monday check-in on last week once the coach
- * is on, or a single "Ask your coach" row before that. Without Pro the row
+ * The coach button in the Today, Food and Progress headers, so a question is
+ * one tap away on those tabs. Without Pro it leads to the coach's preview and
+ * the paywall, like the row on Today.
+ */
+export function CoachHeaderButton() {
+  const router = useRouter();
+  return (
+    <Pressable
+      onPress={() => router.push('/coach')}
+      hitSlop={10}
+      accessibilityRole="button"
+      accessibilityLabel="Ask your coach"
+      style={styles.headerButton}
+    >
+      <Ionicons name="chatbubble-ellipses-outline" size={23} color={colors.text} />
+    </Pressable>
+  );
+}
+
+/**
+ * Today's way into the coach, kept to one row so Today fits without
+ * scrolling: this week's focus once the coach is on (the whole check-in is at
+ * the top of the chat), or "Ask your coach" before that. Without Pro the row
  * leads to the coach's preview and the paywall.
  */
 export function TodayCoach() {
@@ -20,34 +41,51 @@ export function TodayCoach() {
 
   if (loading) return null;
 
-  if (!ready) {
-    return (
-      <Pressable
-        onPress={() => router.push('/coach')}
-        accessibilityRole="button"
-        style={({ pressed }) => [styles.askRow, pressed && styles.pressed]}
-      >
-        <Ionicons name="chatbubble-ellipses-outline" size={20} color={colors.primary} />
-        <View style={styles.askMain}>
-          <Text style={text.body}>Ask your coach</Text>
-          <Text style={text.caption}>{locked ? 'Advice from your own training, with Pro' : 'Advice from your own training'}</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />
-      </Pressable>
-    );
+  let title = 'Ask your coach';
+  let line = locked ? 'Advice from your own training, with Pro' : 'Advice from your own training';
+  if (ready) {
+    const parts = checkIn.data ? splitCheckIn(checkIn.data) : null;
+    title = 'Your week';
+    line = checkIn.isLoading
+      ? 'Looking at last week…'
+      : parts?.focus
+        ? `Focus: ${parts.focus}`
+        : parts?.summary || 'Ask your coach anything about your training.';
   }
 
+  return (
+    <Pressable
+      onPress={() => router.push('/coach')}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}. ${line}`}
+      style={({ pressed }) => [styles.askRow, pressed && styles.pressed]}
+    >
+      <Ionicons name="chatbubble-ellipses-outline" size={20} color={colors.primary} />
+      <View style={styles.askMain}>
+        <Text style={text.body}>{title}</Text>
+        <Text style={text.caption} numberOfLines={1}>
+          {line}
+        </Text>
+      </View>
+      <Ionicons name="chevron-forward" size={18} color={colors.textFaint} />
+    </Pressable>
+  );
+}
+
+/**
+ * The Monday check-in on last week in full, at the top of the coach's chat.
+ * "Talk it through" puts a question about it in the message box.
+ */
+export function WeeklyCheckIn({ onAsk }: { onAsk: (question: string) => void }) {
+  const checkIn = useWeeklyCheckIn(true);
   const parts = checkIn.data ? splitCheckIn(checkIn.data) : null;
+  // Nothing to show if it couldn't be made: the chat still works.
+  if (!checkIn.isLoading && !parts) return null;
   return (
     <CoachCard
       title="Your week"
-      linkLabel="Talk it through"
-      onLink={() =>
-        router.push({
-          pathname: '/coach',
-          params: { ask: parts?.focus ? `About my focus this week: ${parts.focus}` : 'How did my last week go?' },
-        })
-      }
+      linkLabel={parts ? 'Talk it through' : undefined}
+      onLink={() => onAsk(parts?.focus ? `About my focus this week: ${parts.focus}` : 'How did my last week go?')}
     >
       {checkIn.isLoading ? (
         <CoachThinking label="Looking at last week…" />
@@ -110,9 +148,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: radius.lg,
-    padding: spacing.lg,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
   },
   askMain: { flex: 1, gap: 2 },
+  headerButton: { marginRight: spacing.lg },
   pressed: { backgroundColor: colors.surfaceRaised },
   focus: { gap: spacing.xs, marginTop: spacing.xs },
 });

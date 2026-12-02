@@ -25,11 +25,14 @@ were mocked up the same day.
 
 ## What 1.3 includes
 
-1. **Chat** ("Ask coach" on Today). Answers come from the person's own last
+1. **Chat** (the coach button in the Today, Food and Progress headers, and the
+   row on Today). Answers come from the person’s own last
    8 weeks: workouts and sets, best e1RMs and trends, weekly sets per muscle
    group, runs, food diary averages against goals, and the weigh-in trend.
 2. **Post-workout note** on the summary screen: two or three sentences.
-3. **Monday check-in** card on Today: last week, and one focus for this week.
+3. **Monday check-in**: last week, and one focus for this week. The whole
+   check-in is at the top of the chat; Today shows only the focus, in one row,
+   so Today fits without scrolling.
 4. **Free users** see a faded sample and the Pro paywall.
 
 Left for 1.4: the coach making changes (programs, templates, nutrition goals)

@@ -135,7 +135,7 @@ export default function Today() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   // flexGrow lets the body chart stretch to the bottom of the screen.
-  content: { padding: spacing.lg, gap: spacing.lg, flexGrow: 1 },
+  content: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.md, flexGrow: 1 },
   grid: { gap: spacing.sm },
   gridRow: { flexDirection: 'row', gap: spacing.sm },
   gridButton: { flex: 1 },

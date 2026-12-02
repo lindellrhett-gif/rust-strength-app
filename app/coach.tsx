@@ -5,6 +5,7 @@ import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, T
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LoadingView } from '@/components';
+import { WeeklyCheckIn } from '@/components/coach/CoachCards';
 import { AiTag, CoachConsent, CoachLocked, CoachThinking } from '@/components/coach/CoachParts';
 import {
   type CoachReportReason,
@@ -23,8 +24,8 @@ import { radius, spacing, text } from '@/theme/typography';
 /**
  * The AI coach (store/COACH.md). Without Pro: a preview and the paywall.
  * Before consent: what it reads and the age question. Then the chat.
- * `?ask=` starts the box with a question, from "Ask about this workout" or
- * "Talk it through".
+ * `?ask=` starts the box with a question, from "Ask about this workout". The
+ * weekly check-in sits at the top of the chat; its "Talk it through" fills the box.
  */
 export default function CoachScreen() {
   const { ready, locked, loading } = useCoachReady();
@@ -160,6 +161,8 @@ function CoachChat() {
         keyboardDismissMode="interactive"
         keyboardShouldPersistTaps="handled"
       >
+        <WeeklyCheckIn onAsk={(q) => setDraft(q.slice(0, COACH_MAX_MESSAGE_CHARS))} />
+
         {messages.length === 0 ? (
           <View style={styles.empty}>
             <Text style={text.heading}>Ask about your training</Text>
