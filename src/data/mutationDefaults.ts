@@ -1,11 +1,13 @@
-import type { MutationFunction, QueryClient } from '@tanstack/react-query';
+import type { MutationFunction, MutationFunctionContext, QueryClient } from '@tanstack/react-query';
 
 import type { SaveRunInput } from '@/domain/running/save';
 import { currentCacheOwner, mk, ms, qk } from '@/lib/queryClient';
 import { runStore } from '@/lib/runStore';
-import { OtherAccountError, SessionUnavailableError } from '@/lib/sessionGuard';
+import { OpenWorkoutConflictError, OtherAccountError, SessionUnavailableError } from '@/lib/sessionGuard';
 import { supabase } from '@/lib/supabase';
 import type { Database, DiaryEntryInsert } from '@/lib/database.types';
+
+export { OpenWorkoutConflictError };
 
 export type SetInsert = Database['public']['Tables']['sets']['Insert'];
 export type WorkoutInsert = Database['public']['Tables']['workouts']['Insert'];
@@ -19,11 +21,13 @@ export type ProfileUpdate = Database['public']['Tables']['profiles']['Update'];
  * refused here instead of landing on their account. Profile changes and run
  * saves find "me" from the session, so the database alone can't catch this.
  */
-export function forThisAccount<V, R>(send: (variables: V) => Promise<R>): MutationFunction<R, V> {
+export function forThisAccount<V, R>(
+  send: (variables: V, context: MutationFunctionContext) => Promise<R>,
+): MutationFunction<R, V> {
   return (variables, context) => {
     const owner = context?.meta?.owner;
     if (typeof owner === 'string' && owner !== currentCacheOwner()) return Promise.reject(new OtherAccountError());
-    return send(variables);
+    return send(variables, context);
   };
 }
 
@@ -50,9 +54,59 @@ async function sendInsertSetRow(row: SetInsert): Promise<void> {
   if (error && error.code !== DUPLICATE_KEY) throw error;
 }
 
-async function sendInsertWorkoutRow(row: WorkoutInsert): Promise<void> {
+/** A finish that reached the server before its workout did, or after it was deleted. */
+export class WorkoutNotOnServerError extends Error {
+  constructor() {
+    super('This workout hasn’t reached the server yet.');
+    this.name = 'WorkoutNotOnServerError';
+  }
+}
+
+/** True once the workout with this id is on the server. RLS keeps it to the caller's own. */
+async function workoutIsSaved(id: string): Promise<boolean> {
+  const { data, error } = await supabase.from('workouts').select('id').eq('id', id).maybeSingle();
+  if (error) throw error;
+  return !!data;
+}
+
+/** The end time of a Finish queued on this phone for the workout, if there is one. */
+function queuedFinish(client: QueryClient | undefined, id: string): string | null {
+  const finish = client
+    ?.getMutationCache()
+    .findAll({ mutationKey: mk.endWorkout, status: 'pending' })
+    .find((m) => (m.state.variables as EndWorkoutInput | undefined)?.id === id);
+  return (finish?.state.variables as EndWorkoutInput | undefined)?.endedAt ?? null;
+}
+
+/**
+ * A duplicate key is only a replay of this same start if this workout is now on
+ * the server. It can instead be the one-open-workout rule: another workout is
+ * open for this person, so this one was never saved, and its sets would have
+ * nothing to attach to.
+ *
+ * The usual way in is a whole session logged with no signal while another was
+ * left open elsewhere. Then the Finish is already queued here, and the workout
+ * is saved as the finished session it is, with its own end time, which the rule
+ * allows. A workout still in progress can't be, and is refused rather than
+ * reported as saved (useStartWorkout says so). Its sets then fail too, as they
+ * did before; keeping them for a retry needs the failed-writes work in audit
+ * Bug 3.
+ */
+async function sendInsertWorkoutRow(row: WorkoutInsert, context?: MutationFunctionContext): Promise<void> {
   const { error } = await supabase.from('workouts').insert(row);
-  if (error && error.code !== DUPLICATE_KEY) throw error;
+  if (!error) return;
+  if (error.code !== DUPLICATE_KEY) throw error;
+  if (await workoutIsSaved(row.id!)) return;
+
+  // A finished row can't break the one-open rule, so this is something else.
+  if (row.ended_at) throw error;
+  const endedAt = queuedFinish(context?.client, row.id!);
+  if (!endedAt) throw new OpenWorkoutConflictError();
+  const { error: finishedError } = await supabase.from('workouts').insert({ ...row, ended_at: endedAt });
+  if (!finishedError) return;
+  if (finishedError.code !== DUPLICATE_KEY) throw finishedError;
+  if (await workoutIsSaved(row.id!)) return;
+  throw new OpenWorkoutConflictError();
 }
 
 export interface EndWorkoutInput {
@@ -61,12 +115,21 @@ export interface EndWorkoutInput {
   endedAt: string;
 }
 
+/**
+ * An update that matches no row isn't an error to the database, so a Finish
+ * that arrives before its workout would report success and leave the workout
+ * open. The workout writes share a queue (ms.workout), so the start lands
+ * first; if the workout still isn't there (deleted meanwhile), this fails
+ * rather than being counted as done.
+ */
 async function sendEndWorkoutRow({ id, endedAt }: EndWorkoutInput): Promise<void> {
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('workouts')
     .update({ ended_at: endedAt })
-    .eq('id', id);
+    .eq('id', id)
+    .select('id');
   if (error) throw error;
+  if (!data || data.length === 0) throw new WorkoutNotOnServerError();
 }
 
 /**
@@ -190,9 +253,9 @@ export const saveDiaryDayRow = forThisAccount(sendSaveDiaryDayRow);
  * startup finds no function to call and the writes are dropped.
  */
 export function registerMutationDefaults(client: QueryClient): void {
-  client.setMutationDefaults(mk.addSet, { mutationFn: insertSetRow });
-  client.setMutationDefaults(mk.startWorkout, { mutationFn: insertWorkoutRow });
-  client.setMutationDefaults(mk.endWorkout, { mutationFn: endWorkoutRow });
+  client.setMutationDefaults(mk.addSet, { mutationFn: insertSetRow, scope: ms.workout });
+  client.setMutationDefaults(mk.startWorkout, { mutationFn: insertWorkoutRow, scope: ms.workout });
+  client.setMutationDefaults(mk.endWorkout, { mutationFn: endWorkoutRow, scope: ms.workout });
   client.setMutationDefaults(mk.saveRun, { mutationFn: saveRunRow });
   client.setMutationDefaults(mk.logFood, { mutationFn: insertDiaryEntryRow, scope: ms.diary });
   client.setMutationDefaults(mk.updateEntry, { mutationFn: updateDiaryEntryRow, scope: ms.diary });

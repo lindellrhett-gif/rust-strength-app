@@ -982,6 +982,10 @@ export type Database = {
         Args: { p_ids: string[] };
         Returns: { user_id: string; username: string; display_name: string | null }[];
       };
+      rpc_my_blocked_users: {
+        Args: Record<string, never>;
+        Returns: { id: string; blocked_id: string; username: string | null; created_at: string }[];
+      };
       rpc_my_trophy_totals: {
         Args: Record<string, never>;
         Returns: { run_distance_m: number; steps_total: number; reactions_received: number }[];

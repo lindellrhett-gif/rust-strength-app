@@ -38,6 +38,19 @@ export class OtherAccountError extends Error {
 }
 
 /**
+ * Another workout is still open for this account, on another phone or from a
+ * session that never finished. One open workout per person is a database rule,
+ * so this one can't be saved while it's still in progress. One that's finished
+ * is saved as finished instead; see src/data/mutationDefaults.ts.
+ */
+export class OpenWorkoutConflictError extends Error {
+  constructor() {
+    super('You have another workout open, so this one couldn’t be saved.');
+    this.name = 'OpenWorkoutConflictError';
+  }
+}
+
+/**
  * How many times to retry after a failure; a missing session gets longer to come
  * back. Long enough to outlast the minute supabase-js waits after a failed refresh
  * before it tries again: fall short and a queued write, replayed the moment the

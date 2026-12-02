@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
+import { Alert } from 'react-native';
 
-import { mk, qk } from '@/lib/queryClient';
+import { mk, ms, qk } from '@/lib/queryClient';
 import { supabase } from '@/lib/supabase';
 import { newId } from '@/lib/ids';
 import type { Workout } from '@/lib/database.types';
 import type { SetPatch } from '@/domain/workoutEdit';
-import { endWorkoutRow, insertWorkoutRow } from './mutationDefaults';
+import { OpenWorkoutConflictError, endWorkoutRow, insertWorkoutRow } from './mutationDefaults';
 import { useAuth } from '@/providers/AuthProvider';
 
 export function useOpenWorkout() {
@@ -87,6 +88,15 @@ export function useStartWorkout() {
   const mutation = useMutation({
     mutationKey: mk.startWorkout,
     mutationFn: insertWorkoutRow,
+    scope: ms.workout,
+    onError: (error) => {
+      if (error instanceof OpenWorkoutConflictError) {
+        Alert.alert(
+          'Another workout is open',
+          'This workout couldn’t be saved while another one is still open on your account. Finish or delete that one, then start again.',
+        );
+      }
+    },
     onSettled: () => {
       client.invalidateQueries({ queryKey: qk.openWorkout });
       client.invalidateQueries({ queryKey: qk.workouts });
@@ -136,6 +146,7 @@ export function useEndWorkout() {
   const mutation = useMutation({
     mutationKey: mk.endWorkout,
     mutationFn: endWorkoutRow,
+    scope: ms.workout,
     onSettled: (_data, _error, input) => {
       client.invalidateQueries({ queryKey: qk.openWorkout });
       client.invalidateQueries({ queryKey: qk.workouts });
@@ -214,7 +225,9 @@ export interface WorkoutReview {
 }
 
 /** Wait (briefly) for writes still queued from the session to reach the server. */
-export async function settleQueuedWrites(client: QueryClient, timeoutMs = 10_000): Promise<void> {
+// The session's writes go one at a time (ms.workout), so a long session logged
+// offline takes a while to drain once the signal is back.
+export async function settleQueuedWrites(client: QueryClient, timeoutMs = 30_000): Promise<void> {
   void client.resumePausedMutations();
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {

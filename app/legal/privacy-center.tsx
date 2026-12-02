@@ -119,6 +119,13 @@ export default function PrivacyCenter() {
         <Card title="Blocked users">
           {blocked.isLoading ? (
             <Text style={text.bodyMuted}>Loading…</Text>
+          ) : blocked.isError && !blocked.data ? (
+            <>
+              <Text style={text.bodyMuted}>Your blocked list couldn&apos;t load.</Text>
+              <Pressable onPress={() => void blocked.refetch()} hitSlop={8}>
+                <Text style={styles.unblock}>Try again</Text>
+              </Pressable>
+            </>
           ) : (blocked.data ?? []).length === 0 ? (
             <Text style={text.bodyMuted}>
               You haven&apos;t blocked anyone. Blocking someone removes any friendship and hides you

@@ -118,7 +118,8 @@ export function useUpdateRunDetails() {
     mutationFn: async (edit: RunDetailsEdit) => {
       const { error } = await supabase.rpc('rpc_update_run_details', {
         p_activity_id: edit.id,
-        p_name: edit.title,
+        // Trimmed as the title was checked on the phone (validateRun).
+        p_name: edit.title?.trim() ?? null,
         p_note: edit.note,
         p_effort: edit.effort,
         p_map_visibility: edit.mapVisibility ?? null,

@@ -127,21 +127,15 @@ export function useBlockedUsers() {
   return useQuery({
     queryKey: qk.blockedUsers,
     enabled: !!userId,
+    // Through a function (0045): a profile is readable only by its owner, so
+    // the handle of someone you blocked can't come from a join.
     queryFn: async (): Promise<BlockedUser[]> => {
-      const { data, error } = await supabase
-        .from('user_blocks')
-        .select('id, blocked_id, created_at, blocked:profiles!user_blocks_blocked_id_fkey(username)')
-        .order('created_at', { ascending: false });
+      const { data, error } = await supabase.rpc('rpc_my_blocked_users');
       if (error) throw error;
-      return ((data ?? []) as unknown as {
-        id: string;
-        blocked_id: string;
-        created_at: string;
-        blocked: { username: string } | null;
-      }[]).map((r) => ({
+      return (data ?? []).map((r) => ({
         id: r.id,
         blockedId: r.blocked_id,
-        username: r.blocked?.username ?? null,
+        username: r.username,
         createdAt: r.created_at,
       }));
     },

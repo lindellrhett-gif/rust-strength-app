@@ -234,6 +234,11 @@ export const mk = {
  * keeps its place too.
  */
 export const ms = {
+  /**
+   * Start, sets and finish. A finish or a set that overtakes its workout's
+   * start finds nothing to update or attach to.
+   */
+  workout: { id: 'workout' },
   diary: { id: 'diary' },
   profile: { id: 'profile' },
 } as const;
