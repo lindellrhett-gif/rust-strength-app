@@ -13,7 +13,7 @@ import {
 } from '@/components/profile/ProfileSheets';
 import { SettingGroup, SettingRow, type HelpContent } from '@/components/SettingRow';
 import { useMyLevel } from '@/data/level';
-import { useProfile, useUpdateProfile, type ProfileUpdate } from '@/data/profile';
+import { useChangeUnit, useProfile, useUpdateProfile, type ProfileUpdate } from '@/data/profile';
 import { useRestDays } from '@/data/restDays';
 import { useTrainedDates } from '@/data/stats';
 import { useSetStepGoal, useStepGoal } from '@/data/stepGoal';
@@ -66,6 +66,7 @@ export default function ProfileScreen() {
   const onboarding = useOnboardingControls();
   const profile = useProfile();
   const update = useUpdateProfile();
+  const changeUnit = useChangeUnit();
   const dates = useTrainedDates();
   const restDays = useRestDays();
   const shareSteps = useSetShareSteps();
@@ -109,6 +110,25 @@ export default function ProfileScreen() {
       onError: (e) =>
         Alert.alert('Could not save', e instanceof Error ? e.message : 'Please try again.'),
     });
+
+  /** Asks first: every weight logged so far is converted to the new unit. */
+  const switchUnit = (unit: 'lb' | 'kg') => {
+    if (unit === p.unit || changeUnit.isPending) return;
+    Alert.alert(
+      `Switch to ${unit}?`,
+      `Every weight you've logged, your bodyweight and your machine increments are converted to ${unit}.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: `Switch to ${unit}`,
+          onPress: () =>
+            changeUnit.change(unit, {
+              onError: (e) => Alert.alert('Units not changed', e instanceof Error ? e.message : 'Please try again.'),
+            }),
+        },
+      ],
+    );
+  };
 
   const saveRepEnd = (end: 'low' | 'high', value: number | null) => {
     if (value == null) return;
@@ -190,7 +210,8 @@ export default function ProfileScreen() {
             {(['lb', 'kg'] as const).map((u) => (
               <Pressable
                 key={u}
-                onPress={() => save({ unit: u })}
+                onPress={() => switchUnit(u)}
+                disabled={changeUnit.isPending}
                 style={[styles.segmentBtn, p.unit === u && styles.segmentOn]}
                 accessibilityRole="button"
                 accessibilityState={{ selected: p.unit === u }}

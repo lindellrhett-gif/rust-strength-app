@@ -6,6 +6,7 @@ import { CoachHeaderButton } from '@/components/coach/CoachCards';
 import { ConsentScreen } from '@/components/ConsentScreen';
 import { RunRecovery } from '@/components/RunRecovery';
 import { StartupSkeleton } from '@/components/StartupSkeleton';
+import { useSaveTimeZone } from '@/data/profile';
 import { useSubscriptionIdentity } from '@/data/subscription';
 import { useDailyStepsSync } from '@/data/trophies';
 import { hasFeature } from '@/domain/entitlements';
@@ -26,6 +27,8 @@ export default function TabsLayout() {
   useDailyStepsSync();
   // RevenueCat follows the signed-in account (only once subscriptions are on).
   useSubscriptionIdentity();
+  // Friends' streaks count sessions on this person's local days (migration 0050).
+  useSaveTimeZone();
   // The rating prompt waits a few days after first use (src/domain/ratingPrompt.ts).
   useEffect(() => {
     void noteAppOpened();
