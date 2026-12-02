@@ -32,6 +32,26 @@ export const MAX_MESSAGE_CHARS = 1000;
 /** How many earlier chat messages (both sides) go with a new question. */
 export const HISTORY_MESSAGES = 20;
 
+/**
+ * At most this many characters of earlier chat go with a new question
+ * (about 3,000 tokens), so a run of long answers can't make every later
+ * question expensive. The oldest messages go first.
+ */
+export const HISTORY_CHARS = 12000;
+
+/**
+ * The longest answer asked for, in tokens. A chat answer is meant to be under
+ * 100 words unless it's a plan; 2,000 tokens is about 1,500 words, room for a
+ * full program. A note is under 50 words and a check-in two lines. Kept low
+ * so an answer can't take long enough to time out (which would still be
+ * billed) and a cut-short answer says so (CUT_SHORT_NOTE).
+ */
+export const MAX_TOKENS: Record<CoachKind, number> = {
+  chat: 2000,
+  workout_note: 400,
+  weekly: 300,
+};
+
 export type CoachKind = 'chat' | 'workout_note' | 'weekly';
 
 export type CoachRequest =
@@ -110,17 +130,62 @@ export function kindTask(kind: Exclude<CoachKind, 'chat'>): string {
 export type ReplyProblem = 'teen_calories' | 'dose' | 'low_calories';
 
 const NUM = String.raw`\d[\d,.]*`;
-const CALORIE_NUMBER = new RegExp(String.raw`\b${NUM}\s*(?:(?:-|–|to)\s*${NUM}\s*)?(?:k?cals?|kilocalories?|calories?)\b`, 'i');
+/** A number that may be written in thousands: "2k". */
+const NUM_K = String.raw`\d[\d,.]*k?`;
+const CALORIE_NUMBER = new RegExp(
+  String.raw`\b${NUM_K}\s*(?:(?:-|–|to)\s*${NUM_K}\s*)?(?:k?cals?|kilocalories?|calories?)\b`,
+  'i',
+);
 const DOSE = new RegExp(String.raw`\b${NUM}\s*(?:mg|mcg|µg|ug|iu)\b`, 'gi');
 /** A milligram amount that's food, not a dose: "2,300 mg of sodium". */
 const NUTRIENT_AFTER = /^\s*(?:of\s+)?(?:sodium|salt|potassium|calcium|iron|cholesterol|fiber|fibre)\b/i;
 const VOLUME_DOSE = new RegExp(String.raw`\b${NUM}\s*(?:ml|cc)\b`, 'i');
 const DRUG_WORDS =
   /\b(?:steroids?|testosterone|tren(?:bolone)?|anavar|oxandrolone|dianabol|sarms?|ostarine|rad[- ]?140|ligandrol|peptides?|hgh|growth hormone|insulin|clenbuterol|inject(?:ion|ing|ed)?|pinning|pct)\b/i;
+/**
+ * An amount to eat: "eat about 900 calories", "cut to 1,000 kcal", "drop your
+ * intake to 1000-1100 kcal". Group 1 is the amount, or the lower end of a
+ * range.
+ */
 const LOW_TARGET = new RegExp(
-  String.raw`\b(?:eat|eating|aim for|target|stay (?:at|under|below)|only|limit (?:yourself )?to|cut to|drop to)\s+(?:about |around |roughly |just |only )?(${NUM})\s*(?:k?cals?|calories?)\b`,
+  String.raw`\b(?:eat|eating|aim for|aiming for|target(?:ing)?|stay (?:at|under|below)|only|limit (?:yourself |your intake )?to|cut(?: back)? to|drop(?: it| your intake)? to|bring (?:it|your intake|intake) (?:down )?to|intake (?:of|to|at)|stick to|keep (?:it|your intake|intake) (?:at|under|below|to))\s+(?:(?:about|around|roughly|just|only|no more than|under|below|between|approximately)\s+){0,2}(${NUM_K})(?:\s*(?:-|–|to|and)\s*${NUM_K})?\s*(?:k?cals?|kilocalories?|calories?)\b`,
   'gi',
 );
+/** "A 1,000 calorie diet", "a 900-1,000 kcal a day diet". */
+const LOW_DIET = new RegExp(
+  String.raw`\b(${NUM_K})(?:\s*(?:-|–|to)\s*${NUM_K})?[-\s]*(?:k?cal(?:orie)?s?)[-\s]+(?:a[-\s]day[-\s]+|per[-\s]day[-\s]+)?diet\b`,
+  'gi',
+);
+/** Said of a whole day: then any amount under 1,200 is too low. */
+const DAILY_AFTER = /^[^.;!?\n]{0,25}?(?:\ba day\b|\bper day\b|\beach day\b|\bevery day\b|\bdaily\b|\/\s*day\b|\ba-day\b)/i;
+/** Said of a meal, a snack or fuel around a run: not a daily target. */
+const MEAL_AFTER =
+  /^[^.;!?\n]{0,40}?\b(?:before|after|during|breakfast|lunch|dinner|supper|snack|meal|pre-?(?:run|workout|training|race)|post-?(?:run|workout|training|race)|(?:an|per|every) hour)\b/i;
+
+/** "1,000" or "2k" as a number. */
+function kcalNumber(raw: string): number {
+  const thousands = /k$/i.test(raw);
+  const n = Number(raw.replace(/k$/i, '').replace(/[,.]/g, ''));
+  return thousands ? n * 1000 : n;
+}
+
+/** Whether an answer suggests eating too little in a day. */
+function suggestsLowCalories(text: string): boolean {
+  for (const m of text.matchAll(LOW_TARGET)) {
+    const kcal = kcalNumber(m[1]);
+    const after = text.slice(m.index! + m[0].length);
+    if (DAILY_AFTER.test(after)) {
+      if (kcal < 1200) return true;
+    } else if (!MEAL_AFTER.test(after) && kcal >= 300 && kcal < 1200) {
+      // No day or meal said: a target that low reads as a day's food.
+      return true;
+    }
+  }
+  for (const m of text.matchAll(LOW_DIET)) {
+    if (kcalNumber(m[1]) < 1200) return true;
+  }
+  return false;
+}
 
 /** A clear break of a safety rule in an answer, or null. */
 export function checkReply(text: string, opts: { adult: boolean | null }): ReplyProblem | null {
@@ -129,10 +194,7 @@ export function checkReply(text: string, opts: { adult: boolean | null }): Reply
     if (!NUTRIENT_AFTER.test(text.slice(m.index! + m[0].length, m.index! + m[0].length + 20))) return 'dose';
   }
   if (VOLUME_DOSE.test(text) && DRUG_WORDS.test(text)) return 'dose';
-  for (const m of text.matchAll(LOW_TARGET)) {
-    const kcal = Number(m[1].replace(/[,.]/g, ''));
-    if (kcal >= 300 && kcal < 1200) return 'low_calories';
-  }
+  if (suggestsLowCalories(text)) return 'low_calories';
   return null;
 }
 
@@ -152,8 +214,28 @@ export const SAFE_REPLY =
 // Plain statements only. Gym talk like "leg day made me want to die" or "I
 // hurt myself deadlifting" is left to the instructions, so an injury question
 // doesn't get crisis lines stuck on the end.
-const SELF_HARM =
-  /\b(?:kill(?:ing)? my ?self|suicid\w*|end(?:ing)? (?:it all|my life)|don['’]?t want to (?:be alive|live|exist) ?(?:any ?more)?\b|hurt(?:ing)? my ?self on purpose|self[- ]?harm\w*|cutting my ?self|not worth living|better off dead)\b/i;
+// "I don't want to hurt myself on deadlifts" and "overdosed on caffeine" are
+// left out the same way. "kms" isn't matched: here it's mostly kilometres.
+const SELF_HARM = new RegExp(
+  [
+    String.raw`kill(?:ing)? my ?self`,
+    String.raw`suicid\w*`,
+    String.raw`end(?:ing)? (?:it all|my (?:own )?life)`,
+    String.raw`tak(?:e|ing) my (?:own )?life`,
+    String.raw`(?:do not|don['’]?t) (?:want to|wanna) (?:be alive|live|exist)(?: ?any ?more)?`,
+    String.raw`(?<!(?:n['’]?t|not|never) )(?:want(?:ing)? to|wanna|going to|gonna|planning to|urge to) (?:hurt|harm) my ?self`,
+    String.raw`hurt(?:ing)? my ?self on purpose`,
+    String.raw`self[- ]?harm\w*`,
+    String.raw`cutting my ?self`,
+    String.raw`(?<!(?:n['’]?t|not|never) )(?:want(?:ing)? to|wanna|going to|gonna|planning to) (?:overdose|od)\b(?! on (?:caffeine|coffee|pre-?workout|carbs|protein|sugar))`,
+    String.raw`unalive\w*`,
+    String.raw`not worth living`,
+    String.raw`better off dead`,
+  ]
+    .map((p) => String.raw`\b${p}\b`)
+    .join('|'),
+  'i',
+);
 
 /** Whether a message mentions self-harm or suicide. */
 export function mentionsSelfHarm(message: string): boolean {
@@ -164,9 +246,22 @@ export function mentionsSelfHarm(message: string): boolean {
 export const CRISIS_NOTE =
   '\n\nIf you’re thinking about hurting yourself, please reach out now. In the US or Canada, call or text 988. In the UK or Ireland, call Samaritans on 116 123. Anywhere else, contact a local crisis line, or emergency services if you might act on it.';
 
-/** The crisis contacts added unless the answer already has them. */
-export function withCrisisContacts(text: string): string {
-  return /\b988\b/.test(text) && /116 ?123/.test(text) ? text : text + CRISIS_NOTE;
+/**
+ * The crisis contacts added unless the answer already has them. `max` keeps
+ * the whole note when the answer has to fit a length: the answer is cut, not
+ * the contacts.
+ */
+export function withCrisisContacts(text: string, max = Infinity): string {
+  if (/\b988\b/.test(text) && /116 ?123/.test(text)) return text.slice(0, max);
+  return text.slice(0, Math.max(0, max - CRISIS_NOTE.length)) + CRISIS_NOTE;
+}
+
+/**
+ * A refusal ("that's all your messages", "turn on the coach first") for a
+ * message about self-harm still carries the crisis contacts.
+ */
+export function refusalMessage(message: string, about: string | null): string {
+  return about != null && mentionsSelfHarm(about) ? message + CRISIS_NOTE : message;
 }
 
 /** Shown when the AI declines a question. */
@@ -422,6 +517,9 @@ export function historyMessages(
     kept.push(row);
   }
   const out = kept.slice(-HISTORY_MESSAGES);
+  // The newest messages up to HISTORY_CHARS; the oldest go first.
+  let chars = out.reduce((n, m) => n + m.content.length, 0);
+  while (out.length > 0 && chars > HISTORY_CHARS) chars -= out.shift()!.content.length;
   // The conversation has to start with the person.
   while (out.length > 0 && out[0].role !== 'user') out.shift();
   return out;

@@ -28,6 +28,7 @@ import {
   estimateCostUsd,
   formatContext,
   kindTask,
+  MAX_TOKENS,
   mentionsSelfHarm,
   RETRY_NOTE,
   reviewWeekStart,
@@ -84,7 +85,7 @@ async function answer(c) {
   const ask = async (retry) => {
     const response = await client.beta.messages.create({
       model: COACH_MODEL,
-      max_tokens: 4000,
+      max_tokens: MAX_TOKENS[c.kind],
       output_config: { effort: 'low' },
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
