@@ -49,7 +49,7 @@ Where an answer depends on something not yet decided, it is marked **Decide**.
 
 **Does your app collect or share any of the required user data types?** Yes.
 **Is all collected data encrypted in transit?** Yes (HTTPS to Supabase,
-RevenueCat and Open Food Facts).
+RevenueCat, Open Food Facts, and Anthropic through the coach server function).
 **Account creation:** Username and password, and OAuth (Sign in with Google).
 Accounts created outside the app: No.
 **Account deletion link:**
@@ -62,7 +62,8 @@ A filled-in copy of Play's CSV export with these answers was made on November
 26, 2026 (Data safety > Import).
 
 Data types (for every one: **Collected: yes. Shared: no**, since Supabase,
-RevenueCat and Google process it as service providers. **Processed
+RevenueCat, Google and, for the AI coach from 1.3, Anthropic process it as
+service providers. **Processed
 ephemerally: no**):
 
 | Play category | Data type | Required or optional | Purposes | What it is |
@@ -74,7 +75,9 @@ ephemerally: no**):
 | Location | Precise location | Optional | App functionality | A recorded run's route, and privacy zones |
 | Health and fitness | Health info | Optional | App functionality | Bodyweight, food diary, water, weigh-ins, nutrition goals, and the goal calculator's height, birth year, sex and activity level |
 | Health and fitness | Fitness info | Required | App functionality | Workouts, sets, activities, runs, distance, calories |
-| App activity | Other user-generated content | Optional | App functionality | Names of exercises, machines, presets, foods, recipes and meals, day notes, reactions, reports |
+| App activity | Other user-generated content | Optional | App functionality | Names of exercises, machines, presets, foods, recipes and meals, day notes, reactions, reports. From 1.3: the coach's workout notes and weekly check-ins, and reports on coach answers with their reason |
+| Messages | Other in-app messages | Optional | App functionality | From 1.3: chats with the AI coach (Pro, off until turned on). Sent with a summary of the last 8 weeks of training, runs, food diary and weigh-ins to Anthropic, which writes the answers as a service provider |
+| Personal info | Other info | Optional | App functionality | From 1.3: the coach's "Are you 18 or older?" answer, kept to set the coach's limits for teens |
 | App activity | App interactions | Required | App functionality, Analytics | Google Maps SDK: map pan and zoom events |
 | App info and performance | Crash logs | Required | App functionality, Analytics | Google Maps SDK: crashes inside the SDK |
 | App info and performance | Diagnostics | Required | App functionality, Analytics | Google Maps SDK: device model, OS and SDK version |
@@ -93,10 +96,15 @@ Leave unticked:
 - Search history: friend and food searches are not saved. Barcode lookups
   (Open Food Facts) and recipe imports are fetched from the phone when the
   user asks, which Play exempts from sharing.
-- Messages, contacts, calendar, files, audio, web browsing: none.
+- Messages other than the coach chat (no emails, SMS or messages between
+  users), contacts, calendar, files, audio, web browsing: none.
 
-**Privacy Policy:** it describes Apple Maps; for Android it also needs to say
-Google Maps receives the above (store/ANDROID.md, Legal documents).
+**Privacy Policy:** from 1.7.0 it lists Google Maps on Android with the data
+above, and Google Play billing.
+
+**When to update the form:** the three "From 1.3" rows describe the coach,
+which reaches Android with 1.3. Add them in Play Console (App content > Data
+safety) with the Android 1.3 release, and send them for review with it.
 
 ## 7. Advertising ID
 
@@ -117,7 +125,7 @@ Google Maps receives the above (store/ANDROID.md, Legal documents).
 
 ## 10. Health apps
 
-- Features: **Activity and fitness** (workouts, runs, steps) and **Nutrition
+- Features: **Activity and fitness** (workouts and runs; Android doesn't count steps) and **Nutrition
   and weight management** (food diary, calories, weigh-ins).
 - Not a medical device, no medical or clinical features, not regulated health.
 - The app is not Health Connect integrated (no Health Connect permissions).

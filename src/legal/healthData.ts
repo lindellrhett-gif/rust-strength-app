@@ -31,7 +31,7 @@ We treat all of the following as consumer health data. We collect each kind only
 | Activities | Activities you log, how long they lasted and, if you enter them, distance, steps and calories | Your history and stats, and, if you turn it on, adding exercise calories to your food diary |
 | Runs | While a run records: the route from your phone's precise location, distance, times, splits, steps, best efforts, estimated calories and your effort rating | Recording and showing your runs, routes and records |
 | Bodyweight | Your bodyweight and weigh-ins | Working out the load on bodyweight and assisted exercises, estimating the calories a run burns, and your weight trend |
-| Steps | Daily step counts from your phone's motion sensors | Showing today's steps on your phone. Uploaded only if you turn on Share daily steps, for the steps leaderboard and the Steps trophy |
+| Steps | Daily step counts from your iPhone's motion sensors (Android doesn't count steps) | Showing today's steps on your phone. Uploaded only if you turn on Share daily steps, for the steps leaderboard and the Steps trophy |
 | Food diary (Pro) | What you eat and drink, with amounts, meals, times, calories and nutrients; your own foods, recipes and saved meals; day notes; water; nutrition goals and diary settings | Keeping your diary, its totals, goals and reports |
 | Goal calculator | Height, birth year, sex for the equation (optional), activity level, goal weight and weekly change | Estimating a calorie goal, and deciding which goals are offered: weight-loss goals are offered only to adults |
 | AI coach (Pro, only if you turn it on) | Your messages to the coach and its answers, the notes it writes after workouts, its weekly check-ins, and whether you said you are 18 or older | Answering your questions about your own training and writing the notes and check-ins. Under 18, the coach gives no calorie or weight-loss advice |
@@ -42,7 +42,7 @@ We do not collect medical records, diagnoses, medications, reproductive or sexua
 ## 2. Where it comes from
 
 - **You,** when you log it or type it in.
-- **Your phone's sensors,** only with your permission: Motion & Fitness for steps, and precise location while a run is recording.
+- **Your phone's sensors,** only with your permission: Motion & Fitness for steps (iPhone only), and precise location while a run is recording.
 - **Food databases,** for the nutrition of the foods you choose to log: the USDA FoodData Central catalog we hold, and Open Food Facts for packaged foods.
 - **The app itself,** which works out the estimates and totals above from what you log.
 

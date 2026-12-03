@@ -1,6 +1,6 @@
 # Terms of Service
 
-**Last updated: December 2, 2026**
+**Last updated: December 3, 2026**
 
 These Terms are an agreement between you and Bluestem Software LLC ("we", "us") covering your use of Rust Strength (the "App"). By creating an account you agree to them.
 
@@ -86,13 +86,13 @@ The App itself — its code, design, text, icons and branding — belongs to us 
 
 The App's core features are free. Rust Strength Pro is an optional upgrade that adds extra features, which the App lists before you buy. It is sold as a monthly or yearly subscription, or as a one-time Lifetime purchase.
 
-- **Price and billing.** The price is shown in the App before you confirm. Payment is taken through your Apple ID by Apple, not by us, and is subject to Apple's terms.
-- **Automatic renewal (monthly and yearly).** A subscription renews automatically at the end of each period, at the then-current price, unless you cancel at least 24 hours before the period ends. Apple charges the renewal within the 24 hours before the period ends.
+- **Price and billing.** The price is shown in the App before you confirm. Payment is taken by the store you buy from, not by us: by Apple through your Apple ID on iPhone, or by Google through Google Play on Android. It is subject to that store's terms.
+- **Automatic renewal (monthly and yearly).** A subscription renews automatically at the end of each period, at the then-current price, unless you cancel before the period ends (on iPhone, at least 24 hours before). On iPhone, Apple charges the renewal within the 24 hours before the period ends.
 - **Lifetime.** A single payment that unlocks Pro for as long as we offer Pro in the App. It does not renew and there is nothing to cancel. "Lifetime" means the life of the Pro service, not your lifetime: if we stop offering the App or Pro, Lifetime access ends with it.
-- **Free trials.** If a free trial is offered, you are charged when it ends unless you cancel before then. Any unused part of a free trial ends when you buy a subscription.
-- **Cancelling.** You can cancel at any time in your device's settings (Settings > your name > Subscriptions). Pro then stays active until the end of the period you have paid for. Deleting the App or your account does not cancel your subscription.
-- **Refunds.** Purchases are handled by Apple, so refund requests go to Apple under its policies. We cannot issue refunds ourselves.
-- **Price changes.** If the price changes, Apple tells you in advance and, where its rules or the law require, asks you to agree before you are charged the new price.
+- **Free trials.** If a free trial is offered, you are charged when it ends unless you cancel before then. On iPhone, any unused part of a free trial ends when you buy a subscription.
+- **Cancelling.** You can cancel at any time: on iPhone in Settings > your name > Subscriptions, and on Android in the Play Store app > your profile > Payments & subscriptions > Subscriptions. Pro then stays active until the end of the period you have paid for. Deleting the App or your account does not cancel your subscription.
+- **Refunds.** On iPhone, purchases are handled by Apple, so refund requests go to Apple under its policies; we cannot issue refunds ourselves. On Android, you can ask Google Play for a refund under its policies, or email us at support@bluestemsoftware.com, as we can refund a Google Play purchase.
+- **Price changes.** If the price changes, the store you bought from tells you in advance and, where its rules or the law require, asks you to agree before you are charged the new price.
 - **The AI coach.** Pro includes the AI coach, with limits on how many messages you can send: 20 in any 24 hours and 150 in any 30 days. Workout notes and weekly check-ins don't count toward them. We may change these limits, or the AI provider, to keep the coach working and affordable; if we lower the limits we will say so in the App first.
 - **Changes to Pro.** We may add, change or remove Pro features. If a change materially reduces what Pro includes, we will tell you before it takes effect, and you can cancel.
 
