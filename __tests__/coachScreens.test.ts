@@ -141,6 +141,7 @@ describe('consent', () => {
     // California SB 243's notice for minors (store/LEGAL_1.7_DRAFT.md).
     expect(words(tree)).toContain('AI chatbots may not be right for everyone under 18');
     expect(button(tree, 'Turn on coach').props.disabled).toBe(false);
+    expect(button(tree, 'Turn on coach').props.accessibilityLabel).toBe('Turn on coach');
     act(() => button(tree, 'Turn on coach').props.onPress());
     expect(mockTurnOn).toHaveBeenCalledWith(false, expect.anything());
   });

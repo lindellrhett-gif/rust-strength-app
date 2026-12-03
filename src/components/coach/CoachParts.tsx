@@ -146,7 +146,9 @@ export function CoachConsent() {
         onPress={accept}
         disabled={adult == null}
         loading={isPending}
-        accessibilityLabel={adult == null ? 'Turn on coach. Answer the age question first.' : undefined}
+        // A label, not undefined, once answered: Android's TalkBack keeps the
+        // old label when it's removed, and would still say to answer first.
+        accessibilityLabel={adult == null ? 'Turn on coach. Answer the age question first.' : 'Turn on coach'}
       />
       <Button label="Not now" variant="secondary" onPress={() => router.back()} />
     </ScrollView>
