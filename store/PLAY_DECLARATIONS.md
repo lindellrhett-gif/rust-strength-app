@@ -125,7 +125,7 @@ safety) with the Android 1.3 release, and send them for review with it.
 
 ## 10. Health apps
 
-- Features: **Activity and fitness** (workouts, runs, steps) and **Nutrition
+- Features: **Activity and fitness** (workouts and runs; Android doesn't count steps) and **Nutrition
   and weight management** (food diary, calories, weigh-ins).
 - Not a medical device, no medical or clinical features, not regulated health.
 - The app is not Health Connect integrated (no Health Connect permissions).

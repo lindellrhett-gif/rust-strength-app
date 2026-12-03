@@ -41,15 +41,15 @@ We built this app to collect as little as possible. We do not sell your data, we
 
 We do not collect your real name, phone number, photos, videos, contacts, microphone or camera data, advertising identifiers, biometric data, government identifiers, or payment information. We collect your location only while you are recording a run, as described above.
 
-The app can ask for five device permissions, each only when you use the feature that needs it, and each can be turned off in your phone's settings at any time:
+The app can ask for these device permissions, each only when you use the feature that needs it, and each can be turned off in your phone's settings at any time:
 
 - **Notifications**, only if you switch on "Alert when rest is over" in your profile. That alert is scheduled on your phone by your phone. No push token or device identifier is created, and nothing about it is sent to us.
-- **Location**, "While Using the App", when you start recording a run, or if you choose to place a privacy zone where you are standing. The app never asks for "Always".
-- **Motion & Fitness**, when you start a run, choose to show today's steps, or turn on Share daily steps.
+- **Location**, only while you use the app ("While Using the App" on iPhone), when you start recording a run, or if you choose to place a privacy zone where you are standing. The app never asks for "Always" or "Allow all the time".
+- **Motion & Fitness** (iPhone only), when you start a run, choose to show today's steps, or turn on Share daily steps.
 - **Photos, add only**, the first time you tap Save to Photos on a share card (see Section 4). The app can add the card to your library; it cannot see, read or upload any of your photos.
 - **Camera**, the first time you open the barcode scanner in the food diary. The barcode is read on your phone. The camera picture is not recorded, saved or sent anywhere; only the barcode's number is used, to look up the food (see Section 5). You can type a barcode instead.
 
-While a run records, and while the rest timer runs between sets, the app shows it on your Lock Screen and in the Dynamic Island (a run's time, distance and pace; the rest left and your next set), where anyone holding your phone can see it. This needs no permission, is done on your phone, and nothing about it is sent to us. You can turn it off under Live Activities in your phone's settings for the app.
+While a run records, and while the rest timer runs between sets, the app shows it on your Lock Screen and in the Dynamic Island (a run's time, distance and pace; the rest left and your next set), where anyone holding your phone can see it. This needs no permission, is done on your phone, and nothing about it is sent to us. You can turn it off under Live Activities in your phone's settings for the app. Android has no Lock Screen display like this: while a run records there, Android shows a "Recording your run" notification instead, which it requires for an app that measures location with the screen off. It is made on your phone and nothing about it is sent to us.
 
 ## 2. Health and fitness information
 
