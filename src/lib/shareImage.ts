@@ -10,7 +10,7 @@
  * older build without them reports a clear error instead of failing to start.
  */
 import type { RefObject } from 'react';
-import { PixelRatio, type View } from 'react-native';
+import { PixelRatio, Platform, type View } from 'react-native';
 
 import { CARD_EXPORT } from '@/domain/shareCard';
 
@@ -49,7 +49,11 @@ export async function saveImageToPhotos(uri: string): Promise<void> {
   });
   const permission = await MediaLibrary.requestPermissionsAsync(true);
   if (!permission.granted) {
-    throw new Error('Allow Rust Strength to add photos in Settings > Rust Strength > Photos, then try again.');
+    throw new Error(
+      Platform.OS === 'android'
+        ? 'Allow Rust Strength to save photos in Settings > Apps > Rust Strength > Permissions, then try again.'
+        : 'Allow Rust Strength to add photos in Settings > Rust Strength > Photos, then try again.',
+    );
   }
   await MediaLibrary.saveToLibraryAsync(uri);
 }

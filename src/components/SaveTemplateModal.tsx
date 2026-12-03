@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from './Button';
+import { useKeyboardSafeSheet } from './sheetPlacement';
 import { Field } from './Field';
 import { normalizeTemplateName } from '@/domain/templates';
 import { colors } from '@/theme/colors';
@@ -27,6 +28,7 @@ export function SaveTemplateModal({
   onClose,
 }: Props) {
   const [name, setName] = useState(initialName);
+  const placement = useKeyboardSafeSheet();
   const clean = normalizeTemplateName(name);
 
   return (
@@ -39,10 +41,10 @@ export function SaveTemplateModal({
     >
       {/* Lifts the sheet above the keyboard instead of letting it cover the field. */}
       <KeyboardAvoidingView
-        style={styles.backdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={[styles.backdrop, placement.backdrop]}
+        behavior="padding"
       >
-        <SafeAreaView style={styles.sheet}>
+        <SafeAreaView style={[styles.sheet, placement.sheet]}>
           <Text style={text.heading}>Save as preset</Text>
           <Text style={text.bodyMuted}>
             Reuse this list of exercises any time — plan it on your calendar or start it straight

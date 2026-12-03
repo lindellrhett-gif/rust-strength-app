@@ -4,6 +4,7 @@ import MapView, { Polyline } from 'react-native-maps';
 
 import { regionAround, regionForPoints } from '@/domain/running/display';
 import type { LatLon } from '@/domain/running/geo';
+import { DARK_MAP_STYLE, mapsAvailable } from '@/lib/maps';
 import { colors } from '@/theme/colors';
 import { radius, spacing, text } from '@/theme/typography';
 
@@ -27,8 +28,10 @@ interface RunMapProps {
 const toLatLng = (p: LatLon) => ({ latitude: p.lat, longitude: p.lon });
 
 /**
- * A route on Apple Maps (MapKit), in the app's dark style. Purely visual:
- * VoiceOver reads the label passed in, which should say what the map shows.
+ * A route on Apple Maps (MapKit), or Google Maps on Android, in the app's
+ * dark style. Purely visual: VoiceOver reads the label passed in, which
+ * should say what the map shows. An Android build without a Google Maps key
+ * shows a placeholder instead (src/lib/maps.ts).
  *
  * MapKit starts wherever it is first told to, and left to itself that is the
  * whole world. So the map only appears once there is somewhere to put it: the
@@ -57,6 +60,14 @@ export function RunMap({
     ref.current?.animateCamera({ center: { latitude: lat, longitude: lon } }, { duration: 500 });
   }, [follow, lat, lon]);
 
+  if (!mapsAvailable) {
+    return (
+      <View style={[styles.map, styles.placeholder, style]} accessible accessibilityLabel="Map not available">
+        <Text style={text.bodyMuted}>Maps aren’t available in this version of the app.</Text>
+      </View>
+    );
+  }
+
   if (!region) {
     return (
       <View style={[styles.map, styles.placeholder, style]} accessible accessibilityLabel="Finding your location">
@@ -79,7 +90,9 @@ export function RunMap({
       style={[styles.map, style]}
       initialRegion={region}
       userInterfaceStyle="dark"
+      customMapStyle={DARK_MAP_STYLE}
       showsUserLocation={showsUser}
+      showsMyLocationButton={false}
       showsPointsOfInterests={false}
       showsCompass={false}
       pitchEnabled={false}

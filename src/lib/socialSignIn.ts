@@ -6,17 +6,21 @@
  * as in deviceUnits.ts, they are only loaded once the native code is known
  * to be in this build. A build without it simply doesn't offer the button.
  *
- * Google is offered only when the build has a Google iOS client id for this
- * app (EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID, or ..._DEV for the dev app);
- * app.config.js adds Google's native setup in the same case. Neither library
+ * Google is offered only when the build has Google's client id for this
+ * platform: on iOS the iOS client id for this app
+ * (EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID, or ..._DEV for the dev app), for which
+ * app.config.js adds Google's native setup; on Android the web client id
+ * (EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID, see googleSignInConfig). Neither library
  * is told anything but what it needs to sign the person in: Apple is asked
- * for the email address only, never the name.
+ * for the email address only, never the name. Sign in with Apple is iOS only.
  */
 import { requireOptionalNativeModule } from 'expo';
 import { applicationId } from 'expo-application';
 import Constants from 'expo-constants';
 import { CryptoDigestAlgorithm, digestStringAsync, randomUUID } from 'expo-crypto';
 import { Platform, TurboModuleRegistry } from 'react-native';
+
+import { googleSignInConfig, type GoogleSignInConfig } from '@/domain/socialAuth';
 
 import { env } from './env';
 
@@ -29,10 +33,13 @@ export function appBundleId(): string | null {
   return applicationId ?? Constants.expoConfig?.ios?.bundleIdentifier ?? null;
 }
 
-/** Google's client id for this app: the real app and the dev app each have their own. */
-function googleClientId(): string | null {
-  const id = appBundleId()?.endsWith('.dev') ? env.googleIosClientIdDev : env.googleIosClientId;
-  return id?.endsWith('.apps.googleusercontent.com') ? id : null;
+/** Google's setup for this app on this platform, or null when the build has none. */
+function googleConfig(): GoogleSignInConfig | null {
+  return googleSignInConfig(Platform.OS, appBundleId(), {
+    ios: env.googleIosClientId,
+    iosDev: env.googleIosClientIdDev,
+    web: env.googleWebClientId,
+  });
 }
 
 /** The person closed the sheet; nothing to report. */
@@ -104,15 +111,16 @@ export async function appleAuthorizationCode(): Promise<string> {
 let googleConfigured = false;
 
 function google(): GoogleModule | null {
-  const clientId = googleClientId();
-  if (Platform.OS !== 'ios' || !clientId) return null;
+  const config = googleConfig();
+  if (!config) return null;
   if (TurboModuleRegistry.get('RNGoogleSignin') == null) return null;
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const module = require('@react-native-google-signin/google-signin') as GoogleModule;
   if (!googleConfigured) {
-    // No web client: the token is issued to the iOS client, whose id Supabase
-    // lists among the Google client ids it accepts.
-    module.GoogleSignin.configure({ iosClientId: clientId });
+    // iOS: no web client, so the token is issued to the iOS client. Android:
+    // the token is issued to the web client. Supabase lists both among the
+    // Google client ids it accepts.
+    module.GoogleSignin.configure(config);
     googleConfigured = true;
   }
   return module;
@@ -133,6 +141,9 @@ export async function googleIdToken(): Promise<string> {
   if (!Google) throw new Error('Sign in with Google is not available in this build.');
   const { GoogleSignin, isCancelledResponse, isErrorWithCode, statusCodes } = Google;
   try {
+    // Android signs in through Google Play services; this offers to update
+    // them when they are out of date, and throws when the phone has none.
+    if (Platform.OS === 'android') await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
     const response = await GoogleSignin.signIn();
     if (isCancelledResponse(response)) throw new SignInCancelled();
     if (!response.data.idToken) throw new Error('Google did not return a sign-in token.');
@@ -142,6 +153,9 @@ export async function googleIdToken(): Promise<string> {
     // A second tap while the sheet is still opening counts as nothing.
     if (isErrorWithCode(e) && (e.code === statusCodes.SIGN_IN_CANCELLED || e.code === statusCodes.IN_PROGRESS)) {
       throw new SignInCancelled();
+    }
+    if (isErrorWithCode(e) && e.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
+      throw new Error('Sign in with Google needs Google Play services on this phone. Use your email instead.');
     }
     throw e;
   }

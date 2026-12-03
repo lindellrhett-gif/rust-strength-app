@@ -54,6 +54,9 @@ export function ReportLink({
         { text: 'Something else', onPress: () => file('other') },
         { text: 'Cancel', style: 'cancel' },
       ],
+      // Android shows at most three buttons, so there the three reasons stay
+      // and Cancel doesn't: back or a tap outside closes the dialog instead.
+      { cancelable: true },
     );
   };
 

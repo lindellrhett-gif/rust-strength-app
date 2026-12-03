@@ -13,6 +13,9 @@ import type { ScrollViewProps } from 'react-native';
  *   way to put the keyboard down short of tapping a button.
  * - `handled` keeps a tap on a button working while the keyboard is up, instead
  *   of the first tap only closing the keyboard.
+ *
+ * Android ignores automaticallyAdjustKeyboardInsets; AndroidKeyboardRoom, at
+ * the root of the app, makes room for the keyboard there instead.
  */
 export const keyboardAware = {
   automaticallyAdjustKeyboardInsets: true,

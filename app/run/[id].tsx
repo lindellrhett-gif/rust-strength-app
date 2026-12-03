@@ -7,6 +7,7 @@ import { Button, Card, EmptyState, LoadingView, Screen, StatTile } from '@/compo
 import { RunChart } from '@/components/RunChart';
 import { RunMap } from '@/components/RunMap';
 import { SelectSheet } from '@/components/SelectSheet';
+import { useTextPrompt } from '@/components/TextPrompt';
 import { useProfile } from '@/data/profile';
 import { useSavedRoute, useSavedRoutes, useSaveRoute, useSetRunRoute } from '@/data/routes';
 import { useRun, useSaveRun, useUpdateRunDetails } from '@/data/runs';
@@ -126,6 +127,7 @@ function RunRoute({ run, onOpenRoute }: { run: RunDetail; onOpenRoute: (routeId:
   const saveRoute = useSaveRoute();
   const setRoute = useSetRunRoute();
   const [picking, setPicking] = useState(false);
+  const [promptSheet, prompt] = useTextPrompt();
 
   if (run.route.length < 2 && !run.routeId) return null;
   const fail = (title: string) => (e: unknown) =>
@@ -158,13 +160,17 @@ function RunRoute({ run, onOpenRoute }: { run: RunDetail; onOpenRoute: (routeId:
     if (!trimmed) return;
     saveRoute.mutate({ runId: run.id, name: trimmed }, { onError: fail('Could not save the route') });
   };
-  const askName = () => {
-    if (Platform.OS === 'ios') {
-      Alert.prompt('Name this route', 'Run it again any time and compare your times.', save, 'plain-text', run.title ?? '');
-    } else {
-      save(run.name);
-    }
-  };
+  const askName = () =>
+    prompt({
+      title: 'Name this route',
+      message: 'Run it again any time and compare your times.',
+      // iOS's prompt starts from the title as before; Android's sheet from the
+      // run's name, which Android saved straight away before it had a prompt.
+      defaultValue: Platform.OS === 'android' ? run.name : (run.title ?? ''),
+      label: 'Route name',
+      confirmLabel: 'Save route',
+      onSubmit: save,
+    });
   const options = (routes.data ?? []).map((r) => ({
     id: r.id,
     label: r.name,
@@ -178,6 +184,7 @@ function RunRoute({ run, onOpenRoute }: { run: RunDetail; onOpenRoute: (routeId:
       {options.length > 0 ? (
         <Button label="Add to a saved route" variant="ghost" onPress={() => setPicking(true)} />
       ) : null}
+      {promptSheet}
       <SelectSheet
         visible={picking}
         title="Which route was it?"

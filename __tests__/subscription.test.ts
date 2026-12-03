@@ -8,6 +8,8 @@ import {
   paywallOutcome,
   proStatusFrom,
   statusLine,
+  storeWording,
+  revenueCatKeyFor,
   subscriptionsEnabled,
   type EntitlementLike,
 } from '../src/domain/subscription';
@@ -110,12 +112,13 @@ describe('paywallOutcome', () => {
 });
 
 describe('subscriptionsEnabled', () => {
-  const base = { ios: true, switchOn: true, key: 'test_abc', devBuild: true, sellable: false };
+  const base = { platform: 'ios', switchOn: true, key: 'test_abc', devBuild: true, sellable: false };
 
   it('tells the keys apart', () => {
     expect(keyKind('test_abc')).toBe('test-store');
     expect(keyKind('appl_abc')).toBe('app-store');
-    expect(keyKind('goog_abc')).toBe('other');
+    expect(keyKind('goog_abc')).toBe('play-store');
+    expect(keyKind('strp_abc')).toBe('other');
     expect(keyKind(null)).toBe('none');
   });
 
@@ -133,9 +136,61 @@ describe('subscriptionsEnabled', () => {
     expect(subscriptionsEnabled({ ...base, key: 'appl_abc', devBuild: false, sellable: true })).toBe(true);
   });
 
-  it('stays off without the switch, a key, or on Android', () => {
+  it('stays off without the switch or a key', () => {
     expect(subscriptionsEnabled({ ...base, switchOn: false })).toBe(false);
     expect(subscriptionsEnabled({ ...base, key: null })).toBe(false);
-    expect(subscriptionsEnabled({ ...base, ios: false })).toBe(false);
+  });
+
+  it('turns on with the Google Play key on Android, once there is something to sell', () => {
+    const android = { ...base, platform: 'android', key: 'goog_abc', devBuild: false };
+    expect(subscriptionsEnabled(android)).toBe(false);
+    expect(subscriptionsEnabled({ ...android, sellable: true })).toBe(true);
+  });
+
+  it('lets an Android development build try the Test Store, never a release build', () => {
+    const android = { ...base, platform: 'android' };
+    expect(subscriptionsEnabled(android)).toBe(true);
+    expect(subscriptionsEnabled({ ...android, devBuild: false, sellable: true })).toBe(false);
+  });
+
+  it("never uses one store's key on the other platform", () => {
+    expect(subscriptionsEnabled({ ...base, key: 'goog_abc', devBuild: false, sellable: true })).toBe(false);
+    expect(subscriptionsEnabled({ ...base, platform: 'android', key: 'appl_abc', devBuild: false, sellable: true })).toBe(
+      false,
+    );
+  });
+
+  it('stays off on Android without the Android key, and on the web', () => {
+    expect(subscriptionsEnabled({ ...base, platform: 'android', key: null, sellable: true })).toBe(false);
+    expect(subscriptionsEnabled({ ...base, platform: 'web', key: 'appl_abc', sellable: true })).toBe(false);
+  });
+});
+
+describe('revenueCatKeyFor', () => {
+  const keys = { ios: 'appl_abc', android: 'goog_abc' };
+
+  it('picks the key by platform', () => {
+    expect(revenueCatKeyFor('ios', keys)).toBe('appl_abc');
+    expect(revenueCatKeyFor('android', keys)).toBe('goog_abc');
+    expect(revenueCatKeyFor('web', keys)).toBeNull();
+  });
+
+  it("gives Android no key when only the iOS one is set", () => {
+    expect(revenueCatKeyFor('android', { ios: 'appl_abc', android: null })).toBeNull();
+    expect(revenueCatKeyFor('android', { ios: 'appl_abc', android: '' })).toBeNull();
+  });
+});
+
+describe('storeWording', () => {
+  it('keeps the iOS wording', () => {
+    expect(storeWording('ios').account).toBe('Apple ID');
+    expect(storeWording('ios').cancel).toBe(
+      'Apple keeps charging until you cancel it in Settings > your name > Subscriptions.',
+    );
+  });
+
+  it('names Google Play on Android', () => {
+    expect(storeWording('android').account).toBe('Google account');
+    expect(storeWording('android').cancel).toMatch(/^Google Play keeps charging/);
   });
 });

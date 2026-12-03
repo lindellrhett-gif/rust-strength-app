@@ -6,6 +6,7 @@ import { LogBox } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AndroidKeyboardRoom } from '@/components/AndroidKeyboardRoom';
 import { AppErrorBoundary } from '@/components/AppErrorBoundary';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { StartupSkeleton } from '@/components/StartupSkeleton';
@@ -227,7 +228,9 @@ export default function RootLayout() {
             <StatusBar style="light" />
             <OfflineBanner />
             <RestTimerGate>
-              <RootNavigator />
+              <AndroidKeyboardRoom>
+                <RootNavigator />
+              </AndroidKeyboardRoom>
             </RestTimerGate>
           </AuthProvider>
         </PersistQueryClientProvider>

@@ -1,9 +1,10 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo } from 'react';
-import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Card, EmptyState, LoadingView, Screen, StatTile } from '@/components';
 import { RunMap } from '@/components/RunMap';
+import { useTextPrompt } from '@/components/TextPrompt';
 import { useProfile } from '@/data/profile';
 import { useDeleteRoute, useRenameRoute, useSavedRoute, type SavedRoute } from '@/data/routes';
 import { formatClock } from '@/domain/duration';
@@ -29,24 +30,23 @@ function RouteDetail({ route }: { route: SavedRoute }) {
   const rename = useRenameRoute();
   const remove = useDeleteRoute();
   const runInProgress = useRunInProgress();
+  const [promptSheet, prompt] = useTextPrompt();
   const ranked = useMemo(() => rankAttempts(route.attempts), [route.attempts]);
   const best = ranked[0];
 
   const fail = (title: string) => (e: unknown) =>
     Alert.alert(title, e instanceof Error ? e.message : 'Please try again.');
 
-  const askRename = () => {
-    if (Platform.OS !== 'ios') return;
-    Alert.prompt(
-      'Rename route',
-      undefined,
-      (name) => {
+  const askRename = () =>
+    prompt({
+      title: 'Rename route',
+      defaultValue: route.name,
+      label: 'Route name',
+      confirmLabel: 'Rename',
+      onSubmit: (name) => {
         if (name.trim()) rename.mutate({ id: route.id, name }, { onError: fail('Could not rename') });
       },
-      'plain-text',
-      route.name,
-    );
-  };
+    });
 
   const confirmDelete = () =>
     Alert.alert('Delete this route?', 'Your runs on it are kept; they just won’t be grouped as attempts.', [
@@ -64,14 +64,11 @@ function RouteDetail({ route }: { route: SavedRoute }) {
       <Stack.Screen
         options={{
           title: route.name,
-          headerRight:
-            Platform.OS === 'ios'
-              ? () => (
-                  <Pressable onPress={askRename} accessibilityRole="button" accessibilityLabel="Rename route" hitSlop={12}>
-                    <Text style={styles.link}>Rename</Text>
-                  </Pressable>
-                )
-              : undefined,
+          headerRight: () => (
+            <Pressable onPress={askRename} accessibilityRole="button" accessibilityLabel="Rename route" hitSlop={12}>
+              <Text style={styles.link}>Rename</Text>
+            </Pressable>
+          ),
         }}
       />
 
@@ -122,6 +119,7 @@ function RouteDetail({ route }: { route: SavedRoute }) {
       </Card>
 
       <Button label="Delete route" variant="danger" onPress={confirmDelete} loading={remove.isPending} />
+      {promptSheet}
     </Screen>
   );
 }

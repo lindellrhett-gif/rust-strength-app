@@ -51,8 +51,13 @@ export function useSetShareSteps() {
   const { userId } = useAuth();
   return useMutation({
     mutationFn: async (on: boolean) => {
-      if (on && (await requestStepAccess()) !== 'granted') {
-        throw new Error('Allow Motion & Fitness for Rust Strength in Settings to share your steps.');
+      if (on) {
+        const access = await requestStepAccess();
+        // Steps are counted on iPhone only (src/lib/steps.ts), for now.
+        if (access === 'unavailable') throw new Error('Rust Strength can’t count steps on this phone yet.');
+        if (access !== 'granted') {
+          throw new Error('Allow Motion & Fitness for Rust Strength in Settings to share your steps.');
+        }
       }
       const { error } = await supabase.rpc('rpc_set_share_steps', { p_on: on });
       if (error) throw error;

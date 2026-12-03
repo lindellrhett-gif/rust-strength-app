@@ -12,6 +12,7 @@ import { MealSection } from '@/components/nutrition/MealSection';
 import { NutrientsCard } from '@/components/nutrition/NutrientsCard';
 import { NutritionLocked } from '@/components/nutrition/NutritionLocked';
 import { WaterCard } from '@/components/nutrition/WaterCard';
+import { useTextPrompt } from '@/components/TextPrompt';
 import { useExerciseCalories } from '@/data/activities';
 import {
   nutritionDefaults,
@@ -91,6 +92,7 @@ function Diary() {
   const saveMeal = useSaveMeal();
   const profile = useProfile();
   const [editing, setEditing] = useState<DiaryEntry | null>(null);
+  const [promptSheet, prompt] = useTextPrompt();
   const pull = usePullToRefresh(entries.refetch, goals.refetch, settings.refetch);
 
   const s = settings.data ?? nutritionDefaults();
@@ -112,11 +114,14 @@ function Diary() {
   };
 
   const saveAsMeal = (entries: DiaryEntry[], suggested: string) =>
-    Alert.prompt(
-      'Save as a meal',
-      'Log these foods again in one tap, from Add food > Meals.',
-      (typed) => {
-        const name = cleanMealName(typed ?? '');
+    prompt({
+      title: 'Save as a meal',
+      message: 'Log these foods again in one tap, from Add food > Meals.',
+      defaultValue: suggested,
+      label: 'Meal name',
+      confirmLabel: 'Save meal',
+      onSubmit: (typed) => {
+        const name = cleanMealName(typed);
         if (!name) return;
         saveMeal.mutate(
           { id: newId(), name, items: itemsFromEntries(entries) },
@@ -126,9 +131,7 @@ function Diary() {
           },
         );
       },
-      'plain-text',
-      suggested,
-    );
+    });
 
   const addTo = (meal: number) => router.push({ pathname: '/nutrition/add', params: { day, meal: String(meal) } });
 
@@ -269,6 +272,7 @@ function Diary() {
           }}
         />
       ) : null}
+      {promptSheet}
     </SafeAreaView>
   );
 }

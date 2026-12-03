@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Alert, Linking, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Card, Screen } from '@/components';
 import {
@@ -52,31 +52,34 @@ export default function RunSettingsScreen() {
         />
       </Card>
 
-      <Card title="Lock Screen">
-        <Text style={text.bodyMuted}>
-          {lockScreen === 'on'
-            ? 'A run, and the rest timer between sets, show on the Lock Screen and in the Dynamic Island while they are going.'
-            : lockScreen === 'off'
-              ? 'Turned off for this app. Turn on Live Activities in Settings to see your run and rest timer on the Lock Screen.'
-              : 'This version of the app can’t show your run or rest timer on the Lock Screen. Update the app to get it.'}
-        </Text>
-        {__DEV__ && lockScreen === 'missing' ? (
-          <Text style={text.caption}>
-            In this build: run view {parts.run ? 'yes' : 'no'}, rest timer view {parts.rest ? 'yes' : 'no'}.
+      {/* Live Activities are iOS only; on Android a run shows as its notification. */}
+      {Platform.OS === 'ios' ? (
+        <Card title="Lock Screen">
+          <Text style={text.bodyMuted}>
+            {lockScreen === 'on'
+              ? 'A run, and the rest timer between sets, show on the Lock Screen and in the Dynamic Island while they are going.'
+              : lockScreen === 'off'
+                ? 'Turned off for this app. Turn on Live Activities in Settings to see your run and rest timer on the Lock Screen.'
+                : 'This version of the app can’t show your run or rest timer on the Lock Screen. Update the app to get it.'}
           </Text>
-        ) : null}
-        {problem ? <Text style={text.caption}>Last problem: {problem}</Text> : null}
-        {lockScreen !== 'missing' ? (
-          <Pressable
-            style={styles.linkRow}
-            onPress={() => Linking.openSettings().catch(() => undefined)}
-            accessibilityRole="button"
-          >
-            <Text style={text.body}>{lockScreen === 'off' ? 'Turn on in Settings' : 'Open Settings'}</Text>
-            <Text style={styles.chev}>›</Text>
-          </Pressable>
-        ) : null}
-      </Card>
+          {__DEV__ && lockScreen === 'missing' ? (
+            <Text style={text.caption}>
+              In this build: run view {parts.run ? 'yes' : 'no'}, rest timer view {parts.rest ? 'yes' : 'no'}.
+            </Text>
+          ) : null}
+          {problem ? <Text style={text.caption}>Last problem: {problem}</Text> : null}
+          {lockScreen !== 'missing' ? (
+            <Pressable
+              style={styles.linkRow}
+              onPress={() => Linking.openSettings().catch(() => undefined)}
+              accessibilityRole="button"
+            >
+              <Text style={text.body}>{lockScreen === 'off' ? 'Turn on in Settings' : 'Open Settings'}</Text>
+              <Text style={styles.chev}>›</Text>
+            </Pressable>
+          ) : null}
+        </Card>
+      ) : null}
 
       <Card title="Sharing new runs">
         <Row

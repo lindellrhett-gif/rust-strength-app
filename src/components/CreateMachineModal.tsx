@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from './Button';
+import { useKeyboardSafeSheet } from './sheetPlacement';
 import { Field } from './Field';
 import { NumberStepper } from './NumberStepper';
 import { colors } from '@/theme/colors';
@@ -18,6 +19,7 @@ interface Props {
 
 export function CreateMachineModal({ visible, initialLabel = '', busy, onSubmit, onClose }: Props) {
   const [label, setLabel] = useState(initialLabel);
+  const placement = useKeyboardSafeSheet();
   const [increment, setIncrement] = useState(5);
 
   return (
@@ -33,10 +35,10 @@ export function CreateMachineModal({ visible, initialLabel = '', busy, onSubmit,
     >
       {/* Lifts the sheet above the keyboard instead of letting it cover the field. */}
       <KeyboardAvoidingView
-        style={styles.backdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={[styles.backdrop, placement.backdrop]}
+        behavior="padding"
       >
-        <SafeAreaView style={styles.sheet}>
+        <SafeAreaView style={[styles.sheet, placement.sheet]}>
           <Text style={text.heading}>New machine</Text>
           <Field
             label="Label"

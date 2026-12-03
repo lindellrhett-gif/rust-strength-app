@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
@@ -115,7 +115,9 @@ export function CoachConsent() {
         <Row icon="barbell-outline" label="Your workouts and sets, last 8 weeks" />
         <Row icon="walk-outline" label="Your runs and other activities" />
         <Row icon="nutrition-outline" label="Your food diary averages and weigh-ins" />
-        <Text style={text.caption}>Never your friends’ data or your Apple Health steps.</Text>
+        <Text style={text.caption}>
+          Never your friends’ data or your {Platform.OS === 'ios' ? 'Apple Health steps' : 'steps'}.
+        </Text>
       </Card>
 
       <Text style={text.caption}>

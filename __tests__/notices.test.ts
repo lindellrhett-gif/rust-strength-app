@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 
 import { THIRD_PARTY_NOTICES } from '../src/legal/notices';
+import { ANDROID_NOTICES } from '../src/legal/noticesAndroid';
 
 /**
  * The Acknowledgements are generated (npm run notices). These checks catch a
@@ -8,8 +9,11 @@ import { THIRD_PARTY_NOTICES } from '../src/legal/notices';
  * the sources ask for.
  */
 
-/** In package.json but not in the iOS release bundle: build-only, debug-only, or web-only. */
-const NOT_IN_RELEASE = ['@bacons/apple-targets', 'expo-dev-client', 'react-dom', 'react-hook-form', 'zod'];
+/** Only the Android app links these (package.json, expo.autolinking.ios). */
+const ANDROID_ONLY = ['expo-system-ui'];
+
+/** In package.json but not in the iOS release bundle: build-only, debug-only, web-only, or Android-only. */
+const NOT_IN_RELEASE = ['@bacons/apple-targets', 'expo-build-properties', 'expo-dev-client', 'react-dom', 'react-hook-form', 'zod', ...ANDROID_ONLY];
 
 describe('acknowledgements', () => {
   it('list every dependency the app ships', () => {
@@ -29,8 +33,16 @@ describe('acknowledgements', () => {
     expect(THIRD_PARTY_NOTICES).toContain('U.S. Department of Agriculture, Agricultural Research Service. FoodData Central');
   });
 
+  it('credit what only the Android app includes, in the Android addition', () => {
+    for (const name of ANDROID_ONLY) {
+      expect(ANDROID_NOTICES).toContain(`- ${name} `);
+      expect(THIRD_PARTY_NOTICES).not.toContain(`- ${name} `);
+    }
+    expect(ANDROID_NOTICES).toContain('Permission is hereby granted');
+  });
+
   it('stays out of the renderer’s way: no tables, and only the headings it writes', () => {
-    const lines = THIRD_PARTY_NOTICES.split('\n');
+    const lines = `${THIRD_PARTY_NOTICES}\n${ANDROID_NOTICES}`.split('\n');
     expect(lines.filter((l) => l.startsWith('|'))).toEqual([]);
     expect(lines.filter((l) => l.startsWith('#')).every((l) => /^#{1,3} \S/.test(l))).toBe(true);
   });

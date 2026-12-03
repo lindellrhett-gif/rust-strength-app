@@ -23,6 +23,11 @@ export const env = {
    * signed-in person. The secret key never goes in the app.
    */
   revenueCatIosKey: process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY || null,
+  /**
+   * RevenueCat's public Android SDK key (it starts goog_), public in the
+   * same way. Without it Pro stays off on Android.
+   */
+  revenueCatAndroidKey: process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY || null,
   /** Subscriptions stay off unless this is "on" (see src/lib/purchases.ts). */
   subscriptionsSwitch: process.env.EXPO_PUBLIC_SUBSCRIPTIONS === 'on',
   /**
@@ -34,4 +39,10 @@ export const env = {
   googleIosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID || null,
   /** The same for the dev app (com.ruststrength.app.dev), which Google treats as another app. */
   googleIosClientIdDev: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID_DEV || null,
+  /**
+   * Google's web OAuth client id, used on Android: Google issues the sign-in
+   * token to it (it also ends .apps.googleusercontent.com, and is public in
+   * the same way). Without it Android doesn't offer Sign in with Google.
+   */
+  googleWebClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || null,
 };

@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from './Button';
+import { useKeyboardSafeSheet } from './sheetPlacement';
 import { Field } from './Field';
 import { REPORT_REASON_LABEL, type ReportReason } from '@/data/privacy';
 import { colors } from '@/theme/colors';
@@ -20,6 +21,7 @@ interface Props {
 
 export function ReportUserModal({ visible, username, busy, onSubmit, onClose }: Props) {
   const [reason, setReason] = useState<ReportReason>('harassment');
+  const placement = useKeyboardSafeSheet();
   const [details, setDetails] = useState('');
 
   return (
@@ -35,10 +37,10 @@ export function ReportUserModal({ visible, username, busy, onSubmit, onClose }: 
     >
       {/* Lifts the sheet above the keyboard instead of letting it cover the field. */}
       <KeyboardAvoidingView
-        style={styles.backdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={[styles.backdrop, placement.backdrop]}
+        behavior="padding"
       >
-        <SafeAreaView style={styles.sheet}>
+        <SafeAreaView style={[styles.sheet, placement.sheet]}>
           <Text style={text.heading}>Report @{username}</Text>
           <Text style={text.bodyMuted}>
             We review every report. You can also block this person, which removes any friendship

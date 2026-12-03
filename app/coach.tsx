@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LoadingView } from '@/components';
@@ -115,8 +115,15 @@ function CoachChat() {
 
   return (
     // The message box sits below the scrolling chat, so the whole screen moves
-    // up with the keyboard rather than only the scroll content.
-    <KeyboardAvoidingView style={styles.flex} behavior="padding" keyboardVerticalOffset={insets.top + NAV_BAR_HEIGHT}>
+    // up with the keyboard rather than only the scroll content. iOS only: on
+    // Android, AndroidKeyboardRoom already shrinks the whole app, and this one
+    // would add the header's height again as a gap above the keyboard.
+    <KeyboardAvoidingView
+      style={styles.flex}
+      behavior="padding"
+      enabled={Platform.OS === 'ios'}
+      keyboardVerticalOffset={insets.top + NAV_BAR_HEIGHT}
+    >
       <Stack.Screen
         options={{
           headerRight: () => (
