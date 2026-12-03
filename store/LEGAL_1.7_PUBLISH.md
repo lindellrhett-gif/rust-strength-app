@@ -66,9 +66,10 @@ Publish when 1.3 goes to App Review (the reviewer reads the policy), not before.
 
 `npm run legal` no longer syncs anywhere unless `SITE_DIR` is set, so the
 old github.io redirect pages are safe. Build into a temporary folder, then
-copy only the seven pages below. Leave
-`delete-account.html`, `support.html` and `email-confirmed.html` on the site
-alone: the live ones come from the Android branch and are newer.
+copy only the pages below. Since the Android branch was merged in, this
+branch also builds `delete-account.html`, which now lists the coach's data
+among what gets deleted, so copy it too. Leave `support.html` and
+`email-confirmed.html` on the site alone.
 
 ```bash
 cd ~/Projects/"Rust Strength"/gym-app-nutrition
@@ -79,18 +80,18 @@ rm -rf /tmp/rs-legal && mkdir /tmp/rs-legal && SITE_DIR=/tmp/rs-legal npm run le
 ```
 
 ```bash
-cd ~/Projects/"Lindell Labs"/website/rust-strength && for f in privacy terms health-data conditions confidentialite coach-safety index; do cp /tmp/rs-legal/$f.html ./$f.html; done
+cd ~/Projects/"Lindell Labs"/website/rust-strength && for f in privacy terms health-data conditions confidentialite coach-safety index delete-account; do cp /tmp/rs-legal/$f.html ./$f.html; done
 ```
 
 ```bash
 cd ~/Projects/"Lindell Labs"/website && git status --short && git diff --stat
 ```
 
-Expect five changed pages, a new `coach-safety.html`, and one new link on
+Expect six changed pages, a new `coach-safety.html`, and one new link on
 `index.html`. Then commit and push the website repo as usual:
 
 ```bash
-git add rust-strength/privacy.html rust-strength/terms.html rust-strength/health-data.html rust-strength/conditions.html rust-strength/confidentialite.html rust-strength/coach-safety.html rust-strength/index.html && git commit -m "Publish legal 1.7.0: the AI coach and the coach-safety page" && git push
+git add rust-strength/privacy.html rust-strength/terms.html rust-strength/health-data.html rust-strength/conditions.html rust-strength/confidentialite.html rust-strength/coach-safety.html rust-strength/index.html rust-strength/delete-account.html && git commit -m "Publish legal 1.7.0: the AI coach and the coach-safety page" && git push
 ```
 
 Check afterwards that these load:

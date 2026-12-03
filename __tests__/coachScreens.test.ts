@@ -20,10 +20,11 @@ const mockSavedArgs = jest.fn();
 const mockReport = jest.fn();
 
 const mockAlert = jest.fn();
+const mockPlatform = { OS: 'ios' };
 jest.mock('react-native', () => ({
   ActivityIndicator: 'ActivityIndicator',
   Alert: { alert: mockAlert },
-  Platform: { OS: 'ios' },
+  Platform: mockPlatform,
   Pressable: 'Pressable',
   ScrollView: 'ScrollView',
   StyleSheet: { create: <T>(s: T) => s },
@@ -102,6 +103,7 @@ beforeEach(() => {
   mockSavedArgs.mockReset();
   mockReport.mockReset();
   mockAlert.mockReset();
+  mockPlatform.OS = 'ios';
 });
 
 /** Presses Report, then picks a reason from the question it asks. */
@@ -118,6 +120,13 @@ describe('consent', () => {
     expect(text).toContain('Your workouts and sets, last 8 weeks');
     expect(text).toContain('Never your friends’ data or your Apple Health steps.');
     expect(text).toContain('isn’t medical advice');
+  });
+
+  test('on Android, which has no Apple Health, it says steps', () => {
+    mockPlatform.OS = 'android';
+    const text = words(render(createElement(CoachConsent)));
+    expect(text).toContain('Never your friends’ data or your steps.');
+    expect(text).not.toContain('Apple Health');
   });
 
   test('can’t turn on until the age question is answered', () => {
@@ -212,6 +221,18 @@ describe('the check-in in the chat', () => {
     reportWith(tree, 'Report this check-in', 'Wrong about my training');
     expect(mockAlert.mock.calls[0][1]).toContain('turn off the coach');
     expect(mockReport).toHaveBeenCalledWith({ id: 'm-week', reason: 'wrong' }, expect.anything());
+  });
+
+  test('the reasons come first and the question can be dismissed, for Android', () => {
+    // Android keeps only the first three buttons, so Cancel drops off there
+    // and back or a tap outside has to close the question instead.
+    mockCheckIn = { data: 'Strong week.\nFocus: Sleep more.', isLoading: false };
+    mockSaved = { data: { id: 'm-week', reported_at: null } };
+    const tree = render(createElement(WeeklyCheckIn, { onAsk: jest.fn() }));
+    act(() => tree.root.findByProps({ accessibilityLabel: 'Report this check-in' }).props.onPress());
+    const [, , buttons, options] = mockAlert.mock.calls.at(-1) as [string, string, { text: string }[], { cancelable?: boolean }];
+    expect(buttons.slice(0, 3).map((b) => b.text)).toEqual(['Unsafe or harmful', 'Wrong about my training', 'Something else']);
+    expect(options).toEqual({ cancelable: true });
   });
 
   test('says so once reported', () => {

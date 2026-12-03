@@ -138,8 +138,9 @@ export const LEGAL = {
   // coach reads and keeps, the stored 18+ answer, the coach-safety page, and
   // the COPPA statement. A minor bump, so everyone accepts again. Publish it
   // when 1.3 goes to App Review. The document URLs move to bluestemsoftware.com,
-  // where the old github.io pages already redirect (emailConfirmedUrl stays
-  // until Supabase's Redirect URLs list the new address).
+  // where the old github.io pages already redirect. emailConfirmedUrl moved
+  // there with the Android app, so Supabase's Redirect URLs must list
+  // the bluestemsoftware.com address.
   version: '1.7.0',
 
   /** Last substantive edit to the documents. */

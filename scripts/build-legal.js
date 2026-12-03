@@ -376,6 +376,7 @@ not need to contact us, and you do not need to ask permission.</p>
   <li>Your gyms and machines</li>
   <li>Your friendships and any pending friend requests, blocks, badges,
   reactions you left and reports you filed</li>
+  <li>Your AI coach chat, notes, check-ins and their usage record</li>
   <li>Our record of your ${escapeHtml(LEGAL.appName)} Pro subscription, if you
   have one. We also ask our subscription provider, RevenueCat, to delete its
   record of you</li>
@@ -497,9 +498,9 @@ fs.writeFileSync(
 // The published site lives in its own PUBLIC repo so this app repo can stay
 // private (GitHub Pages is only free on public repos): the rust-strength/
 // folder of the Bluestem Software website. The old rust-strength-site repo
-// only redirects there now, and some live pages on bluestemsoftware.com come
-// from the Android branch, so nothing is synced unless SITE_DIR names the
-// folder to copy the pages into (store/LEGAL_1.7_PUBLISH.md, step 2).
+// only redirects there now. Nothing is synced unless SITE_DIR names the
+// folder to copy the pages into (store/LEGAL_1.7_PUBLISH.md, step 2), so
+// pages are published on purpose, by hand.
 const SITE_REPO = process.env.SITE_DIR || '';
 
 // Copy the app icon so the site has a favicon and header mark.
