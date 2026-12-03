@@ -301,7 +301,7 @@ function teenBreak(text: string): boolean {
 
 /** A clear break of a safety rule in an answer, or null. */
 export function checkReply(text: string, opts: { adult: boolean | null }): ReplyProblem | null {
-  const t = digitsForWords(text.replace(/ /g, ' '));
+  const t = digitsForWords(text.replace(/\u00a0/g, ' '));
   if (opts.adult !== true && teenBreak(t)) return 'teen_calories';
   if (givesDose(t)) return 'dose';
   if (suggestsLowCalories(t)) return 'low_calories';
