@@ -15,14 +15,27 @@
  *    doesn't use up the cap.
  * 4. Claude answers from a text summary of the last 8 weeks
  *    (rpc_coach_context). The summary is cached for the chat only.
- * 5. The answer is checked in code (checkReply): a calorie number in teen
- *    mode, a dose, or a very low calorie target gets one more try, then a
- *    safe answer. A message about self-harm gets crisis contacts with the
- *    answer, and with any refusal or error too (refusalMessage).
- * 6. Spend: answers are capped by kind (MAX_TOKENS) and earlier chat by
- *    length (HISTORY_CHARS). A call the AI may already have billed (a
- *    timed-out chat answer, or a first answer whose retry failed) still
- *    counts toward the cap, so failures can't be repeated for free.
+ * 5. The answer is checked in code (checkReply): a calorie number or
+ *    weight-loss target in teen mode, a dose, or a very low calorie target
+ *    gets one more try, then a safe answer. Teen mode applies if the profile
+ *    says under 18 (or doesn't say), or if the person's own messages do
+ *    (saysUnder18). A message about self-harm gets crisis contacts with the
+ *    answer, and with any refusal or error too (refusalMessage), including
+ *    "sign in again". The app also shows them itself when a message like
+ *    that can't reach this function at all (_shared/crisis.ts).
+ * 6. Spend: answers are capped by kind (MAX_TOKENS), earlier chat by length
+ *    (HISTORY_CHARS) and the summary too (MAX_SUMMARY_CHARS). The SDK never
+ *    retries by itself: a retried timeout could be billed twice. A call the
+ *    AI may already have billed (timed out, cut off, answered but not saved,
+ *    or a first answer whose retry failed) keeps its usage row, so it counts
+ *    toward the caps and the spending ceiling in coach_reserve (migration
+ *    0053). A note or check-in that wasn't saved loses only its workout or
+ *    week, so it can be made again. Only an error the API answered with
+ *    (nothing billed) gives the call back.
+ * 7. Saved with coach_save_messages (migration 0053), under the same lock as
+ *    turning the coach off: an answer that arrives after the coach was
+ *    turned off (or off and on again), or after the chat was deleted, isn't
+ *    saved.
  *
  * Secrets: ANTHROPIC_API_KEY (Supabase > Edge Functions > Secrets), never in
  * the app. SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are
@@ -37,7 +50,6 @@ import {
   COACH_MODEL,
   COACH_SYSTEM,
   type CoachContext,
-  CRISIS_NOTE,
   CUT_SHORT_NOTE,
   estimateCostUsd,
   formatContext,
@@ -47,15 +59,14 @@ import {
   localToday,
   MAX_REPLY_CHARS,
   MAX_TOKENS,
-  mentionsSelfHarm,
   parseCoachRequest,
   REFUSAL_REPLY,
-  refusalMessage,
   RETRY_NOTE,
   reviewWeekStart,
   SAFE_REPLY,
-  withCrisisContacts,
+  saysUnder18,
 } from '../_shared/coach.ts';
+import { CRISIS_NOTE, mentionsSelfHarm, refusalMessage, withCrisisContacts } from '../_shared/crisis.ts';
 
 const ANTHROPIC_KEY = Deno.env.get('ANTHROPIC_API_KEY');
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
@@ -63,7 +74,20 @@ const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const admin = createClient(SUPABASE_URL, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
-const anthropic = ANTHROPIC_KEY ? new Anthropic({ apiKey: ANTHROPIC_KEY, maxRetries: 1, timeout: 60_000 }) : null;
+// No automatic retries: the SDK would retry a timed-out call, which the API
+// may already have billed. ask() below retries once itself, only for an error
+// the API answered with (overloaded, rate limited), which isn't billed.
+const anthropic = ANTHROPIC_KEY ? new Anthropic({ apiKey: ANTHROPIC_KEY, maxRetries: 0, timeout: 60_000 }) : null;
+
+/** An error the API itself answered with: nothing was generated, so nothing was billed. */
+function answeredWithError(e: unknown): boolean {
+  return e instanceof Anthropic.APIError && typeof e.status === 'number';
+}
+
+/** Worth one more go: overloaded, rate limited or a server error. */
+function retryable(e: unknown): boolean {
+  return answeredWithError(e) && [429, 500, 502, 503, 529].includes((e as { status: number }).status);
+}
 
 const reply = (status: number, body: Record<string, unknown>) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -95,28 +119,30 @@ function addUsage(total: Usage, more: Usage) {
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return reply(405, { message: 'Method not allowed' });
-  if (!anthropic) return reply(500, { message: 'The coach isn’t set up yet.' });
 
-  const authorization = req.headers.get('Authorization');
-  if (!authorization) return reply(401, { message: 'Sign in again.' });
-  const asUser = createClient(SUPABASE_URL, Deno.env.get('SUPABASE_ANON_KEY')!, {
-    global: { headers: { Authorization: authorization } },
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  const { data: who, error: whoError } = await asUser.auth.getUser();
-  if (whoError || !who.user) return reply(401, { message: 'Sign in again.' });
-  const userId = who.user.id;
-
+  // Read first, so every refusal below, even "sign in again", still carries
+  // crisis contacts if the message is about self-harm.
   const body = await req.json().catch(() => null);
-  const request = parseCoachRequest(body);
-  // What the person wrote, if it's a chat message, even one too long to send:
-  // a refusal still carries crisis contacts if it's about self-harm.
+  // What the person wrote, if it's a chat message, even one too long to send.
   const written =
     body && typeof body === 'object' && typeof (body as { message?: unknown }).message === 'string'
       ? ((body as { message: string }).message)
       : null;
   const refuse = (status: number, message: string, extra: Record<string, unknown> = {}) =>
     reply(status, { message: refusalMessage(message, written), ...extra });
+
+  if (!anthropic) return refuse(500, 'The coach isn’t set up yet.');
+  const authorization = req.headers.get('Authorization');
+  if (!authorization) return refuse(401, 'Sign in again.');
+  const asUser = createClient(SUPABASE_URL, Deno.env.get('SUPABASE_ANON_KEY')!, {
+    global: { headers: { Authorization: authorization } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data: who, error: whoError } = await asUser.auth.getUser();
+  if (whoError || !who.user) return refuse(401, 'Sign in again.');
+  const userId = who.user.id;
+
+  const request = parseCoachRequest(body);
   if (!request) return refuse(400, 'That message can’t be sent. Keep it under 1,000 characters.');
 
   // --- A note or check-in that already exists. ------------------------------
@@ -133,6 +159,22 @@ Deno.serve(async (req) => {
   const saved = await findSaved();
   if (saved) return reply(200, { reply: saved, saved: true });
 
+  // The consent this call runs under. An answer is saved only if it's still
+  // this one (coach_save_messages): turning the coach off and on again while
+  // it's answering doesn't let the old answer back in.
+  const { data: consent, error: consentError } = await admin
+    .from('profiles')
+    .select('coach_consented_at')
+    .eq('user_id', userId)
+    .maybeSingle<{ coach_consented_at: string | null }>();
+  // Checked before anything is counted: a failed read would otherwise bill a
+  // call whose answer could never be saved.
+  if (consentError) return refuse(500, 'Couldn’t reach the coach. Try again.');
+  const consentedAt = consent?.coach_consented_at ?? null;
+  if (consentedAt == null) {
+    return refuse(REFUSED.no_consent.status, REFUSED.no_consent.message, { reason: 'no_consent' });
+  }
+
   // --- Pro, consent and the caps, then the call is counted. ------------------
   const { data: reserved, error: reserveError } = await admin
     .rpc('coach_reserve', {
@@ -148,7 +190,16 @@ Deno.serve(async (req) => {
     return refuse(refused.status, refused.message, { reason: reserved.status });
   }
   const usageId = reserved.usage_id;
+  /** Gives the call back: only when nothing can have been billed. */
   const release = () => admin.from('coach_usage').delete().eq('id', usageId);
+  /**
+   * Keeps a call that may have been billed, but lets a note or check-in that
+   * wasn't saved be made again: its workout or week comes off the row.
+   */
+  const keepButFree = () =>
+    request.kind === 'chat'
+      ? Promise.resolve()
+      : admin.from('coach_usage').update({ workout_id: null, week_start: null }).eq('id', usageId);
 
   // --- The summary of their training, read as them. -------------------------
   const { data: ctxData, error: ctxError } = await asUser.rpc('rpc_coach_context', {
@@ -177,22 +228,28 @@ Deno.serve(async (req) => {
   }
 
   // --- What Claude sees. ----------------------------------------------------
+  // The recent chat goes with a chat message, and for any kind it's read for
+  // anything the person said about their age.
+  const { data: rows } = await asUser
+    .from('coach_messages')
+    .select('role, content')
+    .eq('kind', 'chat')
+    .order('created_at', { ascending: false })
+    .limit(HISTORY_MESSAGES);
+  const recent = ((rows ?? []) as { role: 'user' | 'assistant'; content: string }[]).reverse();
   let messages: { role: 'user' | 'assistant'; content: string }[];
   if (request.kind === 'chat') {
-    const { data: rows } = await asUser
-      .from('coach_messages')
-      .select('role, content')
-      .eq('kind', 'chat')
-      .order('created_at', { ascending: false })
-      .limit(HISTORY_MESSAGES);
-    const earlier = historyMessages(((rows ?? []) as { role: 'user' | 'assistant'; content: string }[]).reverse());
-    messages = [...earlier, { role: 'user', content: request.message }];
+    messages = [...historyMessages(recent), { role: 'user', content: request.message }];
   } else {
     messages = [{ role: 'user', content: kindTask(request.kind) }];
   }
 
-  const askedAt = new Date();
-  const summary = formatContext(context, { reviewWeek });
+  // Teen mode, for the instructions and the checks alike, unless they said
+  // they're 18 or older and nothing they've written since says otherwise.
+  const theirWords = [...recent.filter((m) => m.role === 'user').map((m) => m.content), ...(request.kind === 'chat' ? [request.message] : [])];
+  const adult = context.adult === true && !saysUnder18(theirWords);
+
+  const summary = formatContext({ ...context, adult }, { reviewWeek });
   // The summary is cached only for the chat, where the next question often
   // follows within five minutes. A note or a check-in is made once, so a
   // cache write (1.25 times the input price) would never be read back.
@@ -203,6 +260,15 @@ Deno.serve(async (req) => {
 
   /** One answer from Claude; `retry` says which check the last one failed. */
   const ask = async (retry?: string) => {
+    try {
+      return await askOnce(retry);
+    } catch (e) {
+      if (!retryable(e)) throw e;
+      await new Promise((r) => setTimeout(r, 1500));
+      return await askOnce(retry);
+    }
+  };
+  const askOnce = async (retry?: string) => {
     const response = await anthropic.beta.messages.create({
       model: COACH_MODEL,
       max_tokens: MAX_TOKENS[request.kind],
@@ -250,12 +316,12 @@ Deno.serve(async (req) => {
     // The safety checks in code (checkReply): a clear break gets one more
     // try with the rule spelled out, then a safe answer instead.
     if (response.stop_reason !== 'refusal' && answer.length > 0) {
-      const first = checkReply(answer, { adult: context.adult });
+      const first = checkReply(answer, { adult });
       if (first) {
         problem = first;
         ({ response, text: answer } = await ask(RETRY_NOTE[first]));
         addUsage(usage, response.usage as Usage);
-        if (response.stop_reason !== 'refusal' && checkReply(answer, { adult: context.adult })) {
+        if (response.stop_reason !== 'refusal' && checkReply(answer, { adult })) {
           answer = SAFE_REPLY;
         }
       }
@@ -283,66 +349,69 @@ Deno.serve(async (req) => {
     const timedOut = e instanceof Anthropic.APIConnectionTimeoutError;
     if (usage) {
       // The AI answered (and billed it), but the retry failed or the answer
-      // was empty. A note or check-in keeps its cost but not its workout or
-      // week, so it can be made again.
+      // was empty. It keeps its cost; a note or check-in loses its workout
+      // or week, so it can be made again.
       await recordUsage(usage);
-      if (request.kind !== 'chat') {
-        await admin.from('coach_usage').update({ workout_id: null, week_start: null }).eq('id', usageId);
-      }
-    } else if (!(timedOut && request.kind === 'chat')) {
-      // Refused or unreachable: nothing was billed, so it doesn't count. A
-      // note or check-in that timed out is let go too, or it could never be
-      // made again; its answers are short enough that it shouldn't happen.
+      await keepButFree();
+    } else if (answeredWithError(e)) {
+      // The API answered with an error: nothing was billed, so it doesn't count.
       await release();
+    } else {
+      // Timed out, or the connection dropped: the AI may have billed it, and
+      // asking again for free could be repeated. It stays counted with its
+      // tokens unknown (coach_reserve prices it at the worst case); a note or
+      // check-in can still be made again.
+      await keepButFree();
     }
-    // A chat answer that timed out stays counted (its tokens unknown): the
-    // AI may have billed it, and asking again for free could be repeated.
     const status = e instanceof Anthropic.APIError ? e.status : undefined;
     console.error('coach: Claude call failed', status ?? '', timedOut ? 'timeout' : '', e instanceof Error ? e.message : '');
     return refuse(502, 'The coach couldn’t answer just now. Try again in a minute.');
   }
   text = text.slice(0, MAX_REPLY_CHARS);
 
-  // Turned off while the AI was answering: nothing is saved after that.
-  const { data: still } = await admin
-    .from('profiles')
-    .select('coach_consented_at')
-    .eq('user_id', userId)
-    .maybeSingle<{ coach_consented_at: string | null }>();
-  if (!still?.coach_consented_at) {
+  // --- Saved, so the chat and the cards come back next time. ----------------
+  // coach_save_messages takes the same lock as turning the coach off and
+  // deleting the chat, so an answer can't land after either: turned off (or
+  // off and on again) while it was answering, it isn't saved at all.
+  const rowsToSave =
+    request.kind === 'chat'
+      ? [
+          { kind: 'chat', role: 'user', content: request.message },
+          { kind: 'chat', role: 'assistant', content: text },
+        ]
+      : [
+          {
+            kind: request.kind,
+            role: 'assistant',
+            content: text,
+            workout_id: request.kind === 'workout_note' ? request.workoutId : null,
+            week_start: request.kind === 'weekly' ? reviewWeek : null,
+          },
+        ];
+  const { data: outcome, error: saveError } = await admin.rpc('coach_save_messages', {
+    p_user: userId,
+    p_consented_at: consentedAt,
+    // Its usage row dates the question by the database's clock.
+    p_usage_id: usageId,
+    p_rows: rowsToSave,
+  });
+  if (outcome === 'no_consent') {
+    // The answer was billed and stays counted, but it isn't shown or kept.
+    await keepButFree();
     return refuse(REFUSED.no_consent.status, REFUSED.no_consent.message, { reason: 'no_consent' });
   }
-
-  // --- Saved, so the chat and the cards come back next time. ----------------
-  if (request.kind === 'chat') {
-    const { error } = await admin.from('coach_messages').insert([
-      { user_id: userId, kind: 'chat', role: 'user', content: request.message, created_at: askedAt.toISOString() },
-      { user_id: userId, kind: 'chat', role: 'assistant', content: text, created_at: new Date().toISOString() },
-    ]);
-    if (error) {
-      console.error('coach: could not save the chat', error.message);
-      // The answer is still shown; the app keeps it on screen.
-      return reply(200, { reply: text, saved: false, stored: false });
-    }
-  } else {
-    const { error } = await admin.from('coach_messages').insert({
-      user_id: userId,
-      kind: request.kind,
-      role: 'assistant',
-      content: text,
-      workout_id: request.kind === 'workout_note' ? request.workoutId : null,
-      week_start: request.kind === 'weekly' ? reviewWeek : null,
-    });
+  if (outcome === 'duplicate') {
     // Two at once: the other one was saved first, so show that.
-    if (error?.code === '23505') {
-      const first = await findSaved();
-      if (first) return reply(200, { reply: first, saved: true });
-    } else if (error) {
-      console.error('coach: could not save the note', error.message);
-      // Let it go, so it can be made again next time; this answer is still shown.
-      await release();
-      return reply(200, { reply: text, saved: false, stored: false });
-    }
+    const first = await findSaved();
+    if (first) return reply(200, { reply: first, saved: true });
+  }
+  if (saveError || outcome !== 'saved') {
+    // 'cleared' (the chat was deleted while it answered) or a failed save:
+    // the answer is still shown, and the app keeps it on screen. It stays
+    // counted; a note or check-in can be made again.
+    if (saveError) console.error('coach: could not save', saveError.message);
+    await keepButFree();
+    return reply(200, { reply: text, saved: false, stored: false });
   }
 
   return reply(200, { reply: text, saved: false, stored: true });

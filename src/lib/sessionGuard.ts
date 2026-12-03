@@ -41,7 +41,9 @@ export class OtherAccountError extends Error {
  * Another workout is still open for this account, on another phone or from a
  * session that never finished. One open workout per person is a database rule,
  * so this one can't be saved while it's still in progress. One that's finished
- * is saved as finished instead; see src/data/mutationDefaults.ts.
+ * is saved as finished instead; see src/data/mutationDefaults.ts. Until then
+ * it's kept and tried again (CONFLICT_RETRIES), with its sets waiting behind
+ * it, rather than dropped.
  */
 export class OpenWorkoutConflictError extends Error {
   constructor() {
@@ -58,6 +60,14 @@ export class OpenWorkoutConflictError extends Error {
  */
 export const SESSION_RETRIES = 8;
 export const DEFAULT_RETRIES = 2;
+/**
+ * A workout started while another is open is kept on the phone and tried
+ * again until it can be saved: once Finish is tapped here (it's then saved as
+ * finished), or once the other one is finished or deleted. Its sets wait
+ * behind it in the workout queue, and the whole queue survives the app being
+ * closed. About a day of tries, 15 seconds apart, before it gives up.
+ */
+export const CONFLICT_RETRIES = 6000;
 
 /**
  * The class alone isn't enough: postgrest-js catches a rejected fetch and hands
@@ -71,6 +81,7 @@ function isSessionUnavailable(error: unknown): boolean {
 
 export function shouldRetry(failureCount: number, error: unknown): boolean {
   if (error instanceof OtherAccountError) return false;
+  if (error instanceof OpenWorkoutConflictError) return failureCount < CONFLICT_RETRIES;
   const limit = isSessionUnavailable(error) ? SESSION_RETRIES : DEFAULT_RETRIES;
   return failureCount < limit;
 }

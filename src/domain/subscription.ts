@@ -61,6 +61,8 @@ export interface EntitlementLike {
   /** Null for a lifetime purchase, which never expires. */
   expirationDate: string | null;
   productIdentifier: string;
+  /** Where it was bought: "APP_STORE", "PLAY_STORE"… Missing in older test shapes. */
+  store?: string;
 }
 
 export interface CustomerInfoLike {
@@ -76,6 +78,12 @@ export interface ProStatus {
   /** When the current period ends; null for lifetime. */
   expiresAt: string | null;
   productId: string | null;
+  /**
+   * The store that bills it: "APP_STORE", "PLAY_STORE", or another of
+   * RevenueCat's names. Null when not Pro or not known. Someone can buy on an
+   * iPhone and later use Android, so this, not the phone, says where to cancel.
+   */
+  store: string | null;
 }
 
 export const NO_PRO: ProStatus = {
@@ -85,6 +93,7 @@ export const NO_PRO: ProStatus = {
   trial: false,
   expiresAt: null,
   productId: null,
+  store: null,
 };
 
 export function proStatusFrom(info: CustomerInfoLike | null | undefined): ProStatus {
@@ -97,6 +106,7 @@ export function proStatusFrom(info: CustomerInfoLike | null | undefined): ProSta
     trial: e.periodType.toUpperCase() === 'TRIAL',
     expiresAt: e.expirationDate,
     productId: e.productIdentifier,
+    store: e.store ?? null,
   };
 }
 
@@ -128,6 +138,39 @@ export function storeWording(platform: string): { account: string; cancel: strin
     account: 'Apple ID',
     cancel: 'Apple keeps charging until you cancel it in Settings > your name > Subscriptions.',
   };
+}
+
+const APPLE_CANCEL = 'Apple keeps charging until you cancel it in Settings > your name > Subscriptions on an iPhone or iPad.';
+const GOOGLE_CANCEL =
+  'Google Play keeps charging until you cancel it in the Play Store app > your profile > Payments & subscriptions > Subscriptions.';
+
+/**
+ * How to stop paying for Pro, for the store that actually bills it rather
+ * than the phone in hand: Pro bought on an iPhone is still billed by Apple
+ * when its owner is on Android. When the store isn't known (Pro not loaded,
+ * not active here, or bought somewhere else), both are given. Null for a
+ * lifetime purchase, which never charges again.
+ */
+export function cancelInstructions(status: ProStatus | null | undefined): string | null {
+  if (status?.active && status.lifetime) return null;
+  const store = status?.active ? status.store : null;
+  if (store === 'APP_STORE' || store === 'MAC_APP_STORE') return APPLE_CANCEL;
+  if (store === 'PLAY_STORE') return GOOGLE_CANCEL;
+  return `If you bought it on an iPhone or iPad: ${APPLE_CANCEL} If you bought it on Android: ${GOOGLE_CANCEL}`;
+}
+
+/**
+ * Pro billed by Apple but managed from an Android phone: Apple's settings
+ * only open on an iPhone, iPad or Mac, so this says where to go instead.
+ */
+export const APPLE_FROM_ANDROID =
+  'Your Pro is billed by Apple, so it’s changed or cancelled on an iPhone or iPad: Settings > your name > Subscriptions.';
+
+/** Which store's subscription settings to send someone to: the billing store when known, else this phone's. */
+export function manageStore(store: string | null | undefined, platform: string): 'apple' | 'google' {
+  if (store === 'APP_STORE' || store === 'MAC_APP_STORE') return 'apple';
+  if (store === 'PLAY_STORE') return 'google';
+  return platform === 'android' ? 'google' : 'apple';
 }
 
 // --- Paywall ---------------------------------------------------------------

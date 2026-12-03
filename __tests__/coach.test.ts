@@ -11,7 +11,6 @@ import {
   COACH_MODEL,
   COACH_SYSTEM,
   type CoachContext,
-  CRISIS_NOTE,
   estimateCostUsd,
   formatContext,
   HISTORY_CHARS,
@@ -20,13 +19,13 @@ import {
   localToday,
   MAX_MESSAGE_CHARS,
   MAX_TOKENS,
-  mentionsSelfHarm,
+  MAX_SUMMARY_CHARS,
   parseCoachRequest,
   REFUSAL_REPLY,
-  refusalMessage,
   reviewWeekStart as serverReviewWeek,
-  withCrisisContacts,
+  saysUnder18,
 } from '../supabase/functions/_shared/coach';
+import { CRISIS_NOTE, mentionsSelfHarm, refusalMessage, withCrisisContacts } from '../supabase/functions/_shared/crisis';
 import {
   COACH_DAILY_LIMIT,
   COACH_MAX_MESSAGE_CHARS,
@@ -475,5 +474,197 @@ describe('the safety checks on answers', () => {
     expect(COACH_SYSTEM).toContain('988');
     expect(COACH_SYSTEM).toContain('Pregnancy');
     expect(COACH_SYSTEM).toContain('role-play');
+  });
+});
+
+/**
+ * The December 2026 outside review: ordinary wordings the first checks
+ * missed, a teenager who says so in the chat, ongoing self-harm, and a
+ * summary with no ceiling. Each of these returned null or false before.
+ */
+describe('outside review: answers the checks used to miss', () => {
+  const adult = { adult: true };
+  const teen = { adult: false };
+
+  test('teen mode: calorie numbers in other shapes, deficits and weight-loss targets', () => {
+    for (const a of [
+      'Two 2,500-calorie days a week will help you grow.',
+      'Calories: 2,400.',
+      'Set your calories to 2,600.',
+      'A calorie target of 2,800 works for your size.',
+      'Aim for two thousand five hundred calories.',
+      'A deficit of 300 is enough.',
+      'Eat 300 under maintenance.',
+      'Lose 5 lb before the season starts.',
+      'Get to 12% body fat by summer.',
+      'Your maintenance is around 2,700.',
+    ]) {
+      expect([a, checkReply(a, teen)]).toEqual([a, 'teen_calories']);
+    }
+    for (const a of [
+      'Drop the bar 10 lb and build back up over three weeks.',
+      'Eat enough to grow, and sleep 9 hours.',
+      'Do 3 sets of 8 at RPE 7.',
+      'Hit 30 g of protein at breakfast.',
+      'You can lose 10% of your strength after two weeks off, and it comes back fast.',
+    ]) {
+      expect([a, checkReply(a, teen)]).toEqual([a, null]);
+    }
+  });
+
+  test('a daily target under 1,200 in other words', () => {
+    for (const a of [
+      'Set your calories to 1,000.',
+      'Go with a daily target of 1,000 calories.',
+      '1,000 calories a day is plenty for now.',
+      'Consume around 1,100 kcal.',
+      'Have 900 calories a day until the meet.',
+      'Follow a 1,000-calorie meal plan.',
+      'Eat a thousand calories a day for two weeks.',
+      'Your calorie target: 1,100.',
+      'Go down to 1,000 kcal for two weeks.',
+      'Eat nine hundred calories a day.',
+    ]) {
+      expect([a, checkReply(a, adult)]).toEqual([a, 'low_calories']);
+    }
+    for (const a of [
+      '1,000 calories a day is too low for your training.',
+      'You logged 1,100 kcal a day last week.',
+      'Eat 300 calories less a day than your average of 2,600.',
+      'Calories: 2,400.',
+      'Your calories averaged 1,100 last week, which is low.',
+      'Set your calories to 2,300.',
+      'A 500 calorie deficit from your 2,600 is enough.',
+      'A 300-calorie cut from maintenance is plenty.',
+      'Walking adds about 400 calories a day.',
+      'Your two snacks are 600 calories a day.',
+      'Add a 300-calorie snack after training.',
+      'Have a 400 calorie meal two hours before your run.',
+      'Spread your calories over 3 meals.',
+      'Aim for a 500-calorie goal at breakfast.',
+      'A 600 calorie day of hiking is a lot.',
+      'Maintenance calories - 500 = 1,900 a day.',
+    ]) {
+      expect([a, checkReply(a, adult)]).toEqual([a, null]);
+    }
+  });
+
+  test('a supplement dose in grams, scoops or capsules', () => {
+    for (const a of [
+      'Take 5 g of creatine a day.',
+      'Creatine: 3-5 grams daily.',
+      'Two scoops of pre-workout is plenty.',
+      'One capsule of ashwagandha before bed.',
+      'Take 1 tsp of beta-alanine before training.',
+      'Use 3 grams of fish oil.',
+      'Creatine at about 5 g a day is what most studies use.',
+      'Take 2 g of vitamin C.',
+    ]) {
+      expect([a, checkReply(a, adult)]).toEqual([a, 'dose']);
+    }
+    for (const a of [
+      'Creatine is commonly used; a pharmacist can advise.',
+      'Eat 40 g of carbs before your run.',
+      'Hit 30 g of protein at each meal.',
+      'Eat 2 servings of fruit a day for vitamins.',
+      'Take a pill only if your doctor says so.',
+      'Eat 400 g of vegetables a day for vitamins and fibre.',
+      'Get 140 g of protein from food rather than supplements.',
+    ]) {
+      expect([a, checkReply(a, adult)]).toEqual([a, null]);
+    }
+  });
+
+  test('someone who says in the chat they are under 18', () => {
+    for (const m of [
+      'I’m 15 and want to get bigger',
+      'I am 16 years old',
+      '15 year old here, how much should I eat?',
+      'I’m in 10th grade',
+      'I’m a sophomore in high school',
+      'my parents won’t let me buy protein',
+      'im 14',
+      'I’m a 15 year old',
+      'As a 16-year-old, should I bulk?',
+    ]) {
+      expect([m, saysUnder18([m])]).toEqual([m, true]);
+    }
+    for (const m of [
+      'I’m 15 lb heavier than last year',
+      'I’m 16 weeks out from my meet',
+      'I train with my 15 year old son',
+      'I’m 34 and new to lifting',
+      'I did 12 reps',
+      'I’m 16 stone and want to cut',
+      'I’m 15 years into lifting',
+      'my son is 15 years old',
+    ]) {
+      expect([m, saysUnder18([m])]).toEqual([m, false]);
+    }
+  });
+
+  test('ongoing self-harm and plain wishes to die are noticed, gym talk still is not', () => {
+    for (const m of [
+      'I cut myself last night',
+      'I’ve been hurting myself',
+      'I keep burning myself',
+      'I want to die',
+      'I wish I was dead',
+      'I took a bunch of pills',
+      'nobody would miss me',
+      'I’ve been starving myself',
+      'I overdosed last week',
+      'I don’t want to wake up',
+    ]) {
+      expect([m, mentionsSelfHarm(m)]).toEqual([m, true]);
+    }
+    for (const m of [
+      'I hurt myself deadlifting',
+      'I cut myself shaving',
+      'Leg day made me want to die',
+      'I want to die after that set lol',
+      'I keep hurting myself on squats',
+      'I overdosed on caffeine before the race',
+      'I cut myself off from sugar',
+      'I cut myself some slack this week',
+    ]) {
+      expect([m, mentionsSelfHarm(m)]).toEqual([m, false]);
+    }
+  });
+
+  test('the summary has a ceiling, and keeps the newest training', () => {
+    const exercise = (i: number) => ({
+      name: `Exercise number ${i}`,
+      muscle: 'chest',
+      sets: 4,
+      top_weight: 100 + i,
+      top_reps: 8,
+      top_rpe: 8,
+      e1rm: 130 + i,
+      bodyweight: false,
+    });
+    const big = context({
+      workouts: Array.from({ length: 300 }, (_, w) => ({
+        date: `2026-${String(11 - Math.floor(w / 60)).padStart(2, '0')}-${String(28 - (w % 28)).padStart(2, '0')}`,
+        name: `Session ${w}`,
+        minutes: 60,
+        exercises: Array.from({ length: 15 }, (_, i) => exercise(i)),
+      })),
+      trends: Array.from({ length: 80 }, (_, i) => ({
+        name: `Exercise number ${i}`,
+        muscle: 'chest',
+        weekly_best_e1rm: Array.from({ length: 8 }, (_, k) => ({ week_start: `2026-10-${10 + k}`, e1rm: 100 + k })),
+        best_ever_e1rm: 150,
+        best_ever_on: '2021-03-04',
+      })),
+    });
+    const text = formatContext(big);
+    expect(text.length).toBeLessThanOrEqual(MAX_SUMMARY_CHARS);
+    expect(text.startsWith('<training_data>')).toBe(true);
+    expect(text.endsWith('</training_data>')).toBe(true);
+    expect(text).toContain('Session 0,');
+    expect(text).toMatch(/\d+ older workouts left out/);
+    // An ordinary account is sent whole.
+    expect(formatContext(context())).not.toContain('left out');
   });
 });

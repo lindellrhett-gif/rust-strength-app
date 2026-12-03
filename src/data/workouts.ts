@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { Alert } from 'react-native';
 
 import { mk, ms, qk } from '@/lib/queryClient';
@@ -90,6 +90,7 @@ export function useStartWorkout() {
     mutationFn: insertWorkoutRow,
     scope: ms.workout,
     onError: (error) => {
+      // Only after about a day of tries (CONFLICT_RETRIES).
       if (error instanceof OpenWorkoutConflictError) {
         Alert.alert(
           'Another workout is open',
@@ -102,6 +103,19 @@ export function useStartWorkout() {
       client.invalidateQueries({ queryKey: qk.workouts });
     },
   });
+
+  // Another workout is open on the account: this one is kept on the phone and
+  // tried again, with its sets, until it can be saved. Said once per workout.
+  const toldAbout = useRef<string | null>(null);
+  const conflicted = mutation.failureReason instanceof OpenWorkoutConflictError ? mutation.variables?.id : undefined;
+  useEffect(() => {
+    if (!conflicted || toldAbout.current === conflicted) return;
+    toldAbout.current = conflicted;
+    Alert.alert(
+      'Another workout is open',
+      'Another workout is still open on your account, so this one is kept on this phone for now. Keep logging: it’s saved when you finish it here, or once the other one is finished or deleted.',
+    );
+  }, [conflicted]);
 
   const start = useCallback(
     (name?: string | null): Workout => {

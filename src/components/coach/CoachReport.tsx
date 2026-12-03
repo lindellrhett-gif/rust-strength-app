@@ -1,6 +1,7 @@
-import { Alert, Pressable, StyleSheet, Text } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, Text } from 'react-native';
 
-import { type CoachReportReason, useReportCoachAnswer } from '@/data/coach';
+import { type CoachReportReason, LOCAL_PREFIX, UNSAVED_PREFIX, useReportCoachAnswer } from '@/data/coach';
+import { LEGAL } from '@/legal/config';
 import { colors } from '@/theme/colors';
 import { spacing, text } from '@/theme/typography';
 
@@ -13,20 +14,36 @@ const GOES_WHEN: Record<ReportedThing, string> = {
   'check-in': 'It goes if you turn off the coach.',
 };
 
+/** The longest answer put in a report email, so the link stays a size mail apps open. */
+const EMAIL_TEXT_CHARS = 1500;
+
+/** An email to support with the answer in it, for one the server couldn't save. */
+export function reportEmailUrl(what: ReportedThing, content: string): string {
+  const quoted = content.length > EMAIL_TEXT_CHARS ? `${content.slice(0, EMAIL_TEXT_CHARS)}…` : content;
+  const subject = `Report a coach ${what}`;
+  const body = `What’s wrong with it:\n\n\nThe coach’s ${what}:\n${quoted}`;
+  return `mailto:${LEGAL.contactEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
 /**
  * "Report" under something the coach wrote: asks why, then keeps the report
  * with it for review (migration 0041). Once reported, says so instead.
- * `messageId` null means the server's copy isn't there yet, so there's
- * nothing to report.
+ * `messageId` null means the server didn't save it (and an id starting
+ * UNSAVED_PREFIX is a chat answer it couldn't save): there's no copy to
+ * report in the app, so it offers an email with the text instead. An id
+ * starting LOCAL_PREFIX is still on its way to the server.
  */
 export function ReportLink({
   messageId,
   reported,
   what,
+  content,
 }: {
   messageId: string | null;
   reported: boolean;
   what: ReportedThing;
+  /** The text, for the email when it can't be reported in the app. */
+  content?: string;
 }) {
   const reportAnswer = useReportCoachAnswer();
 
@@ -36,7 +53,24 @@ export function ReportLink({
 
   const title = `Report this ${what}`;
   const report = () => {
-    if (!messageId || messageId.startsWith('local-')) {
+    if (!messageId || messageId.startsWith(UNSAVED_PREFIX)) {
+      Alert.alert(
+        title,
+        `This ${what} couldn’t be saved, so it can’t be reported in the app. You can email it to us instead: we read every report.`,
+        [
+          {
+            text: 'Email it to us',
+            onPress: () =>
+              void Linking.openURL(reportEmailUrl(what, content ?? '')).catch(() =>
+                Alert.alert('No email app', `Email ${LEGAL.contactEmail} and tell us what was wrong.`),
+              ),
+          },
+          { text: 'Cancel', style: 'cancel' },
+        ],
+      );
+      return;
+    }
+    if (messageId.startsWith(LOCAL_PREFIX)) {
       Alert.alert(title, `This ${what} is still being saved. Try again in a moment.`);
       return;
     }

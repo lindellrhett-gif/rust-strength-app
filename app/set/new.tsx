@@ -15,7 +15,7 @@ import { SelectSheet, type Option } from '@/components/SelectSheet';
 import { keyboardAware } from '@/components/keyboard';
 import { useConvertToAssisted, useCreateExercise, useExercises } from '@/data/exercises';
 import { useCreateMachine, useMachines } from '@/data/machines';
-import { useProfile, useUpdateProfile } from '@/data/profile';
+import { bodyWeightPatch, useProfile, useUpdateProfile } from '@/data/profile';
 import {
   useAddSet,
   useExerciseHistory,
@@ -897,6 +897,9 @@ function sessionDay(when: string | number | Date): string {
  */
 function BodyweightPrompt({ unit }: { unit: string }) {
   const update = useUpdateProfile();
+  // Stamped only with the unit the profile really has, not the 'lb' shown
+  // while it loads.
+  const savedUnit = useProfile().data?.unit;
   const [value, setValue] = useState(unit === 'kg' ? 75 : 170);
   return (
     <View style={styles.prompt}>
@@ -921,7 +924,7 @@ function BodyweightPrompt({ unit }: { unit: string }) {
       />
       <Button
         label="Save bodyweight"
-        onPress={() => update.mutate({ body_weight: value })}
+        onPress={() => update.mutate(bodyWeightPatch(value, savedUnit))}
         loading={update.isPending}
       />
     </View>

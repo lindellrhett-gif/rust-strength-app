@@ -62,8 +62,34 @@ export function CoachThinking({ label = 'Your coach is thinking…' }: { label?:
   );
 }
 
-/** What someone without Pro sees: a faded sample answer and the paywall. */
-export function CoachLocked() {
+/**
+ * "Need to talk to someone now?": crisis contacts, always on the coach's
+ * screens whatever state it's in (no Pro, not turned on, out of messages,
+ * offline), since they're on the phone (app/crisis-support.tsx).
+ */
+export function CrisisLink() {
+  const router = useRouter();
+  return (
+    <Pressable
+      onPress={() => router.push('/crisis-support')}
+      accessibilityRole="link"
+      accessibilityLabel="Need to talk to someone now? Crisis contacts"
+      hitSlop={8}
+      style={styles.crisisLink}
+    >
+      <Ionicons name="heart-outline" size={14} color={colors.textMuted} />
+      <Text style={styles.crisisText}>Need to talk to someone now?</Text>
+    </Pressable>
+  );
+}
+
+/**
+ * What someone without Pro sees: a faded sample answer and the paywall. If
+ * the coach is still on from before (Pro ended), the way to turn it off and
+ * delete its history stays here too, through Privacy & legal.
+ */
+export function CoachLocked({ consented = false }: { consented?: boolean }) {
+  const router = useRouter();
   return (
     <ScrollView contentContainerStyle={styles.lockedContent}>
       <Text style={text.title}>Coach</Text>
@@ -83,6 +109,12 @@ export function CoachLocked() {
         session and a check-in each week. The coach is part of Rust Strength Pro.
       </Text>
       <ProCard />
+      {consented ? (
+        <Pressable onPress={() => router.push('/legal/privacy-center')} accessibilityRole="link" hitSlop={8}>
+          <Text style={styles.linkText}>Turn off the coach or delete its history</Text>
+        </Pressable>
+      ) : null}
+      <CrisisLink />
     </ScrollView>
   );
 }
@@ -113,10 +145,12 @@ export function CoachConsent() {
 
       <Card title="What it reads">
         <Row icon="barbell-outline" label="Your workouts and sets, last 8 weeks" />
-        <Row icon="walk-outline" label="Your runs and other activities" />
+        <Row icon="trophy-outline" label="Your best lift ever on each exercise, and its date" />
+        <Row icon="walk-outline" label="Your runs and other activities, last 8 weeks" />
         <Row icon="nutrition-outline" label="Your food diary averages and weigh-ins" />
         <Text style={text.caption}>
-          Never your friends’ data or your {Platform.OS === 'ios' ? 'Apple Health steps' : 'steps'}.
+          Names you give workouts, exercises and activities go as you typed them. Never your email, your friends’
+          data or your {Platform.OS === 'ios' ? 'Apple Health steps' : 'steps'}.
         </Text>
       </Card>
 
@@ -151,6 +185,7 @@ export function CoachConsent() {
         accessibilityLabel={adult == null ? 'Turn on coach. Answer the age question first.' : 'Turn on coach'}
       />
       <Button label="Not now" variant="secondary" onPress={() => router.back()} />
+      <CrisisLink />
     </ScrollView>
   );
 }
@@ -197,6 +232,8 @@ const styles = StyleSheet.create({
   link: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: spacing.xs },
   linkText: { color: colors.primary, fontSize: 15, fontWeight: '600' },
   thinking: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  crisisLink: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' },
+  crisisText: { color: colors.textMuted, fontSize: 13, textDecorationLine: 'underline' },
   lockedContent: { padding: spacing.lg, gap: spacing.lg },
   sample: { gap: spacing.sm, opacity: 0.5 },
   sampleMine: {

@@ -231,7 +231,7 @@ export function ProRow() {
   const openCustomerCenter = () => {
     afterClose.current = () =>
       customerCenter.mutate(
-        { lifetime: status.data?.lifetime },
+        { lifetime: status.data?.lifetime, store: status.data?.store },
         {
           onSuccess: (outcome) => {
             if (outcome === 'customerCenter') setOpen(true);

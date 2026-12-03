@@ -21,12 +21,14 @@
  * use, so an older build without them reports that it needs updating.
  */
 import { applicationId } from 'expo-application';
-import { Linking, Platform } from 'react-native';
+import { Alert, Linking, Platform } from 'react-native';
 import type { CustomerInfo } from 'react-native-purchases';
 
 import {
+  APPLE_FROM_ANDROID,
   PRO_ENTITLEMENT,
   hasSellableFeatures,
+  manageStore,
   paywallOutcome,
   proStatusFrom,
   revenueCatKeyFor,
@@ -158,9 +160,13 @@ export function playSubscriptionsUrl(packageName: string | null = applicationId)
  * isn't a subscription and isn't listed there, so its owner gets an email to
  * support. Those two resolve as soon as they are shown. RevenueCat's
  * subscription sheet is iOS only, so on Android a subscriber gets Google
- * Play's subscriptions page for this app instead.
+ * Play's subscriptions page for this app, or, for Pro billed by Apple, a
+ * note saying to cancel it on an iPhone or iPad.
  */
-export async function openCustomerCenter({ lifetime = false }: { lifetime?: boolean } = {}): Promise<CustomerCenterOutcome> {
+export async function openCustomerCenter({
+  lifetime = false,
+  store = null,
+}: { lifetime?: boolean; store?: string | null } = {}): Promise<CustomerCenterOutcome> {
   try {
     const { default: RevenueCatUI } = await loadUi();
     await RevenueCatUI.presentCustomerCenter();
@@ -170,8 +176,16 @@ export async function openCustomerCenter({ lifetime = false }: { lifetime?: bool
       await Linking.openURL(PURCHASE_HELP_MAILTO);
       return 'emailSupport';
     }
-    if (Platform.OS === 'android') {
+    // The store that bills it, which needn't be this phone's: Pro bought on
+    // an iPhone and used on Android is still Apple's to cancel.
+    const where = manageStore(store, Platform.OS);
+    if (where === 'google') {
       await Linking.openURL(playSubscriptionsUrl());
+      return 'manageSubscriptions';
+    }
+    if (Platform.OS !== 'ios') {
+      // Apple's subscription settings don't open from Android.
+      Alert.alert('Manage your subscription', APPLE_FROM_ANDROID);
       return 'manageSubscriptions';
     }
     const { default: Purchases } = await load();

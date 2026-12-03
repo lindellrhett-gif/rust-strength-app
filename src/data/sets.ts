@@ -5,7 +5,7 @@ import { mk, ms, qk } from '@/lib/queryClient';
 import { supabase } from '@/lib/supabase';
 import { toLocalDateString } from '@/lib/dates';
 import { newId } from '@/lib/ids';
-import type { MuscleGroup, SetRow } from '@/lib/database.types';
+import type { MuscleGroup, Profile, SetRow } from '@/lib/database.types';
 import { e1rmFromSet, type LoggedSet } from '@/domain/recommender';
 import type { SessionSet } from '@/domain/lastSession';
 import type { MachineSet } from '@/domain/machines';
@@ -202,6 +202,10 @@ export function useAddSet() {
           ) / 10;
 
       const now = new Date().toISOString();
+      // The unit the weights were entered in, if the profile is loaded: a set
+      // queued here and sent after the unit was switched on another phone is
+      // converted on the server instead of being read in the new unit.
+      const enteredUnit = client.getQueryData<Profile>(qk.profile)?.unit ?? null;
       const row: SetRow = {
         // Generated here so the set can be queued behind a workout that has not
         // reached the server yet, and so a replay cannot duplicate it.
@@ -224,6 +228,7 @@ export function useAddSet() {
         order_index: input.orderIndex,
         performed_at: now,
         created_at: now,
+        entered_unit: enteredUnit,
       };
 
       // Show it immediately, with the exercise and machine names the workout

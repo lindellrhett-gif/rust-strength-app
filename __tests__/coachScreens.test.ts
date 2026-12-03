@@ -20,10 +20,12 @@ const mockSavedArgs = jest.fn();
 const mockReport = jest.fn();
 
 const mockAlert = jest.fn();
+const mockOpenURL = jest.fn(async (_url: string) => undefined);
 const mockPlatform = { OS: 'ios' };
 jest.mock('react-native', () => ({
   ActivityIndicator: 'ActivityIndicator',
   Alert: { alert: mockAlert },
+  Linking: { openURL: (url: string) => mockOpenURL(url) },
   Platform: mockPlatform,
   Pressable: 'Pressable',
   ScrollView: 'ScrollView',
@@ -51,6 +53,8 @@ jest.mock('@/data/coach', () => {
   }
   return {
     CoachError,
+    LOCAL_PREFIX: 'local-',
+    UNSAVED_PREFIX: 'unsaved-',
     useTurnOnCoach: () => ({ turnOn: mockTurnOn, isPending: false }),
     useCoachReady: () => mockReady,
     useWeeklyCheckIn: () => mockCheckIn,
@@ -103,6 +107,7 @@ beforeEach(() => {
   mockSavedArgs.mockReset();
   mockReport.mockReset();
   mockAlert.mockReset();
+  mockOpenURL.mockClear();
   mockPlatform.OS = 'ios';
 });
 
@@ -118,14 +123,26 @@ describe('consent', () => {
     const text = words(render(createElement(CoachConsent)));
     expect(text).toContain('Anthropic');
     expect(text).toContain('Your workouts and sets, last 8 weeks');
-    expect(text).toContain('Never your friends’ data or your Apple Health steps.');
+    expect(text).toContain('Never your email, your friends’ data or your Apple Health steps.');
     expect(text).toContain('isn’t medical advice');
+  });
+
+  test('says it reads your best lifts ever and the names you type, as the outside review asked', () => {
+    const text = words(render(createElement(CoachConsent)));
+    expect(text).toContain('Your best lift ever on each exercise, and its date');
+    expect(text).toContain('Names you give workouts, exercises and activities go as you typed them.');
+  });
+
+  test('crisis contacts are a tap away before the coach is even on', () => {
+    const tree = render(createElement(CoachConsent));
+    act(() => tree.root.findByProps({ accessibilityLabel: 'Need to talk to someone now? Crisis contacts' }).props.onPress());
+    expect(mockPush).toHaveBeenCalledWith('/crisis-support');
   });
 
   test('on Android, which has no Apple Health, it says steps', () => {
     mockPlatform.OS = 'android';
     const text = words(render(createElement(CoachConsent)));
-    expect(text).toContain('Never your friends’ data or your steps.');
+    expect(text).toContain('Never your email, your friends’ data or your steps.');
     expect(text).not.toContain('Apple Health');
   });
 
@@ -234,6 +251,22 @@ describe('the check-in in the chat', () => {
     const [, , buttons, options] = mockAlert.mock.calls.at(-1) as [string, string, { text: string }[], { cancelable?: boolean }];
     expect(buttons.slice(0, 3).map((b) => b.text)).toEqual(['Unsafe or harmful', 'Wrong about my training', 'Something else']);
     expect(options).toEqual({ cancelable: true });
+  });
+
+  test('one the server couldn’t save can be emailed instead, with its text', () => {
+    mockCheckIn = { data: 'Strong week.\nFocus: Sleep more.', isLoading: false };
+    // Looked up, and not there: the server didn't save it.
+    mockSaved = { data: null };
+    const tree = render(createElement(WeeklyCheckIn, { onAsk: jest.fn() }));
+    act(() => tree.root.findByProps({ accessibilityLabel: 'Report this check-in' }).props.onPress());
+    const [, message, buttons] = mockAlert.mock.calls.at(-1) as [string, string, { text: string; onPress?: () => void }[]];
+    expect(message).toContain('couldn’t be saved');
+    expect(message).not.toContain('still being saved');
+    act(() => buttons.find((b) => b.text === 'Email it to us')!.onPress!());
+    const url = mockOpenURL.mock.calls.at(-1)![0];
+    expect(url.startsWith('mailto:support@bluestemsoftware.com?')).toBe(true);
+    expect(decodeURIComponent(url)).toContain('Focus: Sleep more.');
+    expect(mockReport).not.toHaveBeenCalled();
   });
 
   test('says so once reported', () => {

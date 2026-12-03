@@ -128,6 +128,8 @@ export type Database = {
            * session on the athlete's local day. Optional like share_choice_at.
            */
           time_zone?: string | null;
+          /** Migration 0053: when the coach chat was last deleted, so a late answer isn't saved into it. */
+          coach_chat_cleared_at?: string | null;
         };
         Insert: {
           user_id: string;
@@ -161,6 +163,12 @@ export type Database = {
           coach_consented_at?: string | null;
           coach_adult?: boolean | null;
           time_zone?: string | null;
+          /**
+           * Migration 0053: the unit a body weight in this change was typed
+           * in. The server converts it to the profile's unit and never stores
+           * the stamp.
+           */
+          body_weight_entered_unit?: 'lb' | 'kg' | null;
         };
         Relationships: [];
       };
@@ -294,6 +302,11 @@ export type Database = {
           order_index: number;
           performed_at: string;
           created_at: string;
+          /**
+           * Migration 0053: the unit the weights were entered in. Write-only:
+           * the server converts them to the profile's unit and stores null.
+           */
+          entered_unit?: 'lb' | 'kg' | null;
         };
         Insert: {
           id?: string;
@@ -315,6 +328,7 @@ export type Database = {
           order_index?: number;
           performed_at?: string;
           created_at?: string;
+          entered_unit?: 'lb' | 'kg' | null;
         };
         Update: {
           machine_id?: string | null;
@@ -328,6 +342,7 @@ export type Database = {
           duration_seconds?: number | null;
           e1rm?: number;
           order_index?: number;
+          entered_unit?: 'lb' | 'kg' | null;
         };
         Relationships: [
           {
@@ -924,6 +939,10 @@ export type Database = {
         Args: { p_message: string; p_reason: 'unsafe' | 'wrong' | 'other' };
         Returns: undefined;
       };
+      /** Migration 0053: consent taken back and every coach message deleted, in one locked step. */
+      rpc_coach_turn_off: { Args: Record<string, never>; Returns: undefined };
+      /** Migration 0053: the coach chat deleted, so an answer still on its way isn't saved into it. */
+      rpc_coach_delete_chat: { Args: Record<string, never>; Returns: undefined };
       /** Migration 0052: switches lb and kg and converts every stored weight. */
       rpc_change_unit: { Args: { p_unit: 'lb' | 'kg' }; Returns: undefined };
       rpc_save_run: {

@@ -114,7 +114,7 @@ export function useShowPaywall() {
 export function useCustomerCenter() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (options?: { lifetime?: boolean }) => openCustomerCenter(options),
+    mutationFn: (options?: { lifetime?: boolean; store?: string | null }) => openCustomerCenter(options),
     onSettled: () => client.invalidateQueries({ queryKey: qk.proStatus }),
   });
 }

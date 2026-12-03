@@ -1,18 +1,23 @@
 import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Card, Field } from '@/components';
+import { confirmDeleteCoachChat, confirmTurnOffCoach } from '@/components/coach/coachControls';
 import { keyboardAware } from '@/components/keyboard';
+import { useDeleteCoachChat, useTurnOffCoach } from '@/data/coach';
 import {
   useBlockedUsers,
   useDeleteMyAccount,
   useExportMyData,
   useUnblockUser,
 } from '@/data/privacy';
+import { useProfile } from '@/data/profile';
+import { useProStatus } from '@/data/subscription';
+import { coachConsented } from '@/domain/coach';
 import { hasAppleSignIn } from '@/domain/socialAuth';
-import { storeWording } from '@/domain/subscription';
+import { cancelInstructions } from '@/domain/subscription';
 import { LEGAL } from '@/legal/config';
 import { subscriptionsOn } from '@/lib/purchases';
 import { useAuth } from '@/providers/AuthProvider';
@@ -31,6 +36,11 @@ export default function PrivacyCenter() {
   const usesApple = hasAppleSignIn(useAuth().session?.user);
   const blocked = useBlockedUsers();
   const unblock = useUnblockUser();
+  const pro = useProStatus();
+  const profile = useProfile();
+  const deleteCoachChat = useDeleteCoachChat();
+  const turnOffCoach = useTurnOffCoach();
+  const coachOn = coachConsented(profile.data);
 
   const [confirmText, setConfirmText] = useState('');
   const [confirming, setConfirming] = useState(false);
@@ -49,12 +59,12 @@ export default function PrivacyCenter() {
   };
 
   const doDelete = () => {
+    // The store that bills Pro, which needn't be this phone's.
+    const cancel = subscriptionsOn ? cancelInstructions(pro.data) : null;
     Alert.alert(
       'Delete your account?',
       'This permanently deletes your account and every workout, activity, preset and stat in it. It cannot be undone and we cannot restore it.' +
-        (subscriptionsOn
-          ? `\n\nIt doesn’t cancel a Rust Strength Pro subscription: ${storeWording(Platform.OS).cancel}`
-          : '') +
+        (cancel ? `\n\nIt doesn’t cancel a Rust Strength Pro subscription. ${cancel}` : '') +
         (usesApple
           ? '\n\nApple will ask you to confirm once more, so we can disconnect Sign in with Apple from the app.'
           : ''),
@@ -116,6 +126,40 @@ export default function PrivacyCenter() {
             loading={exportData.isPending}
           />
         </Card>
+
+        {/* Here as well as on the coach screen, so they stay open after Pro ends. */}
+        {coachOn ? (
+          <Card title="AI coach">
+            <Text style={text.bodyMuted}>
+              The coach is on. Turning it off deletes your chat, workout notes and check-ins, and nothing more
+              is sent to the AI. This works with or without Pro.
+            </Text>
+            <Button
+              label="Delete coach chat"
+              variant="secondary"
+              loading={deleteCoachChat.isPending}
+              onPress={() =>
+                confirmDeleteCoachChat(() =>
+                  deleteCoachChat.mutate(undefined, {
+                    onError: (e) => Alert.alert('Couldn’t delete the chat', e.message),
+                  }),
+                )
+              }
+            />
+            <Button
+              label="Turn off coach"
+              variant="danger"
+              loading={turnOffCoach.isPending}
+              onPress={() =>
+                confirmTurnOffCoach(() =>
+                  turnOffCoach.mutate(undefined, {
+                    onError: (e) => Alert.alert('Couldn’t turn off the coach', e.message),
+                  }),
+                )
+              }
+            />
+          </Card>
+        ) : null}
 
         <Card title="Blocked users">
           {blocked.isLoading ? (

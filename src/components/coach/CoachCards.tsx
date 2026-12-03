@@ -97,8 +97,14 @@ export function WeeklyCheckIn({ onAsk }: { onAsk: (question: string) => void }) 
       linkLabel={parts ? 'Talk it through' : undefined}
       onLink={() => onAsk(parts?.focus ? `About my focus this week: ${parts.focus}` : 'How did my last week go?')}
       footer={
-        parts && saved.data ? (
-          <ReportLink messageId={saved.data.id} reported={!!saved.data.reported_at} what="check-in" />
+        // Null once looked up: the server didn't save it, so Report offers an email.
+        parts && saved.data !== undefined ? (
+          <ReportLink
+            messageId={saved.data?.id ?? null}
+            reported={!!saved.data?.reported_at}
+            what="check-in"
+            content={checkIn.data}
+          />
         ) : null
       }
     >
@@ -144,8 +150,13 @@ export function WorkoutCoachNote({ workoutId, empty }: { workoutId: string; empt
       linkLabel={note.data ? 'Ask about this workout' : undefined}
       onLink={() => router.push({ pathname: '/coach', params: { ask: 'About the workout I just finished: ' } })}
       footer={
-        note.data && saved.data ? (
-          <ReportLink messageId={saved.data.id} reported={!!saved.data.reported_at} what="note" />
+        note.data && saved.data !== undefined ? (
+          <ReportLink
+            messageId={saved.data?.id ?? null}
+            reported={!!saved.data?.reported_at}
+            what="note"
+            content={note.data}
+          />
         ) : null
       }
     >

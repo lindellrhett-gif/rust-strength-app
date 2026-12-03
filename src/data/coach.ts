@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FunctionsHttpError } from '@supabase/supabase-js';
 
-import { useProfile, useUpdateProfile } from './profile';
+import { useProfile } from './profile';
 import { useAccess, useProStatus } from './subscription';
 import { coachConsented, deviceTimeZone, reviewWeekStart, type CoachQuota } from '@/domain/coach';
 import { hasFeature } from '@/domain/entitlements';
@@ -133,9 +133,11 @@ export function useSendCoachMessage() {
       return { previous };
     },
     onSuccess: (answer) => {
+      // One the server couldn't save is marked so: it can't be reported in
+      // the app, and its Report link offers an email instead.
       client.setQueryData<CoachMessage[]>(qk.coachChat, (now) => [
         ...(now ?? []),
-        localMessage(userId, 'assistant', answer.reply),
+        localMessage(userId, 'assistant', answer.reply, answer.stored === false ? UNSAVED_PREFIX : LOCAL_PREFIX),
       ]);
       // Refetch for the saved copies, unless the server couldn't save them:
       // then the refetch would take the answer off screen.
@@ -150,10 +152,20 @@ export function useSendCoachMessage() {
   });
 }
 
-/** A message shown before the server's copy arrives. */
-function localMessage(userId: string | null, role: 'user' | 'assistant', content: string): CoachMessage {
+/** The id of a message shown before the server's copy arrives. */
+export const LOCAL_PREFIX = 'local-';
+/** The id of an answer the server showed but couldn't save: there's no copy to come. */
+export const UNSAVED_PREFIX = 'unsaved-';
+
+/** A message shown before the server's copy arrives, or one it couldn't save. */
+function localMessage(
+  userId: string | null,
+  role: 'user' | 'assistant',
+  content: string,
+  prefix: string = LOCAL_PREFIX,
+): CoachMessage {
   return {
-    id: `local-${role}-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    id: `${prefix}${role}-${Date.now()}-${Math.random().toString(36).slice(2)}`,
     user_id: userId ?? '',
     kind: 'chat',
     role,
@@ -299,13 +311,27 @@ export function useReportCoachAnswer() {
   });
 }
 
-/** Deletes the chat (notes and check-ins stay unless the coach is turned off). */
+/** PostgREST: no such function, so the server doesn't have migration 0053 yet. */
+const NO_FUNCTION = 'PGRST202';
+
+/**
+ * Deletes the chat (notes and check-ins stay unless the coach is turned off).
+ * One locked step on the server (migration 0053), so an answer still being
+ * written can't be saved into the chat afterwards.
+ */
 export function useDeleteCoachChat() {
   const client = useQueryClient();
   return useMutation({
+    networkMode: 'always',
+    retry: false,
     mutationFn: async () => {
-      const { error } = await supabase.from('coach_messages').delete().eq('kind', 'chat');
-      if (error) throw error;
+      const { error } = await supabase.rpc('rpc_coach_delete_chat');
+      if (error?.code === NO_FUNCTION) {
+        const { error: deleteError } = await supabase.from('coach_messages').delete().eq('kind', 'chat');
+        if (deleteError) throw deleteError;
+        return;
+      }
+      if (error) throw new Error(offlineOr(error.message));
     },
     onSuccess: () => client.setQueryData(qk.coachChat, []),
   });
@@ -313,18 +339,41 @@ export function useDeleteCoachChat() {
 
 /**
  * Turns the coach off: every coach message is deleted and consent is taken
- * back, so nothing more is sent until it's turned on again. The usage record
- * stays, since the monthly cap counts it.
+ * back together, in one locked step on the server (migration 0053), so an
+ * answer still being written isn't saved afterwards and nothing more is sent
+ * until it's turned on again. The usage record stays, since the caps count
+ * it. Works with or without Pro: Privacy & legal offers it too.
  */
 export function useTurnOffCoach() {
   const client = useQueryClient();
-  const update = useUpdateProfile();
+  const { userId } = useAuth();
   return useMutation({
+    networkMode: 'always',
+    retry: false,
     mutationFn: async () => {
-      const { error } = await supabase.from('coach_messages').delete().not('id', 'is', null);
-      if (error) throw error;
-      await update.mutateAsync({ coach_consented_at: null });
+      const { error } = await supabase.rpc('rpc_coach_turn_off');
+      if (error?.code === NO_FUNCTION) {
+        // A server without 0053: the two steps it replaced.
+        const { error: deleteError } = await supabase.from('coach_messages').delete().not('id', 'is', null);
+        if (deleteError) throw deleteError;
+        const { error: profileError } = await supabase
+          .from('profiles')
+          .update({ coach_consented_at: null })
+          .eq('user_id', userId!);
+        if (profileError) throw profileError;
+        return;
+      }
+      if (error) throw new Error(offlineOr(error.message));
     },
-    onSuccess: () => client.removeQueries({ queryKey: ['coach'] }),
+    onSuccess: () => {
+      client.setQueryData<Profile>(qk.profile, (now) => (now ? ({ ...now, coach_consented_at: null } as Profile) : now));
+      void client.invalidateQueries({ queryKey: qk.profile });
+      client.removeQueries({ queryKey: ['coach'] });
+    },
   });
+}
+
+/** A failed request with no connection says so; anything else keeps the server's words. */
+function offlineOr(message: string): string {
+  return /fetch|network/i.test(message) ? 'No connection. Try again when you’re back online.' : message;
 }

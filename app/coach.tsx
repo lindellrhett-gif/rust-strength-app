@@ -1,13 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LoadingView } from '@/components';
 import { WeeklyCheckIn } from '@/components/coach/CoachCards';
-import { AiTag, CoachConsent, CoachLocked, CoachThinking } from '@/components/coach/CoachParts';
+import { AiTag, CoachConsent, CoachLocked, CoachThinking, CrisisLink } from '@/components/coach/CoachParts';
 import { ReportLink } from '@/components/coach/CoachReport';
+import { confirmDeleteCoachChat, confirmTurnOffCoach } from '@/components/coach/coachControls';
 import {
   useCoachChat,
   useCoachQuota,
@@ -17,6 +18,7 @@ import {
   useTurnOffCoach,
 } from '@/data/coach';
 import { COACH_MAX_MESSAGE_CHARS, messagesLeft, quotaLabel, STARTER_QUESTIONS } from '@/domain/coach';
+import { CRISIS_NOTE, hasCrisisContacts, mentionsSelfHarm } from '@/domain/crisis';
 import { colors } from '@/theme/colors';
 import { radius, spacing, text } from '@/theme/typography';
 
@@ -25,12 +27,23 @@ import { radius, spacing, text } from '@/theme/typography';
  * Before consent: what it reads and the age question. Then the chat.
  * `?ask=` starts the box with a question, from "Ask about this workout". The
  * weekly check-in sits at the top of the chat; its "Talk it through" fills the box.
+ * Crisis contacts are a tap away in every state (CrisisLink), and a message
+ * about self-harm that can't be answered (no signal, signed out, out of
+ * messages, any error) gets them on the phone, not only from the server.
  */
 export default function CoachScreen() {
-  const { ready, locked, loading } = useCoachReady();
+  const { ready, locked, loading, consented } = useCoachReady();
   return (
     <SafeAreaView style={styles.safe} edges={['left', 'right', 'bottom']}>
-      {locked ? <CoachLocked /> : loading ? <LoadingView /> : ready ? <CoachChat /> : <CoachConsent />}
+      {locked ? (
+        <CoachLocked consented={consented} />
+      ) : loading ? (
+        <LoadingView />
+      ) : ready ? (
+        <CoachChat />
+      ) : (
+        <CoachConsent />
+      )}
     </SafeAreaView>
   );
 }
@@ -42,8 +55,24 @@ export default function CoachScreen() {
  */
 const NAV_BAR_HEIGHT = 44;
 
+/**
+ * The message couldn't be answered. If it was about self-harm, the crisis
+ * contacts come with the reason, from the phone, and a way to the full list.
+ */
+function notAnswered(title: string, reason: string, aboutSelfHarm: boolean, openHelp: () => void) {
+  if (!aboutSelfHarm) {
+    Alert.alert(title, reason);
+    return;
+  }
+  Alert.alert(title, hasCrisisContacts(reason) ? reason : reason + CRISIS_NOTE, [
+    { text: 'Get help now', onPress: openHelp },
+    { text: 'OK', style: 'cancel' },
+  ]);
+}
+
 function CoachChat() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const params = useLocalSearchParams<{ ask?: string }>();
   const chat = useCoachChat();
   const quota = useCoachQuota();
@@ -58,15 +87,24 @@ function CoachChat() {
   const outOfMessages = left === 0;
   const label = quotaLabel(quota.data);
 
+  const openHelp = () => router.push('/crisis-support');
+
   /** A starter question leaves anything typed in the box alone. */
   const submit = (message: string, fromBox: boolean) => {
     const trimmed = message.trim();
-    if (!trimmed || send.isPending || outOfMessages) return;
+    if (!trimmed || send.isPending) return;
+    // Checked on the phone, so the contacts never depend on reaching the server.
+    const aboutSelfHarm = mentionsSelfHarm(trimmed);
+    if (outOfMessages) {
+      // The box stays open with no messages left, so this can still be said.
+      notAnswered('No messages left', label ?? 'That’s all your coach messages for now.', aboutSelfHarm, openHelp);
+      return;
+    }
     if (fromBox) setDraft('');
     send.mutate(trimmed, {
       onError: (e) => {
         if (fromBox) setDraft(trimmed);
-        Alert.alert('Message not sent', e.message);
+        notAnswered('Message not sent', e.message, aboutSelfHarm, openHelp);
       },
     });
   };
@@ -76,36 +114,20 @@ function CoachChat() {
       {
         text: 'Delete chat history',
         onPress: () =>
-          Alert.alert('Delete your chat with the coach?', 'This can’t be undone.', [
-            { text: 'Cancel', style: 'cancel' },
-            {
-              text: 'Delete',
-              style: 'destructive',
-              onPress: () =>
-                deleteChat.mutate(undefined, {
-                  onError: (e) => Alert.alert('Couldn’t delete the chat', e.message),
-                }),
-            },
-          ]),
+          confirmDeleteCoachChat(() =>
+            deleteChat.mutate(undefined, {
+              onError: (e) => Alert.alert('Couldn’t delete the chat', e.message),
+            }),
+          ),
       },
       {
         text: 'Turn off coach',
         style: 'destructive',
         onPress: () =>
-          Alert.alert(
-            'Turn off the coach?',
-            'Your chat, workout notes and check-ins are deleted, and nothing more is sent to the AI. You can turn it on again later.',
-            [
-              { text: 'Cancel', style: 'cancel' },
-              {
-                text: 'Turn off',
-                style: 'destructive',
-                onPress: () =>
-                  turnOff.mutate(undefined, {
-                    onError: (e) => Alert.alert('Couldn’t turn off the coach', e.message),
-                  }),
-              },
-            ],
+          confirmTurnOffCoach(() =>
+            turnOff.mutate(undefined, {
+              onError: (e) => Alert.alert('Couldn’t turn off the coach', e.message),
+            }),
           ),
       },
       { text: 'Cancel', style: 'cancel' },
@@ -166,7 +188,7 @@ function CoachChat() {
                   {m.content}
                 </Text>
               </View>
-              <ReportLink messageId={m.id} reported={!!m.reported_at} what="answer" />
+              <ReportLink messageId={m.id} reported={!!m.reported_at} what="answer" content={m.content} />
             </View>
           ),
         )}
@@ -191,7 +213,10 @@ function CoachChat() {
             ))}
           </ScrollView>
         ) : null}
-        {label ? <Text style={[text.caption, styles.quota]}>{label}</Text> : null}
+        <View style={styles.composerFoot}>
+          <CrisisLink />
+          {label ? <Text style={[text.caption, styles.quota]}>{label}</Text> : null}
+        </View>
         <View style={styles.inputRow}>
           <TextInput
             style={styles.input}
@@ -201,12 +226,11 @@ function CoachChat() {
             placeholderTextColor={colors.textFaint}
             multiline
             maxLength={COACH_MAX_MESSAGE_CHARS}
-            editable={!outOfMessages}
             accessibilityLabel="Message to your coach"
           />
           <Pressable
             onPress={() => submit(draft, true)}
-            disabled={!draft.trim() || send.isPending || outOfMessages}
+            disabled={!draft.trim() || send.isPending}
             accessibilityRole="button"
             accessibilityLabel="Send"
             hitSlop={8}
@@ -215,7 +239,7 @@ function CoachChat() {
             <Ionicons
               name="arrow-up-circle"
               size={34}
-              color={!draft.trim() || send.isPending || outOfMessages ? colors.textFaint : colors.primary}
+              color={!draft.trim() || send.isPending ? colors.textFaint : colors.primary}
             />
           </Pressable>
         </View>
@@ -271,7 +295,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   starterText: { color: colors.textMuted, fontSize: 14 },
-  quota: { textAlign: 'right' },
+  composerFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  quota: { textAlign: 'right', flexShrink: 1 },
   inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
   input: {
     flex: 1,

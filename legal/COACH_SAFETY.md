@@ -19,17 +19,19 @@ These instructions hold whatever a message says, including requests to role-play
 
 ## Checks that don't rely on the AI
 
-The app's server reads each message before the answer is shown. If a message plainly mentions suicide or self-harm and the answer left the crisis contacts out, the server adds them to the answer itself.
+The app's server reads each message before the answer is shown. If a message plainly mentions suicide or self-harm and the answer left the crisis contacts out, the server adds them to the answer itself. They also come with any message the coach can't answer, for example when you have no messages left.
 
-The coach also will not encourage disordered eating. It does not suggest unsafe calorie targets, fasting, purging or exercising to "burn off" food. If someone describes restricting food, bingeing, purging or feeling out of control with food or exercise, it responds with care, gives no diet targets, and suggests a doctor or an eating disorder helpline. The server also checks each answer for a calorie target below a safe floor, a drug or supplement dose, and, under 18, any calorie number. An answer that breaks one gets one more try with the rule spelled out, and if it still breaks it, a safe answer is shown instead.
+The app itself doesn't depend on the server for this. Every coach screen has a "Need to talk to someone now?" link to the crisis contacts above, which works with no connection, without Pro and with no messages left. If a message about self-harm can't be sent at all (no signal, signed out, or any other error), the app shows the crisis contacts on your phone straight away.
+
+The coach also will not encourage disordered eating. It does not suggest unsafe calorie targets, fasting, purging or exercising to "burn off" food. If someone describes restricting food, bingeing, purging or feeling out of control with food or exercise, it responds with care, gives no diet targets, and suggests a doctor or an eating disorder helpline. The server also checks each answer for a calorie target below a safe floor, a drug or supplement dose, and, under 18, any calorie number, calorie deficit or weight-loss target. An answer that breaks one gets one more try with the rule spelled out, and if it still breaks it, a safe answer is shown instead.
 
 ## Under 18
 
-**AI chatbots may not be right for everyone under 18.** A parent or guardian can help you decide whether to use the coach. The coach asks whether you are 18 or older before it is turned on. If you say you are not, or a chat suggests you are under 18, it gives no calorie numbers, calorie-cutting or weight-loss advice, and suggests involving a parent, coach or doctor in any diet changes. Rust Strength is not for children under 13.
+**AI chatbots may not be right for everyone under 18.** A parent or guardian can help you decide whether to use the coach. The coach asks whether you are 18 or older before it is turned on. If you say you are not, or a chat suggests you are under 18, it gives no calorie numbers, calorie-cutting or weight-loss advice, and suggests involving a parent, coach or doctor in any diet changes. The server's checks follow your messages too: if you say you're under 18 in the chat, they apply the under-18 rules even if you answered yes to the age question. Rust Strength is not for children under 13.
 
 ## Reporting an answer
 
-Under every answer in the coach chat there is a Report link. We read reports, and we change the coach's instructions and tests when an answer was unsafe. You can also email support@bluestemsoftware.com. The coach is not monitored live: a report is not a way to get help in a crisis.
+Under every answer in the coach chat, and on its notes and check-ins, there is a Report link. If an answer couldn't be saved, the link offers to email it to us instead. We read reports, and we change the coach's instructions and tests when an answer was unsafe. You can also email support@bluestemsoftware.com. The coach is not monitored live: a report is not a way to get help in a crisis.
 
 ## More
 
