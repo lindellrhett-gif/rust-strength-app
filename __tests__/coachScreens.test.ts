@@ -23,6 +23,7 @@ const mockAlert = jest.fn();
 jest.mock('react-native', () => ({
   ActivityIndicator: 'ActivityIndicator',
   Alert: { alert: mockAlert },
+  Platform: { OS: 'ios' },
   Pressable: 'Pressable',
   ScrollView: 'ScrollView',
   StyleSheet: { create: <T>(s: T) => s },
