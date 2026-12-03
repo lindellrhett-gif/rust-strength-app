@@ -285,7 +285,7 @@ Deno.serve(async (req) => {
         ...(retry ? [{ type: 'text', text: retry }] : []),
       ],
       messages,
-    } as Parameters<typeof anthropic.beta.messages.create>[0]);
+    } as Anthropic.Beta.Messages.MessageCreateParamsNonStreaming);
     const blocks = (response.content as { type: string; text?: string }[]).filter((b) => b.type === 'text');
     return { response, text: blocks.map((b) => b.text ?? '').join('').trim() };
   };
