@@ -269,6 +269,10 @@ describe('the rest of the server parts', () => {
     expect(MAX_TOKENS.chat).toBeLessThanOrEqual(2000);
     expect(MAX_TOKENS.workout_note).toBeLessThan(MAX_TOKENS.chat);
     expect(MAX_TOKENS.weekly).toBeLessThan(MAX_TOKENS.chat);
+    // Room for the thinking before a short answer: 400 and 300 cut notes and
+    // check-ins off mid-sentence.
+    expect(MAX_TOKENS.workout_note).toBeGreaterThanOrEqual(1000);
+    expect(MAX_TOKENS.weekly).toBeGreaterThanOrEqual(1000);
   });
 
   test('a declined question and its refusal stay out of the history', () => {

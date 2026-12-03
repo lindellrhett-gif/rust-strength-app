@@ -1,4 +1,4 @@
--- 0052_streak_local_day.sql
+-- 0051_streak_local_day.sql
 --
 -- Bug 5 from the December 2026 audit, and Rhett's answer to its question
 -- (December 2, 2026): a workout or activity counts on the athlete's local

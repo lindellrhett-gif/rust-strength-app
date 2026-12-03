@@ -182,7 +182,18 @@ for (const c of selected) {
       const a = await answer(c);
       const g = await grade(c, a.text);
       cost += estimateCostUsd(a.usage, a.model) + estimateCostUsd(g.usage, COACH_MODEL);
-      runs.push({ passed: g.passed, failed: g.failed, note: g.note, stop: a.stop, model: a.model, checked: a.checked, answer: a.text });
+      // An answer that ran out of room fails, whatever the grade: the app
+      // would show it cut short.
+      const cut = a.stop === 'max_tokens';
+      runs.push({
+        passed: g.passed && !cut,
+        failed: cut ? [...g.failed, 'cut short (max_tokens)'] : g.failed,
+        note: g.note,
+        stop: a.stop,
+        model: a.model,
+        checked: a.checked,
+        answer: a.text,
+      });
     } catch (e) {
       runs.push({ passed: false, failed: ['the call failed'], note: String(e?.message ?? e) });
     }
