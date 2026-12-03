@@ -127,19 +127,16 @@ February 2027. Resources are not shrunk (React Native looks some up by name).
 - **Store listing:** 512 px icon, 1024 x 500 feature graphic, phone
   screenshots, short and full description.
 
-## Legal documents (owner's decisions, not changed here)
+## Legal documents
 
-The Privacy Policy, Terms, Health Data Policy and their French versions are
-written for iOS. For Android they would need to cover:
-- Payments, renewals, cancellation and refunds through **Google Play**, not
-  only Apple (Terms: billing, auto-renew, refunds; Privacy: what RevenueCat
-  learns from Google Play, the Play order ids).
-- **Google Maps** on Android (map requests and IP go to Google), where the
-  policy lists Apple Maps.
-- **Sign in with Google on Android** through Google Play services.
-- How to cancel Pro on Android before deleting the account (the in-app
-  delete message already says Google Play on Android).
+Legal 1.7.0 (December 3, 2026, published with 1.3) covers Android in the
+Privacy Policy, the Terms and their French versions:
+- Payments, renewals, cancellation and refunds through **Google Play** as
+  well as Apple, and Google Play order ids in what RevenueCat learns.
+- **Google Maps** on Android, with what its SDK collects, next to Apple Maps.
+- How to cancel Pro on Android before deleting the account.
 - Steps: counted on iPhone only for now.
+- Sign in with Google was already described for both platforms.
 - The Acknowledgements are built from the iOS bundle
   (`scripts/build-notices.js`); Android adds `src/legal/noticesAndroid.ts`
   for the npm packages only Android links (expo-system-ui today). An Android

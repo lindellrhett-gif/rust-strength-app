@@ -140,13 +140,15 @@ export const LEGAL = {
   // when 1.3 goes to App Review. The document URLs move to bluestemsoftware.com,
   // where the old github.io pages already redirect. emailConfirmedUrl moved
   // there with the Android app, so Supabase's Redirect URLs must list
-  // the bluestemsoftware.com address.
+  // the bluestemsoftware.com address. Before it was published, 1.7.0 also
+  // took in Android: payments, cancelling and refunds through Google Play,
+  // Google Maps on Android, and no step counting there.
   version: '1.7.0',
 
   /** Last substantive edit to the documents. */
-  lastUpdated: 'December 2, 2026',
+  lastUpdated: 'December 3, 2026',
   /** The same date, as the French translations write it. A test keeps the two in step. */
-  lastUpdatedFr: '2 décembre 2026',
+  lastUpdatedFr: '3 décembre 2026',
 
   /** Where the app is offered. Drives which privacy laws the documents address. */
   region: 'United States, New Zealand, Australia, Canada, the United Kingdom and the European Economic Area',

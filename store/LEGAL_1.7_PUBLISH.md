@@ -95,7 +95,7 @@ git add rust-strength/privacy.html rust-strength/terms.html rust-strength/health
 ```
 
 Check afterwards that these load:
-- https://bluestemsoftware.com/rust-strength/privacy.html (Last updated: December 2, 2026, and no square brackets)
+- https://bluestemsoftware.com/rust-strength/privacy.html (Last updated: December 3, 2026, and no square brackets)
 - https://bluestemsoftware.com/rust-strength/coach-safety.html
 
 ## 3. App Store Connect for 1.3
