@@ -1,5 +1,7 @@
 import { OPEN_ACCESS, PRO_FEATURES, hasFeature } from '../src/domain/entitlements';
 import {
+  cancelInstructions,
+  manageStore,
   NO_PRO,
   PRO_ENTITLEMENT,
   PRO_FEATURE_LIST,
@@ -66,6 +68,7 @@ describe('proStatusFrom', () => {
       trial: false,
       expiresAt: '2027-10-03T12:00:00Z',
       productId: 'yearly',
+      store: null,
     });
   });
 
@@ -192,5 +195,61 @@ describe('storeWording', () => {
   it('names Google Play on Android', () => {
     expect(storeWording('android').account).toBe('Google account');
     expect(storeWording('android').cancel).toMatch(/^Google Play keeps charging/);
+  });
+});
+
+describe('where to cancel: the store that bills Pro, not the phone in hand', () => {
+  const active = (store: string | null, lifetime = false) => ({
+    ...NO_PRO,
+    active: true,
+    lifetime,
+    expiresAt: lifetime ? null : '2027-10-03T12:00:00Z',
+    store,
+  });
+
+  it('reads the store from the entitlement', () => {
+    const s = proStatusFrom({
+      entitlements: {
+        active: {
+          rust_strength_pro: {
+            isActive: true,
+            willRenew: true,
+            periodType: 'NORMAL',
+            expirationDate: '2027-10-03T12:00:00Z',
+            productIdentifier: 'yearly',
+            store: 'APP_STORE',
+          },
+        },
+      },
+    });
+    expect(s.store).toBe('APP_STORE');
+  });
+
+  it('bought from Apple, now on Android: Apple’s instructions', () => {
+    const words = cancelInstructions(active('APP_STORE'))!;
+    expect(words).toContain('Apple');
+    expect(words).not.toContain('Google Play');
+    expect(manageStore('APP_STORE', 'android')).toBe('apple');
+  });
+
+  it('bought on Google Play, now on an iPhone: Google’s', () => {
+    const words = cancelInstructions(active('PLAY_STORE'))!;
+    expect(words).toContain('Google Play');
+    expect(words).not.toContain('Apple');
+    expect(manageStore('PLAY_STORE', 'ios')).toBe('google');
+  });
+
+  it('not known: both', () => {
+    for (const s of [undefined, null, NO_PRO, active(null), active('STRIPE')]) {
+      const words = cancelInstructions(s)!;
+      expect(words).toContain('Apple');
+      expect(words).toContain('Google Play');
+    }
+    expect(manageStore(null, 'android')).toBe('google');
+    expect(manageStore(null, 'ios')).toBe('apple');
+  });
+
+  it('nothing to cancel for a lifetime purchase', () => {
+    expect(cancelInstructions(active('APP_STORE', true))).toBeNull();
   });
 });

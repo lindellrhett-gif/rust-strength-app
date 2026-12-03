@@ -81,9 +81,9 @@ import {
   registerMutationDefaults,
 } from '../src/data/mutationDefaults';
 // eslint-disable-next-line import/first
-import { mk, ms } from '../src/lib/queryClient';
+import { mk, ms, pauseInFlightWrites, persistOptions } from '../src/lib/queryClient';
 // eslint-disable-next-line import/first
-import { DEFAULT_RETRIES, shouldRetry } from '../src/lib/sessionGuard';
+import { CONFLICT_RETRIES, DEFAULT_RETRIES, shouldRetry } from '../src/lib/sessionGuard';
 
 const workout = (id: string, endedAt: string | null = null): Row & { started_at: string } => ({
   id,
@@ -224,7 +224,113 @@ describe('Bug 2: a duplicate key on start', () => {
     expect(sets.has('s1')).toBe(false);
   });
 
-  it('a conflict gets the usual retries, so it never holds the queue for good', () => {
-    expect(shouldRetry(DEFAULT_RETRIES, new OpenWorkoutConflictError())).toBe(false);
+  it('a conflict is tried again for about a day, not dropped after the usual retries', () => {
+    expect(shouldRetry(DEFAULT_RETRIES, new OpenWorkoutConflictError())).toBe(true);
+    expect(shouldRetry(CONFLICT_RETRIES - 1, new OpenWorkoutConflictError())).toBe(true);
+    expect(shouldRetry(CONFLICT_RETRIES, new OpenWorkoutConflictError())).toBe(false);
+  });
+});
+
+/**
+ * The December 2026 outside review: a workout started and logged offline
+ * while another was open on the server lost its start, and then its sets.
+ * Now the start is kept and tried again, with its sets waiting behind it.
+ */
+describe('outside review: a workout started while another is open', () => {
+  function retryingClient() {
+    const client = new QueryClient({
+      defaultOptions: { mutations: { retry: shouldRetry, retryDelay: () => 5 } },
+    });
+    registerMutationDefaults(client);
+    return client;
+  }
+  const until = async (ok: () => boolean) => {
+    for (let i = 0; i < 400 && !ok(); i++) await new Promise((r) => setTimeout(r, 5));
+  };
+
+  it('is kept, with its sets, until the other one is finished', async () => {
+    workouts.set('other', workout('other'));
+    const client = retryingClient();
+    onlineManager.setOnline(false);
+    const start = write(client, mk.startWorkout, workout('w1'));
+    const set = write(client, mk.addSet, { id: 's1', workout_id: 'w1' });
+    onlineManager.setOnline(true);
+    void client.resumePausedMutations();
+
+    // Tried a few times while the other is open; the set waits, untried.
+    await until(() => calls.filter((c) => c === 'start:w1').length >= 3);
+    expect(sets.has('s1')).toBe(false);
+    expect(calls).not.toContain('set:s1');
+
+    // The other phone finishes its workout: this one goes through, then its set.
+    workouts.get('other')!.ended_at = '2026-12-01T18:30:00.000Z';
+    await expect(start).resolves.toBeUndefined();
+    await expect(set).resolves.toBeUndefined();
+    expect(workouts.get('w1')?.ended_at).toBeNull();
+    expect(sets.has('s1')).toBe(true);
+  });
+
+  it('is saved as finished once Finish is tapped here, while the other stays open', async () => {
+    workouts.set('other', workout('other'));
+    const client = retryingClient();
+    onlineManager.setOnline(false);
+    const start = write(client, mk.startWorkout, workout('w1'));
+    const set = write(client, mk.addSet, { id: 's1', workout_id: 'w1' });
+    onlineManager.setOnline(true);
+    void client.resumePausedMutations();
+    await until(() => calls.filter((c) => c === 'start:w1').length >= 2);
+
+    const finish = write(client, mk.endWorkout, { id: 'w1', endedAt: '2026-12-01T19:00:00.000Z' });
+    await Promise.all([start, set, finish]);
+    expect(workouts.get('w1')?.ended_at).toBe('2026-12-01T19:00:00.000Z');
+    expect(workouts.get('other')?.ended_at).toBeNull();
+    expect(sets.has('s1')).toBe(true);
+  });
+});
+
+/**
+ * The outside review again: the copy on the phone kept only writes still
+ * waiting for a signal. One that had started sending (a Finish on a slow
+ * connection) dropped out of it, so closing the app then lost it.
+ */
+describe('outside review: a write still on its way when the app closes', () => {
+  it('is in the stored copy, and is sent again on the next launch', async () => {
+    workouts.set('w1', workout('w1'));
+    startDelay = 0;
+    const sending = newClient();
+    // A Finish on a slow signal: sent, no answer yet.
+    let landed: () => void = () => undefined;
+    sending.setMutationDefaults(mk.endWorkout, {
+      mutationFn: () => new Promise<void>((done) => (landed = done)),
+      scope: ms.workout,
+    });
+    void write(sending, mk.endWorkout, { id: 'w1', endedAt: '2026-12-01T18:00:00.000Z' });
+    await new Promise((r) => setTimeout(r, 0));
+    const [inFlight] = sending.getMutationCache().getAll();
+    expect(inFlight.state.status).toBe('pending');
+    expect(inFlight.state.isPaused).toBe(false);
+
+    // What the app writes to the phone, then reads back on the next launch.
+    const snapshot = dehydrate(sending, persistOptions.dehydrateOptions);
+    expect(snapshot.mutations).toHaveLength(1);
+    const restored = pauseInFlightWrites({ ...snapshot, timestamp: 0, buster: '' } as never) as typeof snapshot;
+    expect(restored.mutations[0].state.isPaused).toBe(true);
+
+    const next = newClient();
+    hydrate(next, restored);
+    await next.resumePausedMutations();
+    expect(calls).toEqual(['finish:w1']);
+    expect(workouts.get('w1')?.ended_at).toBe('2026-12-01T18:00:00.000Z');
+    landed();
+  });
+
+  it('a write that isn’t one of the durable ones, like a coach message, isn’t kept', async () => {
+    const client = newClient();
+    void new MutationObserver(client, {
+      mutationKey: ['coach', 'send'],
+      mutationFn: () => new Promise<void>(() => undefined),
+    }).mutate(undefined as never);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(dehydrate(client, persistOptions.dehydrateOptions).mutations).toHaveLength(0);
   });
 });

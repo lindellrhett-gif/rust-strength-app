@@ -6,10 +6,11 @@
 const mockOpenURL = jest.fn(async () => true);
 const mockShowManage = jest.fn(async () => undefined);
 const mockPresent = jest.fn();
+const mockAlert = jest.fn();
 
 const mockPlatform = { OS: 'ios' };
 
-jest.mock('react-native', () => ({ Linking: { openURL: mockOpenURL }, Platform: mockPlatform }));
+jest.mock('react-native', () => ({ Alert: { alert: mockAlert }, Linking: { openURL: mockOpenURL }, Platform: mockPlatform }));
 jest.mock('expo-application', () => ({ applicationId: 'com.ruststrength.app' }));
 jest.mock('@/lib/env', () => ({ env: { subscriptionsSwitch: 'on', revenueCatIosKey: 'appl_test', revenueCatAndroidKey: null } }));
 jest.mock('@/domain/subscription', () => ({
@@ -34,6 +35,7 @@ beforeEach(() => {
   mockOpenURL.mockClear();
   mockShowManage.mockClear();
   mockPresent.mockReset();
+  mockAlert.mockClear();
 });
 
 test('waits for the Customer Center when it opens', async () => {
@@ -62,6 +64,22 @@ test('sends an Android subscriber to Google Play’s subscription page, as the A
   mockPlatform.OS = 'android';
   mockPresent.mockRejectedValue(new Error('no proxy'));
   await expect(openCustomerCenter()).resolves.toBe('manageSubscriptions');
+  expect(mockOpenURL).toHaveBeenCalledWith('https://play.google.com/store/account/subscriptions?package=com.ruststrength.app');
+  expect(mockShowManage).not.toHaveBeenCalled();
+});
+
+test('Pro billed by Apple, on Android: says to cancel it on an iPhone, opens nothing', async () => {
+  mockPlatform.OS = 'android';
+  mockPresent.mockRejectedValue(new Error('no proxy'));
+  await expect(openCustomerCenter({ store: 'APP_STORE' })).resolves.toBe('manageSubscriptions');
+  expect(mockAlert).toHaveBeenCalledWith('Manage your subscription', expect.stringContaining('Settings > your name > Subscriptions'));
+  expect(mockOpenURL).not.toHaveBeenCalled();
+  expect(mockShowManage).not.toHaveBeenCalled();
+});
+
+test('Pro billed by Google, on an iPhone: Google Play’s page, not Apple’s sheet', async () => {
+  mockPresent.mockRejectedValue(new Error('no proxy'));
+  await expect(openCustomerCenter({ store: 'PLAY_STORE' })).resolves.toBe('manageSubscriptions');
   expect(mockOpenURL).toHaveBeenCalledWith('https://play.google.com/store/account/subscriptions?package=com.ruststrength.app');
   expect(mockShowManage).not.toHaveBeenCalled();
 });

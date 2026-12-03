@@ -27,6 +27,15 @@ export function useProfile() {
   });
 }
 
+/**
+ * A change of body weight, stamped with the unit it was typed in (migration
+ * 0053). If the unit is switched on another phone before a change queued
+ * offline lands, the server converts it instead of reading 180 lb as 180 kg.
+ */
+export function bodyWeightPatch(bodyWeight: number | null, unit: 'lb' | 'kg' | undefined): ProfileUpdate {
+  return unit ? { body_weight: bodyWeight, body_weight_entered_unit: unit } : { body_weight: bodyWeight };
+}
+
 export function useUpdateProfile() {
   const client = useQueryClient();
   // Counts this save too: it is still running while these callbacks run.

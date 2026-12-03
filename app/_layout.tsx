@@ -118,6 +118,8 @@ function AppStack() {
         name="legal/privacy-center"
         options={{ headerShown: true, title: 'Privacy & legal' }}
       />
+      {/* Crisis contacts from the coach: open whatever else is going on (signed out, no consent check yet, offline). */}
+      <Stack.Screen name="crisis-support" options={{ headerShown: true, title: 'Get help now' }} />
       {/*
         Everything that records or shows training waits for the consent check
         (src/providers/ConsentGateProvider.tsx). Until then the tabs show the

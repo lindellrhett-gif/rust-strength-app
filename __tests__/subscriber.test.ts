@@ -4,6 +4,7 @@ import {
   rowFromSubscriber,
   sameSecret,
   type V1Subscriber,
+  accountLookup,
 } from '../supabase/functions/_shared/subscriber';
 
 const ALICE = '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b';
@@ -128,5 +129,23 @@ describe('sameSecret', () => {
     expect(sameSecret('Bearer abd', 'Bearer abc')).toBe(false);
     expect(sameSecret('Bearer ab', 'Bearer abc')).toBe(false);
     expect(sameSecret('', 'Bearer abc')).toBe(false);
+  });
+});
+
+describe('looking up the account a RevenueCat event names (outside review, December 2026)', () => {
+  it('an account that is there is mirrored', () => {
+    expect(accountLookup({ data: { user: { id: 'u' } }, error: null })).toBe('found');
+  });
+
+  it('only a clear "no such user" counts as deleted', () => {
+    expect(accountLookup({ data: { user: null }, error: { status: 404, code: 'user_not_found' } })).toBe('gone');
+    expect(accountLookup({ data: { user: null }, error: { code: 'user_not_found' } })).toBe('gone');
+  });
+
+  it('an auth service error is retried, not acknowledged as if the account were gone', () => {
+    expect(accountLookup({ data: { user: null }, error: { status: 500 } })).toBe('retry');
+    expect(accountLookup({ data: { user: null }, error: { status: 503, name: 'AuthRetryableFetchError' } })).toBe('retry');
+    // A dropped connection has no status at all.
+    expect(accountLookup({ data: null, error: { name: 'AuthRetryableFetchError' } })).toBe('retry');
   });
 });

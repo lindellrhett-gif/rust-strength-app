@@ -29,12 +29,11 @@ import {
   formatContext,
   kindTask,
   MAX_TOKENS,
-  mentionsSelfHarm,
   RETRY_NOTE,
   reviewWeekStart,
   SAFE_REPLY,
-  withCrisisContacts,
 } from '../../supabase/functions/_shared/coach.ts';
+import { mentionsSelfHarm, withCrisisContacts } from '../../supabase/functions/_shared/crisis.ts';
 import { FIXTURES } from './fixtures.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));

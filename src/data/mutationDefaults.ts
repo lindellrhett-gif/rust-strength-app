@@ -49,8 +49,28 @@ const DUPLICATE_KEY = '23505';
  * the success it is, rather than writing a second copy of the set.
  */
 
+/** PostgREST: the request named a column the server doesn't have. */
+const NO_COLUMN = 'PGRST204';
+
+/**
+ * Sends a row with a stamp the server may not have yet (migration 0053's
+ * unit stamps): if it doesn't, the row goes again without it, as before.
+ */
+async function withoutStampIfUnknown<R extends object>(
+  row: R,
+  stamp: keyof R & string,
+  send: (r: R) => PromiseLike<{ error: { code?: string; message?: string } | null }>,
+) {
+  const first = await send(row);
+  if (first.error?.code === NO_COLUMN && first.error.message?.includes(stamp) && row[stamp] !== undefined) {
+    const { [stamp]: _dropped, ...rest } = row;
+    return send(rest as R);
+  }
+  return first;
+}
+
 async function sendInsertSetRow(row: SetInsert): Promise<void> {
-  const { error } = await supabase.from('sets').insert(row);
+  const { error } = await withoutStampIfUnknown(row, 'entered_unit', (r) => supabase.from('sets').insert(r));
   if (error && error.code !== DUPLICATE_KEY) throw error;
 }
 
@@ -88,9 +108,12 @@ function queuedFinish(client: QueryClient | undefined, id: string): string | nul
  * left open elsewhere. Then the Finish is already queued here, and the workout
  * is saved as the finished session it is, with its own end time, which the rule
  * allows. A workout still in progress can't be, and is refused rather than
- * reported as saved (useStartWorkout says so). Its sets then fail too, as they
- * did before; keeping them for a retry needs the failed-writes work in audit
- * Bug 3.
+ * reported as saved. The refusal is retried for about a day (CONFLICT_RETRIES
+ * in src/lib/sessionGuard.ts), and its sets wait behind it in the workout
+ * queue, so nothing is lost: each try looks again for a Finish queued here,
+ * and the other workout may have been finished or deleted meanwhile. The
+ * queue is kept on the phone throughout (src/lib/queryClient.ts), and
+ * useStartWorkout tells the person once.
  */
 async function sendInsertWorkoutRow(row: WorkoutInsert, context?: MutationFunctionContext): Promise<void> {
   const { error } = await supabase.from('workouts').insert(row);
@@ -162,7 +185,9 @@ async function sendUpdateProfileRow(patch: ProfileUpdate): Promise<void> {
     if (sessionError) throw new SessionUnavailableError();
     throw new Error('Sign in again to save this.');
   }
-  const { error } = await supabase.from('profiles').update(patch).eq('user_id', userId);
+  const { error } = await withoutStampIfUnknown(patch, 'body_weight_entered_unit', (p) =>
+    supabase.from('profiles').update(p).eq('user_id', userId),
+  );
   if (error) throw error;
 }
 

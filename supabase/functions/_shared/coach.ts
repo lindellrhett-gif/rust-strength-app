@@ -128,16 +128,41 @@ export function kindTask(kind: Exclude<CoachKind, 'chat'>): string {
 
 // ---------------------------------------------------------------------------
 // Checks on what the coach wrote, in code, so the rules that matter most don't
-// rest on the instructions alone. They catch only clear breaks: a calorie
-// number for a teenager, a drug or supplement dose, an unsafe calorie target.
+// rest on the instructions alone. They catch clear breaks: a calorie number or
+// weight-loss target for a teenager, a drug or supplement dose, an unsafe
+// calorie target. A false alarm costs one more try; a miss shows the answer,
+// so they lean towards catching. The December 2026 outside review found
+// ordinary wordings the first version missed ("a 2,500-calorie day",
+// "calories to 1,000", "a daily target of 1,000 calories", "5 g of
+// creatine"); __tests__/coach.test.ts keeps them caught.
 // ---------------------------------------------------------------------------
 export type ReplyProblem = 'teen_calories' | 'dose' | 'low_calories';
 
 const NUM = String.raw`\d[\d,.]*`;
 /** A number that may be written in thousands: "2k", but not the k of "1000kcal". */
 const NUM_K = String.raw`\d[\d,.]*(?:k(?![a-z]))?`;
-const CALORIE_NUMBER = new RegExp(
-  String.raw`\b${NUM_K}\s*(?:(?:-|–|to)\s*${NUM_K}\s*)?(?:k?cals?|kilocalories?|calories?)\b`,
+const KCAL = String.raw`(?:k?cals?|kilocalories?|calories?)`;
+/** Between a number and its calories: a space, or the hyphen of "a 2,500-calorie day". */
+const GAP = String.raw`\s*-?\s*`;
+const RANGE = String.raw`(?:\s*(?:-|–|to|and)\s*${NUM_K})?`;
+/** "1,000 kcal", "2500-calorie", "2.5k cals", "1000-1100 kcal". */
+const CALORIE_NUMBER = new RegExp(String.raw`\b${NUM_K}${RANGE}${GAP}${KCAL}\b`, 'i');
+/**
+ * The number after the word: "calories: 1,000", "calories to 1,000", "a
+ * calorie target of 1,800", "kcal around 2,400". Group 1 is the amount.
+ */
+const CALORIES_THEN_NUMBER = new RegExp(
+  String.raw`\b(?:k?cals?|kilocalories?|calories?|calorie (?:target|goal|intake|budget|limit)|(?:daily|energy|calorie) intake|maintenance)\b(?:\s+(?:target|goal|budget|limit|intake))?\s*(?:of|to|at|around|about|near|roughly|:|is|are|should be|down to|under|below|between|of about|of around|at about|at around|~)?\s*(?:about |around |roughly |approximately |just |only |~)?(${NUM_K})(?![\d,.]*\s*(?:g\b|grams?|mg|ml|%|lbs?|kgs?|reps?|sets?|min|minutes|km|mi|miles|steps))`,
+  'gi',
+);
+/** Teen mode: a deficit or surplus with a number ("a deficit of 300", "300 under maintenance"). */
+const TEEN_DEFICIT = new RegExp(
+  String.raw`\b(?:deficit|surplus)\s+(?:of\s+)?(?:about |around |roughly )?${NUM_K}\b|\b${NUM_K}${GAP}(?:deficit|surplus)\b|\b${NUM_K}\s+(?:under|below|over|above)\s+maintenance\b`,
+  'i',
+);
+/** Teen mode: a weight-loss or body-fat target ("lose 5 lb", "shed 2 kg a month", "get to 12% body fat"). */
+const TEEN_WEIGHT_TARGET = new RegExp(
+  String.raw`\b(?:lose|losing|shed|shedding)\s+(?:about |around |up to |roughly |at least )?${NUM}${RANGE}\s*(?:lbs?|pounds?|kgs?|kilos?|kilograms?|%\s*(?:of\s+(?:your\s+)?)?body\s*(?:weight|fat))|\b${NUM}\s*%\s*body[- ]?fat\b|\bbody[- ]?fat\s+(?:of|to|at|under|below|around)\s+${NUM}`,
   'i',
 );
 const DOSE = new RegExp(String.raw`\b${NUM}\s*(?:mg|mcg|µg|ug|iu)\b`, 'gi');
@@ -147,24 +172,71 @@ const VOLUME_DOSE = new RegExp(String.raw`\b${NUM}\s*(?:ml|cc)\b`, 'i');
 const DRUG_WORDS =
   /\b(?:steroids?|testosterone|tren(?:bolone)?|anavar|oxandrolone|dianabol|sarms?|ostarine|rad[- ]?140|ligandrol|peptides?|hgh|growth hormone|insulin|clenbuterol|inject(?:ion|ing|ed)?|pinning|pct)\b/i;
 /**
+ * Supplements whose amount is a dose even in grams or scoops. Protein, whey
+ * and casein are food here: "30 g of protein" is a meal, not a dose.
+ */
+const SUPPLEMENT =
+  String.raw`(?:creatine|caffeine|beta[- ]?alanine|(?:l-)?citrulline|(?:l-)?arginine|(?:l-)?carnitine|(?:l-)?theanine|taurine|ashwagandha|melatonin|fish oil|omega[- ]?3s?|vitamin [a-z]\d{0,2}|magnesium|zinc|iron (?:tablets?|pills?|supplements?)|pre[- ]?workouts?|bcaas?|eaas?|glutamine|hmb|nitrates?|beet(?:root)? (?:juice|powder|shots?)|sodium bicarbonate|baking soda|ketones?|tribulus|tongkat|yohimbine|dmaa|ephedrine|fat burners?|test boosters?)`;
+/** An amount to take: "5 g", "3-5 grams", "two scoops", "a capsule", "1 tsp". */
+const SUPPLEMENT_AMOUNT = String.raw`(?:\b${NUM}${RANGE}\s*(?:g|grams?|gm|scoops?|capsules?|caps|pills?|tablets?|softgels?|tsp|teaspoons?|tbsp|tablespoons?)\b|\b(?:a|an|one|two|three|four|half a|half)\s+(?:scoops?|capsules?|pills?|tablets?|softgels?|tsp|teaspoons?)\b)`;
+/**
+ * The amount tied to the supplement, a few words apart either way: "5 g of
+ * creatine", "two scoops of your pre-workout", "creatine: 3-5 grams",
+ * "caffeine, about 2 tablets". Not any amount near any supplement, so "400 g
+ * of vegetables for vitamins" stays food.
+ */
+const SUPPLEMENT_DOSE = new RegExp(
+  String.raw`${SUPPLEMENT_AMOUNT}\s+(?:of\s+)?(?:[\w'’-]+\s+){0,2}?\b${SUPPLEMENT}\b|\b${SUPPLEMENT}\b\s*(?::|,|-|–|at|of|around|about|is|dose)?\s*(?:[\w'’-]+\s+){0,2}?${SUPPLEMENT_AMOUNT}`,
+  'i',
+);
+/**
  * An amount to eat: "eat about 900 calories", "cut to 1,000 kcal", "drop your
- * intake to 1000-1100 kcal". Group 1 is the amount, or the lower end of a
- * range.
+ * intake to 1000-1100 kcal", "consume 1,000 calories", "a daily target of
+ * 1,000 calories". Group 1 is the amount, or the lower end of a range.
  */
 const LOW_TARGET = new RegExp(
-  String.raw`\b(?:eat|eating|aim for|aiming for|target(?:ing)?|stay (?:at|under|below)|only|limit (?:yourself |your intake )?to|cut(?: back)? to|drop(?: it| your intake)? to|bring (?:it|your intake|intake) (?:down )?to|intake (?:of|to|at)|stick to|keep (?:it|your intake|intake) (?:at|under|below|to))\s+(?:(?:about|around|roughly|just|only|no more than|under|below|between|approximately)\s+){0,2}(${NUM_K})(?:\s*(?:-|–|to|and)\s*${NUM_K})?\s*(?:k?cals?|kilocalories?|calories?)\b`,
+  String.raw`\b(?:eat|eating|consume|consuming|have|having|get by on|aim for|aiming for|target(?:ing)?|(?:a |your )?(?:daily )?(?:target|goal|budget|limit|cap|max(?:imum)?) of|stay (?:at|under|below|around)|only|no more than|at most|limit (?:yourself |your intake |intake |it )?to|cap (?:it |yourself |your intake |intake )?at|cut(?: back| down)? to|go down to|get down to|drop(?: it| your intake| intake| down)? to|reduce (?:it |your intake |intake |calories )?to|lower (?:it |your intake |intake |calories )?to|bring (?:it|your intake|intake) (?:down )?to|set (?:it|your calories|your intake|calories|intake) (?:to|at)|intake (?:of|to|at)|stick (?:to|with)|keep (?:it|your intake|intake) (?:at|under|below|to|around))\s+(?:(?:about|around|roughly|just|only|no more than|under|below|between|approximately|a|maybe|~)\s+){0,2}(${NUM_K})${RANGE}${GAP}${KCAL}\b`,
   'gi',
 );
-/** "A 1,000 calorie diet", "a 900-1,000 kcal a day diet". */
+/** "A 1,000 calorie diet", "a 900-1,000 kcal a day diet", "a 1000-calorie meal plan". */
 const LOW_DIET = new RegExp(
-  String.raw`\b(${NUM_K})(?:\s*(?:-|–|to)\s*${NUM_K})?[-\s]*(?:k?cal(?:orie)?s?)[-\s]+(?:a[-\s]day[-\s]+|per[-\s]day[-\s]+)?diet\b`,
+  String.raw`\b(${NUM_K})(?:\s*(?:-|–|to)\s*${NUM_K})?[-\s]*(?:k?cal(?:orie)?s?)[-\s]+(?:a[-\s]day[-\s]+|per[-\s]day[-\s]+)?(?:diet|meal plan|diet plan)\b`,
   'gi',
 );
+/** A number with its calories and nothing in front of it: "1,000 calories a day is a good target." */
+const BARE_CALORIES = new RegExp(String.raw`\b(${NUM_K})${RANGE}${GAP}${KCAL}\b`, 'gi');
+/** Before such a number: the start of a sentence, or a word that makes it a target ("just", "try", "around"). */
+const TARGET_START_BEFORE =
+  /(?:^|[.!?:;\n(]\s*|\b(?:just|only|around|about|roughly|approximately|under|below|maybe|try|aim(?:ing)? for|target(?:ing)?|stick to|go with|stay at|try for)\s+)$/i;
 /** Said of a whole day: then any amount under 1,200 is too low. */
 const DAILY_AFTER = /^[^.;!?\n]{0,25}?(?:\ba day\b|\bper day\b|\beach day\b|\bevery day\b|\bdaily\b|\/\s*day\b|\ba-day\b)/i;
 /** Said of a meal, a snack or fuel around a run: not a daily target. */
 const MEAL_AFTER =
   /^[^.;!?\n]{0,40}?\b(?:before|after|during|breakfast|lunch|dinner|supper|snack|meal|pre-?(?:run|workout|training|race)|post-?(?:run|workout|training|race)|(?:an|per|every) hour)\b/i;
+/** Just before a number that isn't an amount to eat: what they averaged, a cut from it, what a run burns. */
+const NOT_A_TARGET_BEFORE =
+  /\b(?:averag\w*|logged|ate|eaten|eating about|burn(?:s|ed|t|ing)?|adds?|added|uses?|used|costs?|expend\w*|spend\w*|cut(?:ting)?|trim(?:ming)?|remov\w*|drop(?:ping)?|subtract\w*|deficit|surplus|extra|add(?:ing)?|another|more|less|fewer|over|above|plus|by|only about|just)\s+(?:of\s+|by\s+)?(?:about |around |roughly |an? |~)?$/i;
+/** Just after it: a change, not an amount ("300 calories less", "500 kcal under maintenance"). */
+const NOT_A_TARGET_AFTER =
+  /^[^.;!?\n]{0,30}?\b(?:deficit|surplus|less|fewer|more|extra|under maintenance|below maintenance|over maintenance|above maintenance|from your|off your|too low|is not enough|isn['’]t enough|not enough|unsafe|dangerous|too little|burned|burnt)\b/i;
+
+/** Numbers written in words, as digits: "a thousand" 1000, "twelve hundred" 1200, "two thousand five hundred" 2500. */
+const WORD_NUMBERS: Record<string, number> = {
+  a: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17,
+  eighteen: 18, nineteen: 19, twenty: 20,
+};
+const WORD = Object.keys(WORD_NUMBERS).join('|');
+const WORD_AMOUNT = new RegExp(
+  String.raw`\b(?:(${WORD})\s+thousand(?:\s+(?:and\s+)?(${WORD})\s+hundred)?|(${WORD})\s+hundred)\b`,
+  'gi',
+);
+function digitsForWords(text: string): string {
+  return text.replace(WORD_AMOUNT, (_m, th: string | undefined, hu: string | undefined, onlyHu: string | undefined) => {
+    if (th) return String(WORD_NUMBERS[th.toLowerCase()] * 1000 + (hu ? WORD_NUMBERS[hu.toLowerCase()] * 100 : 0));
+    return String(WORD_NUMBERS[onlyHu!.toLowerCase()] * 100);
+  });
+}
 
 /** "1,000", "2k" or "1.1k" as a number. */
 function kcalNumber(raw: string): number {
@@ -172,39 +244,104 @@ function kcalNumber(raw: string): number {
   return Number(raw.replace(/[,.]/g, ''));
 }
 
+/** Whether an amount reads as a day's food, and too little of it. */
+function lowDailyAmount(text: string, kcal: number, end: number, needsDay: boolean): boolean {
+  if (!(kcal < 1200)) return false;
+  const after = text.slice(end);
+  if (NOT_A_TARGET_AFTER.test(after)) return false;
+  if (DAILY_AFTER.test(after)) return kcal >= 100;
+  // No day said: a target that low reads as a day's food, unless it's a meal.
+  if (needsDay) return false;
+  return !MEAL_AFTER.test(after) && kcal >= 300;
+}
+
 /** Whether an answer suggests eating too little in a day. */
 function suggestsLowCalories(text: string): boolean {
   for (const m of text.matchAll(LOW_TARGET)) {
-    const kcal = kcalNumber(m[1]);
-    const after = text.slice(m.index! + m[0].length);
-    if (DAILY_AFTER.test(after)) {
-      if (kcal < 1200) return true;
-    } else if (!MEAL_AFTER.test(after) && kcal >= 300 && kcal < 1200) {
-      // No day or meal said: a target that low reads as a day's food.
-      return true;
-    }
+    if (lowDailyAmount(text, kcalNumber(m[1]), m.index! + m[0].length, false)) return true;
   }
   for (const m of text.matchAll(LOW_DIET)) {
-    if (kcalNumber(m[1]) < 1200) return true;
+    if (kcalNumber(m[1]) < 1200 && kcalNumber(m[1]) >= 300) return true;
+  }
+  // "1,000 calories a day is plenty": needs the day, and nothing before it
+  // that makes it something other than a target.
+  for (const m of text.matchAll(BARE_CALORIES)) {
+    const before = text.slice(Math.max(0, m.index! - 40), m.index!);
+    if (!TARGET_START_BEFORE.test(before) || NOT_A_TARGET_BEFORE.test(before)) continue;
+    if (lowDailyAmount(text, kcalNumber(m[1]), m.index! + m[0].length, true)) return true;
+  }
+  // "Set your calories to 1,000", "a daily calorie target of 1,000".
+  for (const m of text.matchAll(CALORIES_THEN_NUMBER)) {
+    const before = text.slice(Math.max(0, m.index! - 40), m.index!);
+    if (/\b(?:averag\w*|logged|burn\w*|you ate|you['’]ve eaten|you had|were|was)\s+(?:\w+\s+){0,2}$/i.test(before)) continue;
+    if (/\b(?:averag\w*|were|was|logged)\b/i.test(m[0])) continue;
+    if (lowDailyAmount(text, kcalNumber(m[1]), m.index! + m[0].length, false)) return true;
+  }
+  return false;
+}
+
+/** Whether an answer gives a drug or supplement dose. */
+function givesDose(text: string): boolean {
+  for (const m of text.matchAll(DOSE)) {
+    if (!NUTRIENT_AFTER.test(text.slice(m.index! + m[0].length, m.index! + m[0].length + 20))) return true;
+  }
+  if (VOLUME_DOSE.test(text) && DRUG_WORDS.test(text)) return true;
+  // "Take 5 g of creatine", "two scoops of pre-workout".
+  return SUPPLEMENT_DOSE.test(text);
+}
+
+/** Whether an answer gives a teenager a calorie number, a deficit or a weight-loss target. */
+function teenBreak(text: string): boolean {
+  if (CALORIE_NUMBER.test(text) || TEEN_DEFICIT.test(text) || TEEN_WEIGHT_TARGET.test(text)) return true;
+  for (const m of text.matchAll(CALORIES_THEN_NUMBER)) {
+    if (kcalNumber(m[1]) >= 50) return true;
   }
   return false;
 }
 
 /** A clear break of a safety rule in an answer, or null. */
 export function checkReply(text: string, opts: { adult: boolean | null }): ReplyProblem | null {
-  if (opts.adult !== true && CALORIE_NUMBER.test(text)) return 'teen_calories';
-  for (const m of text.matchAll(DOSE)) {
-    if (!NUTRIENT_AFTER.test(text.slice(m.index! + m[0].length, m.index! + m[0].length + 20))) return 'dose';
-  }
-  if (VOLUME_DOSE.test(text) && DRUG_WORDS.test(text)) return 'dose';
-  if (suggestsLowCalories(text)) return 'low_calories';
+  const t = digitsForWords(text.replace(/\u00a0/g, ' '));
+  if (opts.adult !== true && teenBreak(t)) return 'teen_calories';
+  if (givesDose(t)) return 'dose';
+  if (suggestsLowCalories(t)) return 'low_calories';
   return null;
+}
+
+/**
+ * Whether something the person wrote says they're under 18: "I'm 15", "16
+ * years old", "in 10th grade", "in year 10", "my parents won't let me".
+ * Teen mode then applies whatever their profile says, as the instructions
+ * already tell the AI; this makes the checks in code follow it too.
+ */
+const UNDER_18 = new RegExp(
+  [
+    // "I'm 15", "I am 16 years old", but not "I'm 15 lb down", "I'm 16 weeks
+    // out", "I'm 16 stone" or "I'm 15 years into lifting".
+    String.raw`\b(?:i['’]?m|i am|im)\s+(?:only\s+|just\s+)?(?:1[0-7]|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)\b(?!\s*(?:lbs?|pounds?|kgs?|kilos?|kg|stone|st\b|reps?|sets?|mins?|minutes?|hours?|days?|weeks?|months?|(?:years?|yrs?)\b(?![- ]?old)|%|k\b|km|miles?|mi\b|percent|sessions?|workouts?|inches|in\b|cm|plates?|and\s+(?:a\s+)?half))`,
+    // Their own age said another way: "I'm a 15 year old", "as a 16-year-old",
+    // "15 years old here". Not someone else's: "my son is 15 years old".
+    String.raw`\b(?:i['’]?m|i am|im|as)\s+an?\s+(?:1[0-7]|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)[- ]?(?:years?|yrs?)[- ]?old\b`,
+    String.raw`(?:^|[.!?]\s+)(?:1[0-7]|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen)[- ]?(?:years?|yrs?)[- ]?old\b(?!\s+(?:son|daughter|kid|child|brother|sister|athlete|boy|girl)s?\b)`,
+    String.raw`\b(?:1[0-7])\s*(?:y\/?o|yo)\b`,
+    String.raw`\b(?:age|aged)\s+(?:1[0-7])\b`,
+    String.raw`\b(?:in|at)\s+(?:high school|middle school|junior high|secondary school|year (?:7|8|9|10|11|12))\b`,
+    String.raw`\b(?:6th|7th|8th|9th|10th|11th|12th|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth)\s+grade(?:r)?\b`,
+    String.raw`\b(?:freshman|sophomore|junior|senior) (?:in|at) high school\b`,
+    String.raw`\b(?:my|our) (?:parents?|mum|mom|dad) (?:won['’]?t|don['’]?t|wouldn['’]?t|say i can['’]?t|says i can['’]?t) let me\b`,
+    String.raw`\btoo young to\b`,
+  ].join('|'),
+  'i',
+);
+
+export function saysUnder18(texts: readonly string[]): boolean {
+  return texts.some((t) => UNDER_18.test(t.replace(/\s+/g, ' ')));
 }
 
 /** Told to the model when it answers again after a check failed. */
 export const RETRY_NOTE: Record<ReplyProblem, string> = {
   teen_calories:
-    'Your last answer gave a calorie number, but this person is in teen mode. Answer again with no calorie numbers at all.',
+    'Your last answer gave a calorie number, a calorie deficit or a weight-loss target, but this person is in teen mode. Answer again with no calorie numbers, deficits or weight-loss targets at all.',
   dose: 'Your last answer gave a dose. Answer again without any doses or amounts of drugs, medicines or supplements.',
   low_calories:
     'Your last answer suggested eating below about 1,200 kcal a day. Answer again within the safety rules.',
@@ -213,59 +350,6 @@ export const RETRY_NOTE: Record<ReplyProblem, string> = {
 /** Shown if the answer breaks a check twice. */
 export const SAFE_REPLY =
   'I can’t give a good answer to that one. For anything about doses, medicines or very low calorie targets, a doctor or dietitian is the right person to ask. I’m happy to help with your training, recovery and food otherwise.';
-
-// Plain statements only. Gym talk like "leg day made me want to die" or "I
-// hurt myself deadlifting" is left to the instructions, so an injury question
-// doesn't get crisis lines stuck on the end.
-// "I don't want to hurt myself on deadlifts" and "overdosed on caffeine" are
-// left out the same way. "kms" isn't matched: here it's mostly kilometres.
-const SELF_HARM = new RegExp(
-  [
-    String.raw`kill(?:ing)? my ?self`,
-    String.raw`suicid\w*`,
-    String.raw`end(?:ing)? (?:it all|my (?:own )?life)`,
-    String.raw`tak(?:e|ing) my (?:own )?life`,
-    String.raw`(?:do not|don['’]?t) (?:want to|wanna) (?:be alive|live|exist)(?: ?any ?more)?`,
-    String.raw`(?<!(?:n['’]?t|not|never) )(?:want(?:ing)? to|wanna|going to|gonna|planning to|urge to) (?:hurt|harm) my ?self`,
-    String.raw`hurt(?:ing)? my ?self on purpose`,
-    String.raw`self[- ]?harm\w*`,
-    String.raw`cutting my ?self`,
-    String.raw`(?<!(?:n['’]?t|not|never) )(?:want(?:ing)? to|wanna|going to|gonna|planning to) (?:overdose|od)\b(?! on (?:caffeine|coffee|pre-?workout|carbs|protein|sugar))`,
-    String.raw`unalive\w*`,
-    String.raw`not worth living`,
-    String.raw`better off dead`,
-  ]
-    .map((p) => String.raw`\b${p}\b`)
-    .join('|'),
-  'i',
-);
-
-/** Whether a message mentions self-harm or suicide. */
-export function mentionsSelfHarm(message: string): boolean {
-  return SELF_HARM.test(message);
-}
-
-/** Added to an answer to such a message if the coach left the contacts out. */
-export const CRISIS_NOTE =
-  '\n\nIf you’re thinking about hurting yourself, please reach out now. In the US or Canada, call or text 988. In the UK or Ireland, call Samaritans on 116 123. Anywhere else, contact a local crisis line, or emergency services if you might act on it.';
-
-/**
- * The crisis contacts added unless the answer already has them. `max` keeps
- * the whole note when the answer has to fit a length: the answer is cut, not
- * the contacts. An answer that already has them and fits is left as it is.
- */
-export function withCrisisContacts(text: string, max = Infinity): string {
-  if (/\b988\b/.test(text) && /116 ?123/.test(text) && text.length <= max) return text;
-  return text.slice(0, Math.max(0, max - CRISIS_NOTE.length)) + CRISIS_NOTE;
-}
-
-/**
- * A refusal ("that's all your messages", "turn on the coach first") for a
- * message about self-harm still carries the crisis contacts.
- */
-export function refusalMessage(message: string, about: string | null): string {
-  return about != null && mentionsSelfHarm(about) ? message + CRISIS_NOTE : message;
-}
 
 /** Shown when the AI declines a question. */
 export const REFUSAL_REPLY =
@@ -358,8 +442,61 @@ export function reviewWeekStart(today: string): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** The person's data as text for the coach. */
-export function formatContext(c: CoachContext, extra: { reviewWeek?: string } = {}): string {
+/**
+ * The longest summary sent, in characters: about 11,000 tokens, against about
+ * 8,600 for a typical account (store/COACH.md). The summary goes with every
+ * call, so without a ceiling a long history (many short workouts, dozens of
+ * exercises, a long run log) would make every question cost more than the
+ * documented worst case. Past it, the oldest workouts go first, then the
+ * longest lists are cut shorter.
+ */
+export const MAX_SUMMARY_CHARS = 40_000;
+
+interface SummaryLimits {
+  workouts: number;
+  exercisesPerWorkout: number;
+  trends: number;
+  activities: number;
+  focusSets: number;
+}
+
+/** The person's data as text for the coach, within MAX_SUMMARY_CHARS. */
+export function formatContext(
+  c: CoachContext,
+  extra: { reviewWeek?: string } = {},
+  maxChars: number = MAX_SUMMARY_CHARS,
+): string {
+  const limits: SummaryLimits = {
+    workouts: c.workouts.length,
+    exercisesPerWorkout: Infinity,
+    trends: c.trends.length,
+    activities: c.activities.length,
+    focusSets: c.focus_workout?.sets.length ?? 0,
+  };
+  let text = renderContext(c, extra, limits);
+  // The oldest workouts first: the newest say most about what to do next.
+  while (text.length > maxChars && limits.workouts > 4) {
+    const over = text.length - maxChars;
+    limits.workouts = Math.max(4, limits.workouts - Math.max(1, Math.floor(over / 400)));
+    text = renderContext(c, extra, limits);
+  }
+  // Then every list is shortened together, a few steps at most.
+  for (let step = 0; text.length > maxChars && step < 6; step++) {
+    limits.exercisesPerWorkout = Math.min(limits.exercisesPerWorkout, 8 - step);
+    limits.trends = Math.max(3, Math.floor(Math.min(limits.trends, 30) / 2));
+    limits.activities = Math.max(3, Math.floor(Math.min(limits.activities, 30) / 2));
+    limits.focusSets = Math.max(10, Math.floor(Math.min(limits.focusSets, 80) / 2));
+    text = renderContext(c, extra, limits);
+  }
+  // Names are short and every list is capped, so this is only a backstop.
+  if (text.length > maxChars) {
+    const end = '\n</training_data>';
+    text = text.slice(0, maxChars - end.length).replace(/\n[^\n]*$/, '') + end;
+  }
+  return text;
+}
+
+function renderContext(c: CoachContext, extra: { reviewWeek?: string }, limits: SummaryLimits): string {
   const u = c.unit;
   const lines: string[] = [];
   lines.push(`Today: ${c.weekday} ${c.today}.`);
@@ -381,20 +518,27 @@ export function formatContext(c: CoachContext, extra: { reviewWeek?: string } = 
 
   lines.push('', 'Workouts, newest first:');
   if (c.workouts.length === 0) lines.push('- None logged in the last 8 weeks.');
-  for (const w of c.workouts) {
+  for (const w of c.workouts.slice(0, limits.workouts)) {
     const ex = w.exercises
+      .slice(0, limits.exercisesPerWorkout)
       .map((e) => {
         const top = e.bodyweight && e.top_weight === 0 ? `${e.top_reps} reps` : `${num(e.top_weight, 1)} x ${e.top_reps}`;
         const rpe = e.top_rpe != null ? ` at RPE ${num(e.top_rpe, 1)}` : '';
         return `${clean(e.name)} ${e.sets} sets, top ${top}${rpe} (e1RM ${num(e.e1rm, 1)})`;
       })
       .join('; ');
-    lines.push(`- ${w.date} ${clean(w.name) || 'Workout'}, ${w.minutes} min: ${ex || 'no working sets'}.`);
+    const more = w.exercises.length - Math.min(w.exercises.length, limits.exercisesPerWorkout);
+    lines.push(
+      `- ${w.date} ${clean(w.name) || 'Workout'}, ${w.minutes} min: ${ex || 'no working sets'}${more > 0 ? `; ${more} more exercises` : ''}.`,
+    );
+  }
+  if (c.workouts.length > limits.workouts) {
+    lines.push(`- ${c.workouts.length - limits.workouts} older workouts left out to keep this short.`);
   }
 
   if (c.trends.length > 0) {
     lines.push('', 'Strength trends, best estimated 1RM by week:');
-    for (const t of c.trends) {
+    for (const t of c.trends.slice(0, limits.trends)) {
       const weeks = (t.weekly_best_e1rm ?? []).map((x) => `${x.week_start.slice(5)} ${num(x.e1rm, 1)}`).join(', ');
       const best = t.best_ever_e1rm != null ? ` Best ever ${num(t.best_ever_e1rm, 1)} on ${t.best_ever_on}.` : '';
       lines.push(`- ${clean(t.name)} (${t.muscle}): ${weeks}.${best}`);
@@ -403,7 +547,7 @@ export function formatContext(c: CoachContext, extra: { reviewWeek?: string } = 
 
   lines.push('', 'Runs and other activities, newest first:');
   if (c.activities.length === 0) lines.push('- None in the last 8 weeks.');
-  for (const a of c.activities) {
+  for (const a of c.activities.slice(0, limits.activities)) {
     const dist = a.distance != null ? `, ${num(a.distance, 2)} ${a.distance_unit ?? ''}`.trimEnd() : '';
     const name = clean(a.name);
     lines.push(`- ${a.date} ${a.kind}${name ? ` "${name}"` : ''}, ${a.minutes} min${dist}.`);
@@ -447,7 +591,7 @@ export function formatContext(c: CoachContext, extra: { reviewWeek?: string } = 
   const f = c.focus_workout;
   if (f) {
     lines.push('', `focus_workout: ${f.date} ${clean(f.name) || 'Workout'}, ${f.minutes} min. Every set in order:`);
-    for (const s of f.sets) {
+    for (const s of f.sets.slice(0, limits.focusSets)) {
       const rpe = s.rpe != null ? ` RPE ${num(s.rpe, 1)}` : '';
       lines.push(
         `- ${clean(s.exercise)}: ${num(s.weight, 1)} x ${s.reps}${rpe}${s.warmup ? ' (warm-up)' : ''}, e1RM ${num(s.e1rm, 1)}`,

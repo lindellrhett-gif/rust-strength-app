@@ -13,7 +13,7 @@ import {
 } from '@/components/profile/ProfileSheets';
 import { SettingGroup, SettingRow, type HelpContent } from '@/components/SettingRow';
 import { useMyLevel } from '@/data/level';
-import { useChangeUnit, useProfile, useUpdateProfile, type ProfileUpdate } from '@/data/profile';
+import { bodyWeightPatch, useChangeUnit, useProfile, useUpdateProfile, type ProfileUpdate } from '@/data/profile';
 import { useRestDays } from '@/data/restDays';
 import { useTrainedDates } from '@/data/stats';
 import { useSetStepGoal, useStepGoal } from '@/data/stepGoal';
@@ -196,7 +196,7 @@ export default function ProfileScreen() {
             inputRef={bodyweightField}
             label={`Bodyweight in ${p.unit}`}
             value={p.body_weight}
-            onCommit={(n) => save({ body_weight: n != null && n > 0 ? n : null })}
+            onCommit={(n) => save(bodyWeightPatch(n != null && n > 0 ? n : null, p.unit))}
             min={0}
             max={1000}
             precision={1}

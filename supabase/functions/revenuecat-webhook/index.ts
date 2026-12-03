@@ -18,7 +18,7 @@
  */
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-import { accountsInEvent, rowFromSubscriber, sameSecret } from '../_shared/subscriber.ts';
+import { accountLookup, accountsInEvent, rowFromSubscriber, sameSecret } from '../_shared/subscriber.ts';
 
 const WEBHOOK_AUTH = Deno.env.get('REVENUECAT_WEBHOOK_AUTH');
 const REVENUECAT_SECRET = Deno.env.get('REVENUECAT_SECRET_API_KEY');
@@ -38,9 +38,13 @@ Deno.serve(async (req) => {
 
   for (const userId of accountsInEvent(body)) {
     // An account deleted since: nothing to mirror, and asking RevenueCat
-    // about it would recreate the customer that deletion removed.
-    const { data: found } = await admin.auth.admin.getUserById(userId);
-    if (!found?.user) continue;
+    // about it would recreate the customer that deletion removed. Only a
+    // clear "no such user" means deleted: if the lookup itself failed, the
+    // event is refused so RevenueCat sends it again, instead of the update
+    // being skipped with a 200.
+    const lookup = accountLookup(await admin.auth.admin.getUserById(userId));
+    if (lookup === 'gone') continue;
+    if (lookup === 'retry') return reply(503, 'Account lookup failed');
 
     const res = await fetch(`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(userId)}`, {
       headers: { Authorization: `Bearer ${REVENUECAT_SECRET}` },

@@ -107,3 +107,21 @@ export function sameSecret(a: string, b: string): boolean {
   for (let i = 0; i < a.length; i += 1) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
 }
+
+/**
+ * What looking an account up said: it's there, it's gone for good (deleted),
+ * or it couldn't be told (the auth service failed or was unreachable). Only
+ * a clear "no such user" counts as gone; anything else is worth RevenueCat
+ * sending the event again, rather than a purchase, renewal or refund being
+ * skipped with a 200 it never retries.
+ */
+export function accountLookup(result: {
+  data: { user: unknown } | null;
+  error: { status?: number; code?: string; name?: string } | null;
+}): 'found' | 'gone' | 'retry' {
+  if (result.data?.user) return 'found';
+  const error = result.error;
+  if (!error) return 'gone';
+  if (error.status === 404 || error.code === 'user_not_found') return 'gone';
+  return 'retry';
+}

@@ -135,6 +135,7 @@ export const persister: Persister = {
       await disk.removeClient();
       return undefined;
     }
+    const resumable = { ...stored, clientState: pauseInFlightWrites(stored.clientState) } as OwnedClient;
     // A copy from before owners were stamped is always from an older version,
     // so its answers go anyway; its queued writes are kept for the signed-in
     // account, and each is still refused by the server if it isn't theirs.
@@ -142,15 +143,42 @@ export const persister: Persister = {
       stored.owner === owner &&
       stored.buster === CACHE_VERSION &&
       Date.now() - stored.timestamp <= CACHE_MAX_AGE;
-    if (current) return stored;
+    if (current) return resumable;
     return {
       buster: CACHE_VERSION,
       timestamp: Date.now(),
       owner,
-      clientState: { ...stored.clientState, queries: [] },
+      clientState: { ...resumable.clientState, queries: [] },
     } as OwnedClient;
   },
 };
+
+/** The writes that must survive going offline: those with a registered default (mk). */
+export function isDurableWrite(mutationKey: readonly unknown[] | undefined): boolean {
+  return (
+    !!mutationKey &&
+    mutationKey[0] === 'mutation' &&
+    Object.values(mk).some((key) => key[1] === mutationKey[1] && key.length === mutationKey.length)
+  );
+}
+
+/**
+ * A durable write that was on its way when the snapshot was taken is stored
+ * as waiting, so it's sent again on the next launch. React Query only
+ * resumes writes marked paused, and one that had started sending isn't. Each
+ * of them is safe to send twice (see src/data/mutationDefaults.ts), so a write
+ * that did land before the app closed is only sent again, never doubled.
+ */
+export function pauseInFlightWrites(state: PersistedClient['clientState']): PersistedClient['clientState'] {
+  return {
+    ...state,
+    mutations: state.mutations.map((m) =>
+      m.state.status === 'pending' && !m.state.isPaused && isDurableWrite(m.mutationKey)
+        ? { ...m, state: { ...m.state, isPaused: true } }
+        : m,
+    ),
+  };
+}
 
 /** What was typed into a search box: many entries, and no use the next time. */
 function isTypedSearch(key: QueryKey): boolean {
@@ -163,9 +191,12 @@ export const persistOptions: Omit<PersistQueryClientOptions, 'queryClient'> = {
   maxAge: CACHE_MAX_AGE,
   buster: CACHE_VERSION,
   dehydrateOptions: {
-    // Only writes waiting on a connection are worth storing. A write
-    // that already landed, or one that failed outright, is not.
-    shouldDehydrateMutation: (mutation) => mutation.state.isPaused,
+    // Writes waiting on a connection, and durable writes still on their way:
+    // a Finish sent on a weak signal isn't done until the server says so, and
+    // the app can close before then (the December 2026 outside review). A
+    // write that already landed, or one that failed outright, is not stored.
+    shouldDehydrateMutation: (mutation) =>
+      mutation.state.isPaused || (mutation.state.status === 'pending' && isDurableWrite(mutation.options.mutationKey)),
     // Each launch restarts a restored entry's garbage-collection clock, so an
     // answer nothing has asked for in weeks would otherwise be kept forever, and
     // the whole cache is written out again on every change.

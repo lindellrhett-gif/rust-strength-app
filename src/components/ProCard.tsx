@@ -38,7 +38,10 @@ export function ProCard({ onOpenCustomerCenter }: { onOpenCustomerCenter?: () =>
           onPress={
             onOpenCustomerCenter ??
             (() =>
-              customerCenter.mutate({ lifetime: pro.lifetime }, { onError: fail('Couldn’t open subscriptions') }))
+              customerCenter.mutate(
+                { lifetime: pro.lifetime, store: pro.store },
+                { onError: fail('Couldn’t open subscriptions') },
+              ))
           }
           loading={customerCenter.isPending}
         />
