@@ -47,3 +47,6 @@ store/screenshots/raw/
 
 # Claude Code context, kept on this PC only
 CLAUDE.md
+
+# Coach eval results: model answers, kept locally.
+store/coach-eval/results/

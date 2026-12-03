@@ -12,7 +12,7 @@
 
 ## Open-source software
 
-Rust Strength is built with 113 open-source packages and libraries. Each is used under its licence, reproduced below with the copyright notices its authors give.
+Rust Strength is built with 114 open-source packages and libraries. Each is used under its licence, reproduced below with the copyright notices its authors give.
 
 ### MIT License
 
@@ -77,6 +77,7 @@ Rust Strength is built with 113 open-source packages and libraries. Each is used
 - expo-speech 57.0.3 (Copyright (c) 2015-present 650 Industries, Inc. (aka Expo))
 - expo-splash-screen 57.0.9 (Copyright (c) 2015-present 650 Industries, Inc. (aka Expo))
 - expo-status-bar 57.0.1 (Copyright (c) 2015-present 650 Industries, Inc. (aka Expo))
+- expo-store-review 57.0.3 (Copyright (c) 2015-present 650 Industries, Inc. (aka Expo))
 - expo-task-manager 57.0.21 (Copyright (c) 2015-present 650 Industries, Inc. (aka Expo))
 - fast-deep-equal 3.1.3 (Copyright (c) 2017 Evgeny Poberezkin)
 - filter-obj 1.1.0 (Copyright (c) Sindre Sorhus <sindresorhus@gmail.com> (sindresorhus.com))

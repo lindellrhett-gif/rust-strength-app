@@ -11,6 +11,7 @@ import { spacing, text } from '@/theme/typography';
  * The one-time question, once someone has their first accepted friend:
  * share your sessions in the feed, or not. Sharing starts off for new
  * accounts (migration 0031); see src/domain/sharePrompt.ts for when it shows.
+ * Used on the Friends tab and on the workout summary.
  *
  * Both answers are equally easy and look the same, so neither is nudged
  * (the UK Children's Code, standard 13), and either one makes it go away for

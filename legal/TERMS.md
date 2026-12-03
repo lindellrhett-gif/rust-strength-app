@@ -1,6 +1,6 @@
 # Terms of Service
 
-**Last updated: November 23, 2026**
+**Last updated: December 2, 2026**
 
 These Terms are an agreement between you and Bluestem Software LLC ("we", "us") covering your use of Rust Strength (the "App"). By creating an account you agree to them.
 
@@ -17,6 +17,8 @@ Rust Strength is a logging and calculation tool. It is **not** a medical device,
 - Trophies and streaks are for motivation. Nothing in the App is a recommendation to train through pain, injury, or exhaustion.
 - Calories and nutrients in the food diary come from food labels, USDA FoodData Central, Open Food Facts (whose entries are added by its users) and what you type in. They can be wrong or missing. Check the label when it matters to you.
 - The calorie goal is an **estimate** from a standard equation (Mifflin-St Jeor) and the numbers you enter. It is not a diet plan or nutrition advice. Weight-loss goals are offered only to adults, going by the birth year you enter.
+
+**The AI coach.** The coach's answers, workout notes and check-ins are written by artificial intelligence from the information you log. They can be wrong or incomplete, and they are not medical, nutritional or professional advice. The coach is not a person, a therapist or a counsellor. Don't use it in place of a doctor, physiotherapist, dietitian or qualified coach, and stop and get help if something hurts. You are responsible for what you decide to do. If you are thinking about hurting yourself, contact a crisis line or emergency services, not the coach: how the coach responds to those messages is set out at https://bluestemsoftware.com/rust-strength/coach-safety.html
 
 **Lifting weights carries a real risk of serious injury.** You are solely responsible for deciding what is safe for you. Consult a qualified physician or trainer before starting or changing a training program, particularly if you have any medical condition or injury. Do not attempt a weight because the App suggested it. Use appropriate form, equipment, and spotters.
 
@@ -50,6 +52,7 @@ The App has a social layer where other users can see your username, display name
 - Probe, scan, overload, reverse-engineer, scrape or disrupt the service
 - Use automated means to create accounts or extract data
 - Use the App to build a competing product
+- Try to make the AI coach produce harmful content, get around its limits or safety rules, or use it for anything other than your own training
 
 ## 5. Content you create
 
@@ -90,6 +93,7 @@ The App's core features are free. Rust Strength Pro is an optional upgrade that 
 - **Cancelling.** You can cancel at any time in your device's settings (Settings > your name > Subscriptions). Pro then stays active until the end of the period you have paid for. Deleting the App or your account does not cancel your subscription.
 - **Refunds.** Purchases are handled by Apple, so refund requests go to Apple under its policies. We cannot issue refunds ourselves.
 - **Price changes.** If the price changes, Apple tells you in advance and, where its rules or the law require, asks you to agree before you are charged the new price.
+- **The AI coach.** Pro includes the AI coach, with limits on how many messages you can send: 20 in any 24 hours and 150 in any 30 days. Workout notes and weekly check-ins don't count toward them. We may change these limits, or the AI provider, to keep the coach working and affordable; if we lower the limits we will say so in the App first.
 - **Changes to Pro.** We may add, change or remove Pro features. If a change materially reduces what Pro includes, we will tell you before it takes effect, and you can cancel.
 
 ## 10. Availability

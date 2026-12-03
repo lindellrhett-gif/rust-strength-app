@@ -65,6 +65,7 @@ jest.mock('@/lib/env', () => ({
   env: { supabaseUrl: 'https://abcd.supabase.co', supabaseAnonKey: 'anon-key' },
 }));
 jest.mock('@/lib/activeRun', () => ({
+  stopTrackingForEndedSession: jest.fn(async () => undefined),
   discardActiveRun: jest.fn(async () => undefined),
   discardRunsNotOwnedBy: jest.fn(async () => undefined),
 }));
@@ -527,6 +528,81 @@ describe('a real change of account', () => {
     expect(server.sets.map((s) => s.id)).toEqual([SET_ID]);
     expect(app.cachedSetIds()).toEqual([SET_ID]);
     expect(app.activeRun.discardRunsNotOwnedBy).toHaveBeenCalledWith(USER_A);
+  });
+});
+
+describe('whose copy of the cache it is', () => {
+  it('stamps the copy on the phone with the signed-in account', async () => {
+    signedIn(USER_A);
+    await logSetThenForceQuit();
+    expect(snapshot()?.owner).toBe(USER_A);
+    // And so is each queued write, so it is only ever sent for this account.
+    expect(snapshot()?.clientState.mutations[0].meta?.owner).toBe(USER_A);
+  });
+
+  it('deletes the copy, unseen and unsent, when the app opens signed out', async () => {
+    signedIn(USER_A);
+    await logSetThenForceQuit();
+
+    // The session ended while the app was closed.
+    mockDisk.delete(AUTH_KEY);
+    server.signal = true;
+    const app = await launch();
+    await app.wait(3000);
+
+    expect(app.auth().session).toBeNull();
+    expect(app.queued()).toBe(0);
+    expect(app.cachedSetIds()).toBeUndefined();
+    expect(mockDisk.has(CACHE_KEY)).toBe(false);
+    expect(server.sets).toEqual([]);
+  });
+
+  it('deletes another account’s copy left behind by an interrupted switch', async () => {
+    signedIn(USER_A);
+    await logSetThenForceQuit();
+
+    // Somebody else's session is on the phone next to A's cache and queue.
+    signedIn(USER_B);
+    server.signal = true;
+    server.account = USER_B;
+    const app = await launch();
+    await app.wait(5000);
+
+    expect(app.auth().userId).toBe(USER_B);
+    expect(app.queued()).toBe(0);
+    expect(app.cachedSetIds()).toBeUndefined();
+    expect(server.sets).toEqual([]);
+    expect(snapshot()?.owner ?? USER_B).toBe(USER_B);
+  });
+
+  it('keeps a queued write from before copies were stamped, for the signed-in account', async () => {
+    signedIn(USER_A);
+    await logSetThenForceQuit();
+    const stored = snapshot();
+    delete stored.owner;
+    mockDisk.set(CACHE_KEY, JSON.stringify(stored));
+
+    const app = await launch();
+    await app.wait(3000);
+    expect(app.queued()).toBe(1);
+    await app.regainSignal();
+    await app.wait(5000);
+    expect(server.sets.map((s) => s.id)).toEqual([SET_ID]);
+  });
+});
+
+describe('when the session ends without signing out', () => {
+  it('stops GPS for a run in progress', async () => {
+    signedIn(USER_A);
+    const app = await launch();
+    await app.wait(1000);
+    expect(app.auth().userId).toBe(USER_A);
+    // The session is revoked, or expires for good, mid-run.
+    await app.authEvent('SIGNED_OUT', null);
+    await app.wait(100);
+
+    expect(app.auth().session).toBeNull();
+    expect(app.activeRun.stopTrackingForEndedSession).toHaveBeenCalled();
   });
 });
 

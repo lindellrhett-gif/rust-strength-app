@@ -86,8 +86,17 @@ export async function freshDb({ upTo = Infinity } = {}) {
   return db;
 }
 
-export async function createUser(db, email) {
-  const { rows } = await db.query(`insert into auth.users (email) values ($1) returning id`, [email]);
+/**
+ * A new account, as sign-up makes it: with the Terms and age agreed, so its
+ * profile has the consent record migration 0048 asks for. `consent: false`
+ * makes one without, like an account whose consent was never saved.
+ */
+export async function createUser(db, email, { consent = true } = {}) {
+  const meta = consent ? { terms_version: '1.6.0', age_confirmed: true } : {};
+  const { rows } = await db.query(`insert into auth.users (email, raw_user_meta_data) values ($1, $2) returning id`, [
+    email,
+    JSON.stringify(meta),
+  ]);
   return rows[0].id;
 }
 

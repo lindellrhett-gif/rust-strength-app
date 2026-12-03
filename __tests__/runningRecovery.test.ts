@@ -176,4 +176,27 @@ describe('the run store across a locked phone and a relaunch', () => {
     expect(reopened?.meta.userId).toBeNull();
     expect(reopened?.meta.recorder.pauses).toEqual([]);
   });
+
+  it('keeps a map choice changed mid-run across a relaunch', async () => {
+    const disk = memoryStorage();
+    const store = createRunStore(disk);
+    await store.start(start({ mapVisibility: 'friends' }));
+    // The runner turns the map off for this run, then the app is killed.
+    await store.setMapVisibility('private');
+    const reopened = await createRunStore(disk).load();
+    expect(reopened?.meta.mapVisibility).toBe('private');
+  });
+
+  it('treats a missing or unknown map choice as private', async () => {
+    const disk = memoryStorage();
+    await createRunStore(disk).start(start({ mapVisibility: 'friends' }));
+    const meta = JSON.parse(disk.data.get(META_KEY)!);
+    meta.mapVisibility = 'everyone';
+    disk.data.set(META_KEY, JSON.stringify(meta));
+    expect((await createRunStore(disk).load())?.meta.mapVisibility).toBe('private');
+
+    delete meta.mapVisibility;
+    disk.data.set(META_KEY, JSON.stringify(meta));
+    expect((await createRunStore(disk).load())?.meta.mapVisibility).toBe('private');
+  });
 });

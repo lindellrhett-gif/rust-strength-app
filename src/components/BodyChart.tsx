@@ -228,14 +228,18 @@ export function BodyChart({
             </View>
           ) : null}
         </View>
-        <Legend summary={summary} />
+        <Legend summary={summary} twoColumns />
       </View>
       <Text style={[text.caption, styles.headline]}>{summary.headline}</Text>
     </View>
   );
 }
 
-function Legend({ summary }: { summary: ChartSummary }) {
+/**
+ * The count and the key to the shading. On Today (`twoColumns`) the key is two
+ * to a row, so the chart fits on a small phone without scrolling.
+ */
+function Legend({ summary, twoColumns = false }: { summary: ChartSummary; twoColumns?: boolean }) {
   return (
     <View style={styles.legend}>
       <Text style={text.label}>THIS WEEK</Text>
@@ -245,7 +249,7 @@ function Legend({ summary }: { summary: ChartSummary }) {
       </Text>
       <Text style={text.caption}>muscle groups</Text>
 
-      <View style={styles.legendKeys}>
+      <View style={[styles.legendKeys, twoColumns && styles.legendKeysGrid]}>
         {(
           [
             ['none', 'Not yet'],
@@ -254,7 +258,7 @@ function Legend({ summary }: { summary: ChartSummary }) {
             ['heavy', '9+ sets'],
           ] as [CoverageLevel, string][]
         ).map(([level, label]) => (
-          <View key={level} style={styles.legendRow}>
+          <View key={level} style={[styles.legendRow, twoColumns && styles.legendRowHalf]}>
             <View style={[styles.swatch, { backgroundColor: LEVEL_FILL[level] }]} />
             <Text style={styles.legendText}>{label}</Text>
           </View>
@@ -282,7 +286,10 @@ const styles = StyleSheet.create({
   count: { color: colors.text, fontSize: 30, fontWeight: '800' },
   countTotal: { color: colors.textFaint, fontSize: 18, fontWeight: '700' },
   legendKeys: { marginTop: spacing.sm, gap: 4 },
+  // No gap across, or two half-width keys don't fit on a row.
+  legendKeysGrid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 0 },
   legendRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  legendRowHalf: { width: '50%' },
   swatch: { width: 12, height: 12, borderRadius: 3 },
   legendText: { color: colors.textMuted, fontSize: 11 },
   headline: {

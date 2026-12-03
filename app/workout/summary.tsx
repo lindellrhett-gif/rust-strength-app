@@ -1,13 +1,15 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Card, LoadingView, StatTile } from '@/components';
 import { LevelCard, levelTint } from '@/components/LevelCard';
 import { SaveTemplateModal } from '@/components/SaveTemplateModal';
+import { SharePrompt } from '@/components/SharePrompt';
 import { TrophyIcon } from '@/components/TrophyIcon';
 import { useMyLevel } from '@/data/level';
+import { useAllTimeTotals } from '@/data/stats';
 import { useProfile, useUpdateProfile } from '@/data/profile';
 import { useSetsForWorkout } from '@/data/sets';
 import { useSaveWorkoutAsTemplate } from '@/data/templates';
@@ -18,6 +20,8 @@ import { longestHolds, summarizeSession, summaryHeadline } from '@/domain/workou
 import { sessionXp } from '@/domain/xp';
 import { compact, trimWeight } from '@/lib/format';
 import { useHardwareBack } from '@/lib/hardwareBack';
+import { maybeAskForRating } from '@/lib/ratingPrompt';
+import { WorkoutCoachNote } from '@/components/coach/CoachCards';
 import { colors } from '@/theme/colors';
 import { radius, spacing, text } from '@/theme/typography';
 
@@ -32,6 +36,7 @@ export default function WorkoutSummaryScreen() {
   const updateProfile = useUpdateProfile();
   const saveAsTemplate = useSaveWorkoutAsTemplate();
   const { level, ready: levelReady } = useMyLevel();
+  const totals = useAllTimeTotals();
 
   const [showSave, setShowSave] = useState(false);
   // No back arrow or swipe here; Android's back button does what Done does.
@@ -79,6 +84,17 @@ export default function WorkoutSummaryScreen() {
     setCelebrating(level.level);
   }
 
+  // A good moment to ask for a rating: a new record or a workout milestone.
+  // Once per visit, after the totals that count this workout have loaded.
+  const ratingChecked = useRef(false);
+  const recordCount = summary.records.length;
+  const totalWorkouts = totals.data?.totalWorkouts;
+  useEffect(() => {
+    if (ratingChecked.current || rows.isLoading || totalWorkouts == null) return;
+    ratingChecked.current = true;
+    void maybeAskForRating({ kind: 'workout', records: recordCount, totalWorkouts });
+  }, [rows.isLoading, totalWorkouts, recordCount]);
+
   useEffect(() => {
     if (celebrating == null) return;
     updateProfile.mutate({ level_seen: celebrating });
@@ -117,6 +133,13 @@ export default function WorkoutSummaryScreen() {
           <StatTile value={String(summary.totalSets)} label="working sets" />
           <StatTile value={String(summary.totalReps)} label="reps" />
         </View>
+
+        <WorkoutCoachNote workoutId={id} empty={summary.empty} />
+
+        {/* The one-time sharing question, for someone with a friend who hasn't
+            answered it on the Friends tab: right after a workout is when they
+            are most likely to see it. It goes for good once answered. */}
+        {!summary.empty ? <SharePrompt /> : null}
 
         {celebrating != null ? (
           <View style={[styles.levelUp, { borderColor: levelTint(celebrating) }]}>

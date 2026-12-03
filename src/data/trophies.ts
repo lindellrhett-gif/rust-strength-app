@@ -5,6 +5,7 @@ import { AppState } from 'react-native';
 import { syncDailySteps } from '@/lib/dailySteps';
 import { qk } from '@/lib/queryClient';
 import { requestStepAccess } from '@/lib/steps';
+import { stepsCountFrom } from '@/lib/stepsOwner';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
 
@@ -47,6 +48,7 @@ export function useMyTrophyTotals() {
  */
 export function useSetShareSteps() {
   const client = useQueryClient();
+  const { userId } = useAuth();
   return useMutation({
     mutationFn: async (on: boolean) => {
       if (on) {
@@ -59,7 +61,7 @@ export function useSetShareSteps() {
       }
       const { error } = await supabase.rpc('rpc_set_share_steps', { p_on: on });
       if (error) throw error;
-      if (on) await syncDailySteps({ force: true });
+      if (on && userId) await syncDailySteps(userId, { force: true });
     },
     onSettled: () => {
       void client.invalidateQueries({ queryKey: qk.profile });
@@ -75,11 +77,17 @@ export function useSetShareSteps() {
  */
 export function useDailyStepsSync(): void {
   const client = useQueryClient();
+  const { userId } = useAuth();
   const sharing = useProfile().data?.share_steps === true;
+  // Notes when this account signed in on this phone, sharing or not, so
+  // turning sharing on later still counts only its own days.
   useEffect(() => {
-    if (!sharing) return;
+    if (userId) void stepsCountFrom(userId);
+  }, [userId]);
+  useEffect(() => {
+    if (!sharing || !userId) return;
     const run = () => {
-      void syncDailySteps().then((uploaded) => {
+      void syncDailySteps(userId).then((uploaded) => {
         if (!uploaded) return;
         void client.invalidateQueries({ queryKey: qk.trophyTotals });
         void client.invalidateQueries({ queryKey: ['leaderboard'] });
@@ -90,5 +98,5 @@ export function useDailyStepsSync(): void {
       if (s === 'active') run();
     });
     return () => sub.remove();
-  }, [sharing, client]);
+  }, [sharing, userId, client]);
 }

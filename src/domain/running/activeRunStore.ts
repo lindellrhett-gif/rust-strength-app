@@ -46,6 +46,11 @@ export interface ActiveRunMeta {
   /** The saved route being followed, if any. */
   routeId?: string | null;
   bodyweightKg: number | null;
+  /**
+   * Whether friends see this run's map. Changed on the recording screen and
+   * saved here straight away, so finishing from the recovery prompt after the
+   * app closed uses the runner's last choice. Anything unreadable is private.
+   */
   mapVisibility: 'private' | 'friends';
   fixCount: number;
 }
@@ -68,6 +73,8 @@ export interface RunStore {
   subscribe(listener: (run: ActiveRun | null) => void): () => void;
   start(run: NewRun): Promise<void>;
   setRecorder(recorder: RecorderState): Promise<void>;
+  /** Saves this run's map choice to disk. */
+  setMapVisibility(visibility: 'private' | 'friends'): Promise<void>;
   /** Adds fixes taken while recording; returns how many were kept. */
   append(fixes: readonly IncomingFix[]): Promise<number>;
   /** Removes the run. With an id, only if it is still that run. */
@@ -107,6 +114,7 @@ export function createRunStore(storage: KeyValueStorage): RunStore {
         meta: {
           ...meta,
           userId: meta.userId ?? null,
+          mapVisibility: meta.mapVisibility === 'friends' ? 'friends' : 'private',
           recorder: { ...initialRecorder, ...meta.recorder },
           fixCount: Math.min(meta.fixCount, fixes.length),
         },
@@ -160,6 +168,15 @@ export function createRunStore(storage: KeyValueStorage): RunStore {
         await readDisk();
         if (!state) return;
         state = { ...state, meta: { ...state.meta, recorder } };
+        await writeMeta();
+        emit();
+      }),
+
+    setMapVisibility: (visibility) =>
+      serial(async () => {
+        await readDisk();
+        if (!state) return;
+        state = { ...state, meta: { ...state.meta, mapVisibility: visibility === 'friends' ? 'friends' : 'private' } };
         await writeMeta();
         emit();
       }),

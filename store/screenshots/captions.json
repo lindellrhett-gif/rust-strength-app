@@ -1,0 +1,44 @@
+[
+  {
+    "file": "1-suggestion.png",
+    "heading": "Know what to lift next",
+    "accent": "lift next",
+    "sub": "A suggested weight after every set"
+  },
+  {
+    "file": "2-workout.png",
+    "heading": "Your workout, set by set",
+    "accent": "set by set",
+    "sub": "What's up next, your plan and a rest timer"
+  },
+  {
+    "file": "3-summary.png",
+    "heading": "See every personal record",
+    "accent": "personal record",
+    "sub": "XP, levels and trophies as you go"
+  },
+  {
+    "file": "4-run.png",
+    "heading": "Track your runs with GPS",
+    "accent": "GPS",
+    "sub": "Pace, splits and your route, screen locked"
+  },
+  {
+    "file": "5-food.png",
+    "heading": "Scan it, log it",
+    "accent": "log it",
+    "sub": "Food diary with Rust Strength Pro"
+  },
+  {
+    "file": "6-friends.png",
+    "heading": "Train with your friends",
+    "accent": "friends",
+    "sub": "Share sessions, react and compete"
+  },
+  {
+    "file": "7-progress.png",
+    "heading": "Your progress at a glance",
+    "accent": "at a glance",
+    "sub": "Streaks, records and every muscle group"
+  }
+]

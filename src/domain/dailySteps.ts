@@ -35,6 +35,16 @@ export function stepDays(now: Date, count = STEP_DAYS): StepDay[] {
   return out;
 }
 
+/**
+ * The days from `since` on, the first one starting at `since`: a different
+ * account signed in partway through a day only gets its steps from then
+ * (src/lib/stepsOwner.ts). The server keeps the higher of two totals for a
+ * day, so a shorter day never lowers one already shared.
+ */
+export function stepDaysSince(days: readonly StepDay[], since: number): StepDay[] {
+  return days.filter((d) => d.end > since).map((d) => (d.start < since ? { ...d, start: since } : d));
+}
+
 /** What to upload: the days the phone could count, within believable bounds. */
 export function stepsPayload(days: readonly StepDay[], counts: readonly (number | null)[]): { day: string; steps: number }[] {
   return days

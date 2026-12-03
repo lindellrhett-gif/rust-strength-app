@@ -1,16 +1,35 @@
-import type { QueryClient } from '@tanstack/react-query';
+import type { MutationFunction, MutationFunctionContext, QueryClient } from '@tanstack/react-query';
 
 import type { SaveRunInput } from '@/domain/running/save';
-import { mk, ms, qk } from '@/lib/queryClient';
+import { currentCacheOwner, mk, ms, qk } from '@/lib/queryClient';
 import { runStore } from '@/lib/runStore';
-import { SessionUnavailableError } from '@/lib/sessionGuard';
+import { OpenWorkoutConflictError, OtherAccountError, SessionUnavailableError } from '@/lib/sessionGuard';
 import { supabase } from '@/lib/supabase';
 import type { Database, DiaryEntryInsert } from '@/lib/database.types';
+
+export { OpenWorkoutConflictError };
 
 export type SetInsert = Database['public']['Tables']['sets']['Insert'];
 export type WorkoutInsert = Database['public']['Tables']['workouts']['Insert'];
 /** Only the columns a user may change — never user_id or created_at. */
 export type ProfileUpdate = Database['public']['Tables']['profiles']['Update'];
+
+/**
+ * Wraps a write so it is only ever sent for the account that made it. Each
+ * write is stamped with its account when it's made (src/lib/queryClient.ts);
+ * one that is still queued, or retrying, when somebody else signs in is
+ * refused here instead of landing on their account. Profile changes and run
+ * saves find "me" from the session, so the database alone can't catch this.
+ */
+export function forThisAccount<V, R>(
+  send: (variables: V, context: MutationFunctionContext) => Promise<R>,
+): MutationFunction<R, V> {
+  return (variables, context) => {
+    const owner = context?.meta?.owner;
+    if (typeof owner === 'string' && owner !== currentCacheOwner()) return Promise.reject(new OtherAccountError());
+    return send(variables, context);
+  };
+}
 
 /** Postgres unique_violation. */
 const DUPLICATE_KEY = '23505';
@@ -30,14 +49,64 @@ const DUPLICATE_KEY = '23505';
  * the success it is, rather than writing a second copy of the set.
  */
 
-export async function insertSetRow(row: SetInsert): Promise<void> {
+async function sendInsertSetRow(row: SetInsert): Promise<void> {
   const { error } = await supabase.from('sets').insert(row);
   if (error && error.code !== DUPLICATE_KEY) throw error;
 }
 
-export async function insertWorkoutRow(row: WorkoutInsert): Promise<void> {
+/** A finish that reached the server before its workout did, or after it was deleted. */
+export class WorkoutNotOnServerError extends Error {
+  constructor() {
+    super('This workout hasn’t reached the server yet.');
+    this.name = 'WorkoutNotOnServerError';
+  }
+}
+
+/** True once the workout with this id is on the server. RLS keeps it to the caller's own. */
+async function workoutIsSaved(id: string): Promise<boolean> {
+  const { data, error } = await supabase.from('workouts').select('id').eq('id', id).maybeSingle();
+  if (error) throw error;
+  return !!data;
+}
+
+/** The end time of a Finish queued on this phone for the workout, if there is one. */
+function queuedFinish(client: QueryClient | undefined, id: string): string | null {
+  const finish = client
+    ?.getMutationCache()
+    .findAll({ mutationKey: mk.endWorkout, status: 'pending' })
+    .find((m) => (m.state.variables as EndWorkoutInput | undefined)?.id === id);
+  return (finish?.state.variables as EndWorkoutInput | undefined)?.endedAt ?? null;
+}
+
+/**
+ * A duplicate key is only a replay of this same start if this workout is now on
+ * the server. It can instead be the one-open-workout rule: another workout is
+ * open for this person, so this one was never saved, and its sets would have
+ * nothing to attach to.
+ *
+ * The usual way in is a whole session logged with no signal while another was
+ * left open elsewhere. Then the Finish is already queued here, and the workout
+ * is saved as the finished session it is, with its own end time, which the rule
+ * allows. A workout still in progress can't be, and is refused rather than
+ * reported as saved (useStartWorkout says so). Its sets then fail too, as they
+ * did before; keeping them for a retry needs the failed-writes work in audit
+ * Bug 3.
+ */
+async function sendInsertWorkoutRow(row: WorkoutInsert, context?: MutationFunctionContext): Promise<void> {
   const { error } = await supabase.from('workouts').insert(row);
-  if (error && error.code !== DUPLICATE_KEY) throw error;
+  if (!error) return;
+  if (error.code !== DUPLICATE_KEY) throw error;
+  if (await workoutIsSaved(row.id!)) return;
+
+  // A finished row can't break the one-open rule, so this is something else.
+  if (row.ended_at) throw error;
+  const endedAt = queuedFinish(context?.client, row.id!);
+  if (!endedAt) throw new OpenWorkoutConflictError();
+  const { error: finishedError } = await supabase.from('workouts').insert({ ...row, ended_at: endedAt });
+  if (!finishedError) return;
+  if (finishedError.code !== DUPLICATE_KEY) throw finishedError;
+  if (await workoutIsSaved(row.id!)) return;
+  throw new OpenWorkoutConflictError();
 }
 
 export interface EndWorkoutInput {
@@ -46,12 +115,21 @@ export interface EndWorkoutInput {
   endedAt: string;
 }
 
-export async function endWorkoutRow({ id, endedAt }: EndWorkoutInput): Promise<void> {
-  const { error } = await supabase
+/**
+ * An update that matches no row isn't an error to the database, so a Finish
+ * that arrives before its workout would report success and leave the workout
+ * open. The workout writes share a queue (ms.workout), so the start lands
+ * first; if the workout still isn't there (deleted meanwhile), this fails
+ * rather than being counted as done.
+ */
+async function sendEndWorkoutRow({ id, endedAt }: EndWorkoutInput): Promise<void> {
+  const { data, error } = await supabase
     .from('workouts')
     .update({ ended_at: endedAt })
-    .eq('id', id);
+    .eq('id', id)
+    .select('id');
   if (error) throw error;
+  if (!data || data.length === 0) throw new WorkoutNotOnServerError();
 }
 
 /**
@@ -63,7 +141,7 @@ export async function endWorkoutRow({ id, endedAt }: EndWorkoutInput): Promise<v
  * the app dies with the save still queued, the recording is still there to
  * save again on the next launch.
  */
-export async function saveRunRow(input: SaveRunInput): Promise<string> {
+async function sendSaveRunRow(input: SaveRunInput): Promise<string> {
   const { data, error } = await supabase.rpc('rpc_save_run', input);
   if (error) throw error;
   await runStore.clear(input.p_id);
@@ -75,7 +153,7 @@ export async function saveRunRow(input: SaveRunInput): Promise<string> {
  * made with no signal can still be finished after a restart; a change of account
  * throws away anything queued, so it can't land on someone else.
  */
-export async function updateProfileRow(patch: ProfileUpdate): Promise<void> {
+async function sendUpdateProfileRow(patch: ProfileUpdate): Promise<void> {
   const { data, error: sessionError } = await supabase.auth.getSession();
   const userId = data.session?.user.id;
   if (!userId) {
@@ -95,28 +173,28 @@ export async function updateProfileRow(patch: ProfileUpdate): Promise<void> {
 export type DiaryEntryUpdate = Database['public']['Tables']['diary_entries']['Update'];
 export type WaterInsert = Database['public']['Tables']['water_logs']['Insert'];
 
-export async function insertDiaryEntryRow(row: DiaryEntryInsert): Promise<void> {
+async function sendInsertDiaryEntryRow(row: DiaryEntryInsert): Promise<void> {
   const { error } = await supabase.from('diary_entries').insert(row);
   if (error && error.code !== DUPLICATE_KEY) throw error;
 }
 
-export async function updateDiaryEntryRow({ id, patch }: { id: string; patch: DiaryEntryUpdate }): Promise<void> {
+async function sendUpdateDiaryEntryRow({ id, patch }: { id: string; patch: DiaryEntryUpdate }): Promise<void> {
   const { error } = await supabase.from('diary_entries').update(patch).eq('id', id);
   if (error) throw error;
 }
 
 /** Deleting what is already gone (or never arrived) is a success. */
-export async function deleteDiaryEntryRow({ id }: { id: string }): Promise<void> {
+async function sendDeleteDiaryEntryRow({ id }: { id: string }): Promise<void> {
   const { error } = await supabase.from('diary_entries').delete().eq('id', id);
   if (error) throw error;
 }
 
-export async function insertWaterRow(row: WaterInsert): Promise<void> {
+async function sendInsertWaterRow(row: WaterInsert): Promise<void> {
   const { error } = await supabase.from('water_logs').insert(row);
   if (error && error.code !== DUPLICATE_KEY) throw error;
 }
 
-export async function deleteWaterRow({ id }: { id: string }): Promise<void> {
+async function sendDeleteWaterRow({ id }: { id: string }): Promise<void> {
   const { error } = await supabase.from('water_logs').delete().eq('id', id);
   if (error) throw error;
 }
@@ -128,12 +206,12 @@ export interface WeighInInput {
 }
 
 /** One weigh-in a day: a second one that day replaces the first. */
-export async function saveWeighInRow(row: WeighInInput): Promise<void> {
+async function sendSaveWeighInRow(row: WeighInInput): Promise<void> {
   const { error } = await supabase.from('body_weights').upsert(row, { onConflict: 'user_id,measured_on' });
   if (error) throw error;
 }
 
-export async function deleteWeighInRow({ userId, measuredOn }: { userId: string; measuredOn: string }): Promise<void> {
+async function sendDeleteWeighInRow({ userId, measuredOn }: { userId: string; measuredOn: string }): Promise<void> {
   const { error } = await supabase
     .from('body_weights')
     .delete()
@@ -149,19 +227,35 @@ export interface DiaryDayInput {
   completed_at: string | null;
 }
 
-export async function saveDiaryDayRow(row: DiaryDayInput): Promise<void> {
+async function sendSaveDiaryDayRow(row: DiaryDayInput): Promise<void> {
   const { error } = await supabase.from('diary_days').upsert(row, { onConflict: 'user_id,day' });
   if (error) throw error;
 }
+
+// What the hooks and the restored queue call: each write, refused if it was
+// made by another account than the one signed in now.
+export const insertSetRow = forThisAccount(sendInsertSetRow);
+export const insertWorkoutRow = forThisAccount(sendInsertWorkoutRow);
+export const endWorkoutRow = forThisAccount(sendEndWorkoutRow);
+export const saveRunRow = forThisAccount(sendSaveRunRow);
+export const updateProfileRow = forThisAccount(sendUpdateProfileRow);
+export const insertDiaryEntryRow = forThisAccount(sendInsertDiaryEntryRow);
+export const updateDiaryEntryRow = forThisAccount(sendUpdateDiaryEntryRow);
+export const deleteDiaryEntryRow = forThisAccount(sendDeleteDiaryEntryRow);
+export const insertWaterRow = forThisAccount(sendInsertWaterRow);
+export const deleteWaterRow = forThisAccount(sendDeleteWaterRow);
+export const saveWeighInRow = forThisAccount(sendSaveWeighInRow);
+export const deleteWeighInRow = forThisAccount(sendDeleteWeighInRow);
+export const saveDiaryDayRow = forThisAccount(sendSaveDiaryDayRow);
 
 /**
  * Must run before the persisted cache is restored, or a queue replayed at
  * startup finds no function to call and the writes are dropped.
  */
 export function registerMutationDefaults(client: QueryClient): void {
-  client.setMutationDefaults(mk.addSet, { mutationFn: insertSetRow });
-  client.setMutationDefaults(mk.startWorkout, { mutationFn: insertWorkoutRow });
-  client.setMutationDefaults(mk.endWorkout, { mutationFn: endWorkoutRow });
+  client.setMutationDefaults(mk.addSet, { mutationFn: insertSetRow, scope: ms.workout });
+  client.setMutationDefaults(mk.startWorkout, { mutationFn: insertWorkoutRow, scope: ms.workout });
+  client.setMutationDefaults(mk.endWorkout, { mutationFn: endWorkoutRow, scope: ms.workout });
   client.setMutationDefaults(mk.saveRun, { mutationFn: saveRunRow });
   client.setMutationDefaults(mk.logFood, { mutationFn: insertDiaryEntryRow, scope: ms.diary });
   client.setMutationDefaults(mk.updateEntry, { mutationFn: updateDiaryEntryRow, scope: ms.diary });

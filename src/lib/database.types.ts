@@ -117,6 +117,17 @@ export type Database = {
           level_seen: number;
           share_steps: boolean;
           featured_trophies: string[];
+          /**
+           * Migration 0040, the AI coach. Optional for the same reason as
+           * share_choice_at. null consent means never agreed, or turned off.
+           */
+          coach_consented_at?: string | null;
+          coach_adult?: boolean | null;
+          /**
+           * Migration 0051: the phone's time zone, so friends' streaks count a
+           * session on the athlete's local day. Optional like share_choice_at.
+           */
+          time_zone?: string | null;
         };
         Insert: {
           user_id: string;
@@ -147,7 +158,29 @@ export type Database = {
           rest_auto?: boolean;
           level_seen?: number;
           featured_trophies?: string[];
+          coach_consented_at?: string | null;
+          coach_adult?: boolean | null;
+          time_zone?: string | null;
         };
+        Relationships: [];
+      };
+      /** Migration 0040. Written only by the coach function. */
+      coach_messages: {
+        Row: {
+          id: string;
+          user_id: string;
+          kind: 'chat' | 'workout_note' | 'weekly';
+          role: 'user' | 'assistant';
+          content: string;
+          workout_id: string | null;
+          week_start: string | null;
+          created_at: string;
+          /** Migration 0041: set by rpc_coach_report. */
+          reported_at?: string | null;
+          report_reason?: 'unsafe' | 'wrong' | 'other' | null;
+        };
+        Insert: never;
+        Update: never;
         Relationships: [];
       };
       daily_steps: {
@@ -881,6 +914,18 @@ export type Database = {
       };
     };
     Functions: {
+      /** Migration 0040: chat messages used in the last 24 hours and 30 days, and the caps. */
+      rpc_coach_quota: {
+        Args: Record<string, never>;
+        Returns: { day_used: number; day_limit: number; month_used: number; month_limit: number };
+      };
+      /** Migration 0041: flags one of the coach's answers to the caller. */
+      rpc_coach_report: {
+        Args: { p_message: string; p_reason: 'unsafe' | 'wrong' | 'other' };
+        Returns: undefined;
+      };
+      /** Migration 0052: switches lb and kg and converts every stored weight. */
+      rpc_change_unit: { Args: { p_unit: 'lb' | 'kg' }; Returns: undefined };
       rpc_save_run: {
         Args: {
           p_id: string;
@@ -944,6 +989,10 @@ export type Database = {
       rpc_profile_names: {
         Args: { p_ids: string[] };
         Returns: { user_id: string; username: string; display_name: string | null }[];
+      };
+      rpc_my_blocked_users: {
+        Args: Record<string, never>;
+        Returns: { id: string; blocked_id: string; username: string | null; created_at: string }[];
       };
       rpc_my_trophy_totals: {
         Args: Record<string, never>;

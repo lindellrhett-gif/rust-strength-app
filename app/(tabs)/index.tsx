@@ -2,9 +2,11 @@ import { useRouter } from 'expo-router';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Card, LoadingView } from '@/components';
+import { Button, Card } from '@/components';
+import { TodaySkeleton } from '@/components/StartupSkeleton';
 import { WorkoutTimer } from '@/components/WorkoutTimer';
 import { BodyChart } from '@/components/BodyChart';
+import { TodayCoach } from '@/components/coach/CoachCards';
 import { TodayTiles } from '@/components/TodayTiles';
 import { usePlannedSessions } from '@/data/planned';
 import { useRestDays } from '@/data/restDays';
@@ -46,7 +48,7 @@ export default function Today() {
     router.push(`/workout/${workout.id}`);
   };
 
-  if (profile.isLoading && open.isLoading) return <LoadingView />;
+  if (profile.isLoading && open.isLoading) return <TodaySkeleton />;
 
   return (
     <SafeAreaView style={styles.safe} edges={['left', 'right']}>
@@ -120,6 +122,8 @@ export default function Today() {
           )}
         </Card>
 
+        <TodayCoach />
+
         {/* Takes the rest of the screen, so Today fits without scrolling. */}
         <Card style={styles.chartCard}>
           <BodyChart weekCoverage={coverage.data ?? {}} fill />
@@ -132,7 +136,7 @@ export default function Today() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   // flexGrow lets the body chart stretch to the bottom of the screen.
-  content: { padding: spacing.lg, gap: spacing.lg, flexGrow: 1 },
+  content: { paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.md, flexGrow: 1 },
   grid: { gap: spacing.sm },
   gridRow: { flexDirection: 'row', gap: spacing.sm },
   gridButton: { flex: 1 },

@@ -15,7 +15,8 @@ export const RUN_LIMITS = {
   maxSeconds: 86_400 * 2 - 1,
   /** Faster than 7 m/s on average (a 3:50 mile) over a whole run is a typo. */
   maxAverageSpeedMps: 7,
-  titleMax: 80,
+  /** The database's limit on activity names (0038), as for workouts. */
+  titleMax: 60,
   noteMax: 2000,
   /** Five steps a second, 300 a minute: past an all-out sprint. */
   maxStepsPerSecond: 5,
@@ -57,7 +58,7 @@ export function validateRun(draft: RunDraft): ValidationResult {
     return { ok: false, error: 'Effort is a whole number from 1 to 10.' };
   }
   if ((draft.title ?? '').trim().length > RUN_LIMITS.titleMax) {
-    return { ok: false, error: `Keep the title under ${RUN_LIMITS.titleMax} characters.` };
+    return { ok: false, error: `Keep the title to ${RUN_LIMITS.titleMax} characters.` };
   }
   if ((draft.note ?? '').length > RUN_LIMITS.noteMax) {
     return { ok: false, error: `Keep notes under ${RUN_LIMITS.noteMax} characters.` };

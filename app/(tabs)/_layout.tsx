@@ -1,43 +1,47 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Redirect, Tabs } from 'expo-router';
-import { useState } from 'react';
+import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
+import { CoachHeaderButton } from '@/components/coach/CoachCards';
 import { ConsentScreen } from '@/components/ConsentScreen';
 import { RunRecovery } from '@/components/RunRecovery';
-import { useProfile } from '@/data/profile';
+import { StartupSkeleton } from '@/components/StartupSkeleton';
+import { useSaveTimeZone } from '@/data/profile';
 import { useSubscriptionIdentity } from '@/data/subscription';
 import { useDailyStepsSync } from '@/data/trophies';
-import { needsConsent } from '@/domain/consent';
 import { hasFeature } from '@/domain/entitlements';
 import { TAB_TITLES } from '@/domain/tabs';
-import { LEGAL } from '@/legal/config';
+import { noteAppOpened } from '@/lib/ratingPrompt';
 import { useAuth } from '@/providers/AuthProvider';
+import { ConsentUnknown, useConsentGate } from '@/providers/ConsentGateProvider';
 import { OnboardingProvider } from '@/providers/OnboardingProvider';
 import { colors } from '@/theme/colors';
 
+// The coach is a tap away on the tabs where questions come up most.
+const coachHeader = () => <CoachHeaderButton />;
+
 export default function TabsLayout() {
   const { session } = useAuth();
-  const profile = useProfile();
+  const consent = useConsentGate();
   // Shared daily steps stay up to date while sharing is on.
   useDailyStepsSync();
   // RevenueCat follows the signed-in account (only once subscriptions are on).
   useSubscriptionIdentity();
-  // The version agreed to on the consent screen during this session, if any.
-  const [acceptedVersion, setAcceptedVersion] = useState<string | null>(null);
+  // Friends' streaks count sessions on this person's local days (migration 0051).
+  useSaveTimeZone();
+  // The rating prompt waits a few days after first use (src/domain/ratingPrompt.ts).
+  useEffect(() => {
+    void noteAppOpened();
+  }, []);
   if (!session) return <Redirect href="/(auth)/sign-in" />;
 
-  // Only once the profile has actually loaded: a slow or offline start must
-  // not lock someone out of their own training while it is still unknown.
-  if (profile.data) {
-    const record = {
-      termsVersion: profile.data.terms_version,
-      ageConfirmedAt: profile.data.age_confirmed_at,
-    };
-    if (acceptedVersion !== LEGAL.version && needsConsent(record, LEGAL.version)) {
-      return <ConsentScreen record={record} onAccepted={setAcceptedVersion} />;
-    }
-  }
+  // Nothing that records training opens until the consent is confirmed: by the
+  // profile, by the consent screen, or by this account's last agreement on the
+  // phone, so an offline start still opens (src/domain/consentGate.ts).
+  if (consent.gate === 'ask') return <ConsentScreen record={consent.record} onAccepted={consent.accepted} />;
+  if (consent.gate === 'unknown') return <ConsentUnknown />;
+  if (consent.gate === 'checking') return <StartupSkeleton label="Loading your account" />;
 
   // Wrapped here rather than at the root so the welcome cards can only appear
   // once someone is actually signed in, never over the sign-in screen.
@@ -64,6 +68,7 @@ export default function TabsLayout() {
           name="index"
           options={{
             title: TAB_TITLES.index,
+            headerRight: coachHeader,
             tabBarIcon: ({ color, size }) => <Ionicons name="barbell" color={color} size={size} />,
           }}
         />
@@ -72,6 +77,7 @@ export default function TabsLayout() {
           name="food"
           options={{
             title: TAB_TITLES.food,
+            headerRight: coachHeader,
             tabBarIcon: ({ color, size }) => <Ionicons name="nutrition" color={color} size={size} />,
           }}
         />
@@ -79,6 +85,7 @@ export default function TabsLayout() {
           name="progress"
           options={{
             title: TAB_TITLES.progress,
+            headerRight: coachHeader,
             tabBarIcon: ({ color, size }) => (
               <Ionicons name="stats-chart" color={color} size={size} />
             ),

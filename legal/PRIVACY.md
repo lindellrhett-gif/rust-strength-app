@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last updated: November 23, 2026**
+**Last updated: December 2, 2026**
 
 Rust Strength is operated by Bluestem Software LLC ("we", "us"). This policy explains what we collect, why, and what you can do about it.
 
@@ -28,6 +28,7 @@ We built this app to collect as little as possible. We do not sell your data, we
 - **Food diary (only with Rust Strength Pro).** The foods and drinks you log, with the amount, the meal, the day and time, and the calories and nutrients for that amount; the foods, recipes and saved meals you create, including any barcode you add; notes on a day and whether you marked it complete; the water you log; your weigh-ins; your nutrition goals; and your diary settings, such as meal names, calories or kilojoules, and a water goal. When you import a recipe from a link we keep the recipe you save, not the link.
 - **The goal calculator's inputs (optional).** Your height, your birth year, your sex for the equation (you can leave it out), how active your days are, a goal weight and the weekly change you aim for. They are used only to estimate a calorie goal and to decide which goals are offered: weight-loss goals are offered only to adults. You can set a calorie goal of your own instead, which needs only your birth year.
 - **Your purchase (only if you buy Rust Strength Pro).** Apple takes the payment; we never see your card details or Apple ID. Through our subscription provider, RevenueCat, we learn which plan you bought (monthly, yearly or Lifetime), when, its price and currency, Apple's transaction identifiers, whether it is a free trial, whether it will renew or was refunded, and when it ends. We keep whether you have Pro, which plan, and when it renews or ends, to unlock Pro's features.
+- **What you ask the AI coach (only with Rust Strength Pro, and only if you turn the coach on).** Your messages to the coach, its answers, the notes it writes after your workouts and its weekly check-ins, any answer you report and the reason you give, your answer to "Are you 18 or older?", and when you turned the coach on. We also keep a record of each time the coach answers (when, how long the answer was, and its estimated cost) to apply the coach's message limits.
 
 ### Created automatically
 
@@ -56,6 +57,8 @@ Training data, bodyweight, calories burned, step counts, and everything in the f
 
 We use it only to run the features you see: showing your history, estimating your one-rep max, suggesting your next weight, recording your runs, calculating your stats and trophies, and keeping your food diary, its totals, goals and reports.
 
+**The AI coach.** If you have Rust Strength Pro and turn the coach on, then each time you ask it something, and after a workout or at the start of a week, we send a summary of your last 8 weeks to Anthropic, the company whose AI writes the coach's answers: your workouts and sets, weekly totals, strength trends, runs and other activities, your food diary averages and goals, your weigh-ins and bodyweight, your weight unit, rep range and equipment, and whether you said you are 18 or older, along with your message and your recent chat with the coach. Never your email address, your name or username, your friends' data, your step counts or your routes. The coach is off until you turn it on, which asks for your consent separately, names Anthropic and lists what is sent. Turning it off (on the coach screen) deletes your chat, notes and check-ins, and nothing more is sent. How the coach handles messages about self-harm or a crisis is set out at https://bluestemsoftware.com/rust-strength/coach-safety.html
+
 **We ask for your consent first.** Before you can use the app, we ask you to agree, separately from the Terms, to our using your health information as this policy describes. Recording your training and health is what the app does, so it cannot work without that consent. You can withdraw it at any time by deleting the information or your account (Section 8). Withdrawing does not affect what we did before.
 
 **Your food diary is private.** Nothing in it is shown to friends, in the feed, on the leaderboard or on share cards. The one link to the rest of the app is that your latest weigh-in becomes your bodyweight, which stays private too.
@@ -71,11 +74,12 @@ We use it only to run the features you see: showing your history, estimating you
 - To record runs and show your routes, splits, records and running history, to speak your distance and pace during a run, and to count your steps
 - To keep your food diary: look up foods, add up calories and nutrients, estimate a calorie goal, and show your reports and weight trend
 - To run the friends feature you opt into, including the feed and reactions
+- To answer your questions in the AI coach and write its workout notes and weekly check-ins, if you turn it on
 - To work out your XP, level and badges from the totals above
 - To review reports of abuse
 - To keep the service working and secure
 
-We do not use your information for advertising, and we make no automated decisions about you that have legal or similarly significant effects. The app does work things out from what you log, such as weight suggestions, a calorie goal, your level and trophies, only to show them to you, and you are free to ignore them.
+We do not use your information for advertising, and we make no automated decisions about you that have legal or similarly significant effects. The app does work things out from what you log, such as weight suggestions, a calorie goal, the coach's advice, your level and trophies, only to show them to you, and you are free to ignore them.
 
 ## 4. What other people can see
 
@@ -139,8 +143,9 @@ We use these service providers:
 | Apple (Maps) | Shows the maps in the app | Requests for the map of the area on screen, which like any connection include your IP address. Not your account, and not your routes, which are drawn on your phone |
 | Open Food Facts, a non-profit food database | Looks up packaged foods for the food diary | When you scan or type a barcode, or search for a packaged food: the barcode or the words you searched, sent straight from your phone. Like any connection this includes your IP address. The request names the app, not you. Not your account, your diary or anything else you have logged |
 | RevenueCat | Runs Rust Strength Pro: shows the plans, checks purchases with Apple, tells the app whether you have Pro, and provides the screen for managing your plan and getting help with a purchase | Your random account identifier, the purchase details described in Section 1, technical information about the app and your device needed to process purchases (such as the app version, operating system, and your App Store country and currency), and anything you choose to answer in its purchase-help screen, such as why you cancelled. Not your training, runs or any other app data. The app connects your account to RevenueCat when you sign in, so it can tell whether you have Pro |
+| Anthropic | Writes the AI coach's answers, notes and check-ins, if you have Rust Strength Pro and turn the coach on | The summary of your training, runs, food diary and weigh-ins described in Section 2, your message and your recent chat with the coach, and whether you said you are 18 or older. Not your email address, name, username or anyone else's data |
 
-Supabase, Google and RevenueCat process this on our behalf under their own security and privacy terms; Apple handles map requests, payments and Sign in with Apple under Apple's privacy policy; Google handles Sign in with Google under Google's privacy policy; Open Food Facts handles lookups under its own terms. We may also disclose information if legally required, or to investigate abuse or protect someone's safety.
+Supabase, Google, RevenueCat and Anthropic process this on our behalf under their own security and privacy terms. Anthropic does not use it to train its models and deletes it within 30 days, unless it has to keep it longer to enforce its usage policy (up to 2 years for content flagged as breaking it) or the law requires it. Apple handles map requests, payments and Sign in with Apple under Apple's privacy policy; Google handles Sign in with Google under Google's privacy policy; Open Food Facts handles lookups under its own terms. We may also disclose information if legally required, or to investigate abuse or protect someone's safety.
 
 **Recipe websites.** If you import a recipe from a link, your phone loads that page itself, as a browser would, so the website you chose receives the request and your IP address. The link is not sent to us.
 
@@ -158,11 +163,13 @@ We use **no** advertising, crash-reporting or tracking services, and no analytic
 
 We keep your data while your account exists. When you delete your account, your data is deleted immediately and permanently — see Section 8. The offline copy on your phone is cleared at the same time, and deleting the app removes it too. Backups and server logs held by our provider may persist for a short period afterwards under that provider's retention schedule.
 
+Your chat with the AI coach, its notes and check-ins stay until you delete them, turn the coach off, or delete your account. The record of each coach answer, used for the message limits, stays while your account exists. Anthropic does not use it to train its models and deletes it within 30 days, unless it has to keep it longer to enforce its usage policy (up to 2 years for content flagged as breaking it) or the law requires it.
+
 ## 8. Deleting your account and data
 
 You can delete your account from inside the app: **Profile → Privacy & legal → Delete account**.
 
-This permanently deletes your account, profile, workouts, sets, activities, runs and their routes, best efforts, privacy zones, saved routes, running settings, daily step totals, rest days, presets, planned sessions, gyms, machines, custom exercises, friendships, blocks, badges, reactions you left, reports you filed, your food diary (entries, foods, recipes, saved meals, day notes, water, weigh-ins, nutrition goals and settings), and our record of your subscription. Deleting a workout or activity also removes the reactions other people left on it. We also ask RevenueCat to delete its record of you and, if you use Sign in with Apple, ask Apple to end the app's access to your Apple ID (Apple asks you to confirm once more first). Apple keeps its own record of your purchases under its privacy policy. **It cannot be undone and we cannot restore it.**
+This permanently deletes your account, profile, workouts, sets, activities, runs and their routes, best efforts, privacy zones, saved routes, running settings, daily step totals, rest days, presets, planned sessions, gyms, machines, custom exercises, friendships, blocks, badges, reactions you left, reports you filed, your food diary (entries, foods, recipes, saved meals, day notes, water, weigh-ins, nutrition goals and settings), your AI coach chat, notes, check-ins and their usage record, and our record of your subscription. Deleting a workout or activity also removes the reactions other people left on it. We also ask RevenueCat to delete its record of you and, if you use Sign in with Apple, ask Apple to end the app's access to your Apple ID (Apple asks you to confirm once more first). Apple keeps its own record of your purchases under its privacy policy. **It cannot be undone and we cannot restore it.**
 
 **Deleting your account does not cancel a Rust Strength Pro subscription.** Cancel it in your device's settings (Settings > your name > Subscriptions) first, or Apple will keep charging you.
 
@@ -180,7 +187,9 @@ The in-app export and delete tools satisfy access and deletion immediately. For 
 
 ## 10. Children
 
-Rust Strength is not intended for children under 13, under 14 in Canada, or under 16 in the European Union, Iceland, Liechtenstein and Norway. You must confirm you are old enough to create an account or, if you sign in with Apple or Google, before you can use the app. The app asks for the higher age when your phone's region is set to one of those countries. We do not knowingly collect information from children below these ages. If you believe one has created an account, email support@bluestemsoftware.com and we will delete it.
+Rust Strength is not intended for children under 13, under 14 in Canada, or under 16 in the European Union, Iceland, Liechtenstein and Norway. You must confirm you are old enough to create an account or, if you sign in with Apple or Google, before you can use the app. The app asks for the higher age when your phone's region is set to one of those countries. We do not knowingly collect information from children below these ages. If you believe one has created an account, email support@bluestemsoftware.com and we will delete it. We follow the US Children's Online Privacy Protection Act (COPPA) and the child-privacy laws of the other countries where the app is offered by keeping children below these ages out of the app.
+
+**The AI coach and under-18s.** The coach asks whether you are 18 or older. If you say you are not, it runs in a limited mode: it helps with training, technique and eating well, but gives no calorie numbers, calorie-cutting or weight-loss advice. We keep that yes or no answer, not your date of birth. AI chatbots may not be right for everyone under 18, so we suggest a parent or guardian helps decide whether to use it.
 
 ## 11. Security
 
@@ -250,13 +259,14 @@ You can contact a representative instead of us about anything to do with your in
 |---|---|
 | Create your account and run the features you use (Sections 1 and 3), including Pro if you buy it | It is needed to provide the app you signed up for (contract, Article 6(1)(b)) |
 | Use your health information (Section 2), including showing session summaries to friends if you turn sharing on | Your explicit consent (Article 9(2)(a)) |
+| Send a summary of your health information to Anthropic for the AI coach (Section 2) | Your explicit consent, given when you turn the coach on (Article 9(2)(a)). You can withdraw it by turning the coach off |
 | Keep the service secure, prevent abuse and review reports | Our legitimate interest in keeping the app and the people using it safe (Article 6(1)(f)) |
 | Keep records the law requires and answer lawful requests from authorities | Legal obligation (Article 6(1)(c)) |
 
 - **Your rights:** you can ask for a copy of your information, have it corrected or erased, restrict how we use it, receive it in a machine-readable format (**Download my data**), and object to what we do on the basis of our legitimate interests. You can withdraw consent at any time, as described in Section 2. We will respond within one month; if a request is complex we may take up to two more months, and we will tell you if so.
 - **Complaints:** contact us or our representative first if you can. You can also complain to a data protection authority: in the UK, the Information Commissioner's Office (https://ico.org.uk); in the EU, Iceland, Liechtenstein and Norway, the authority where you live (listed at https://www.edpb.europa.eu/about-edpb/about-edpb/members_en).
-- **Transfers to the United States:** Supabase's data processing agreement includes the European Commission's standard contractual clauses and the UK addendum to them, which set the protections your information keeps while it is held in the United States. Email us for a copy. The other providers in Section 5 receive much less, under their own terms.
-- **Automated decisions:** we make none that have legal or similarly significant effects on you. Weight suggestions and calorie goals are calculations you are free to ignore.
+- **Transfers to the United States:** Supabase's data processing agreement includes the European Commission's standard contractual clauses and the UK addendum to them, which set the protections your information keeps while it is held in the United States. Email us for a copy. Anthropic's data processing addendum, part of its Commercial Terms, includes the same clauses for what the AI coach sends it. The other providers in Section 5 receive much less, under their own terms.
+- **Automated decisions:** we make none that have legal or similarly significant effects on you. Weight suggestions and calorie goals are calculations you are free to ignore, and the coach's advice is a suggestion you are free to ignore too.
 - **What you must give us:** an email address, to create an account, and the health information the app records, since recording it is what the app does. Everything else is optional.
 - **Children:** you must be at least 16 in the EU, Iceland, Liechtenstein and Norway, and at least 13 in the UK. New accounts start with sharing off.
 

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { hasAppleSignIn } from '@/domain/socialAuth';
+import { discardActiveRun } from '@/lib/activeRun';
 import type { Profile } from '@/lib/database.types';
 import { subscriptionsOn } from '@/lib/purchases';
 import { qk, invalidateFriendData } from '@/lib/queryClient';
@@ -58,6 +59,9 @@ export function useDeleteMyAccount() {
         const { error } = await supabase.rpc('rpc_delete_my_account');
         if (error) throw error;
       }
+      // The account is gone, so is its run: stop GPS and erase the recording,
+      // including a finished run whose save never went through.
+      await discardActiveRun().catch(() => undefined);
       // The session now points at a user that no longer exists.
       await supabase.auth.signOut();
       client.clear();
@@ -123,21 +127,15 @@ export function useBlockedUsers() {
   return useQuery({
     queryKey: qk.blockedUsers,
     enabled: !!userId,
+    // Through a function (0045): a profile is readable only by its owner, so
+    // the handle of someone you blocked can't come from a join.
     queryFn: async (): Promise<BlockedUser[]> => {
-      const { data, error } = await supabase
-        .from('user_blocks')
-        .select('id, blocked_id, created_at, blocked:profiles!user_blocks_blocked_id_fkey(username)')
-        .order('created_at', { ascending: false });
+      const { data, error } = await supabase.rpc('rpc_my_blocked_users');
       if (error) throw error;
-      return ((data ?? []) as unknown as {
-        id: string;
-        blocked_id: string;
-        created_at: string;
-        blocked: { username: string } | null;
-      }[]).map((r) => ({
+      return (data ?? []).map((r) => ({
         id: r.id,
         blockedId: r.blocked_id,
-        username: r.blocked?.username ?? null,
+        username: r.username,
         createdAt: r.created_at,
       }));
     },

@@ -11,9 +11,9 @@ import {
 
 import { EXISTING_ACCOUNT_MESSAGE, isExistingAccount } from '@/domain/emailConfirm';
 import { isNewAccount, type SocialProvider } from '@/domain/socialAuth';
-import { discardActiveRun, discardRunsNotOwnedBy } from '@/lib/activeRun';
+import { discardActiveRun, discardRunsNotOwnedBy, stopTrackingForEndedSession } from '@/lib/activeRun';
 import { deviceUnits } from '@/lib/deviceUnits';
-import { persister, queryClient } from '@/lib/queryClient';
+import { persister, queryClient, resolveLaunchOwner, setCacheOwner } from '@/lib/queryClient';
 import { LEGAL } from '@/legal/config';
 import { SignInCancelled, appleIdToken, googleIdToken, googleSignOut } from '@/lib/socialSignIn';
 import { firstSession, supabase } from '@/lib/supabase';
@@ -82,10 +82,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const recoveringRef = useRef(false);
 
   useEffect(() => {
-    void firstSession().then((first) => {
-      setSession(first);
-      setInitializing(false);
-    });
+    void firstSession()
+      .catch(() => null)
+      .then((first) => {
+        // The copy of the cache on the phone is restored only once this is
+        // known, and only if it belongs to this account (src/lib/queryClient.ts).
+        resolveLaunchOwner(first?.user.id ?? null);
+        setSession(first);
+        setInitializing(false);
+      });
 
     const { data: sub } = supabase.auth.onAuthStateChange((event, next) => {
       // firstSession answers this one, and can tell a failed refresh from a sign-out.
@@ -123,11 +128,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const id = session?.user.id ?? null;
     if (lastUserId.current === undefined) {
       lastUserId.current = id;
+      setCacheOwner(id);
       if (id) void discardRunsNotOwnedBy(id).catch(() => undefined);
       return;
     }
     if (lastUserId.current !== id) {
       lastUserId.current = id;
+      // First, so nothing from here on is stamped, saved or sent as the last account.
+      setCacheOwner(id);
       // Reset, not clear: clearing removes queries that mounted screens are
       // still attached to, and those screens then never see fresh data (which
       // is how the consent screen could fail to go away after agreeing).
@@ -139,6 +147,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // A run left on the phone by a different account goes too: one
       // person's route never stays behind for the next person.
       if (id) void discardRunsNotOwnedBy(id).catch(() => undefined);
+      // The session ended without a sign-out (signing out deletes the run
+      // itself): GPS stops now rather than recording for nobody.
+      else void stopTrackingForEndedSession().catch(() => undefined);
     }
   }, [session, initializing]);
 

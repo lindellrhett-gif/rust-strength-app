@@ -72,6 +72,26 @@ export const LEGAL = {
    * ignores it and falls back to the Site URL.
    */
   emailConfirmedUrl: 'https://bluestemsoftware.com/rust-strength/email-confirmed.html',
+  /**
+   * How the AI coach handles self-harm and crisis messages: the protocol
+   * California's SB 243 asks to be published on the website. Written by
+   * scripts/build-legal.js from src/legal/coachSafety.ts. It's new in 1.7.0,
+   * so unlike the pages above it has no old github.io address redirecting to
+   * it.
+   */
+  coachSafetyUrl: 'https://bluestemsoftware.com/rust-strength/coach-safety.html',
+
+  /**
+   * How many days Anthropic keeps what the AI coach sends it, for example 30.
+   * Copy it from the data retention terms for this account in the Anthropic
+   * Console, and check there that API data isn't used for training. The
+   * exceptions in the sentence come from Anthropic's privacy center ("How long
+   * do you store my organization's data?", checked December 2, 2026). Until
+   * it's filled in (0), the documents say so in brackets, npm run legal
+   * refuses to sync the published site, and a production EAS build fails
+   * (scripts/check-build-env.js).
+   */
+  anthropicRetentionDays: 30,
 
   // --- Settled by the decisions already made -------------------------------
 
@@ -114,12 +134,18 @@ export const LEGAL = {
   // support@bluestemsoftware.com. A patch: the same job, a different provider.
   // 1.6.2: the support address moves to support@bluestemsoftware.com, a Zoho
   // Mail business mailbox, from consumer Gmail. A patch: a new contact address.
-  version: '1.6.2',
+  // 1.7.0: the AI coach (app 1.3). Anthropic as a service provider, what the
+  // coach reads and keeps, the stored 18+ answer, the coach-safety page, and
+  // the COPPA statement. A minor bump, so everyone accepts again. Publish it
+  // when 1.3 goes to App Review. The document URLs move to bluestemsoftware.com,
+  // where the old github.io pages already redirect (emailConfirmedUrl stays
+  // until Supabase's Redirect URLs list the new address).
+  version: '1.7.0',
 
   /** Last substantive edit to the documents. */
-  lastUpdated: 'November 23, 2026',
+  lastUpdated: 'December 2, 2026',
   /** The same date, as the French translations write it. A test keeps the two in step. */
-  lastUpdatedFr: '23 novembre 2026',
+  lastUpdatedFr: '2 décembre 2026',
 
   /** Where the app is offered. Drives which privacy laws the documents address. */
   region: 'United States, New Zealand, Australia, Canada, the United Kingdom and the European Economic Area',
@@ -136,8 +162,26 @@ export function representative(details: string, where: string, lang: 'en' | 'fr'
     : `to be named here before ${LEGAL.appName} is offered in ${where}`;
 }
 
+/**
+ * The Privacy Policy's sentence on Anthropic's retention and training terms.
+ * Until LEGAL.anthropicRetentionDays is filled in it reads as a bracketed note, so
+ * an unfinished draft can't pass for the real thing.
+ */
+export function anthropicRetentionSentence(lang: 'en' | 'fr' = 'en'): string {
+  const days: number = LEGAL.anthropicRetentionDays;
+  if (lang === 'fr') {
+    return days > 0
+      ? `Anthropic n’utilise pas ces renseignements pour entraîner ses modèles et les supprime dans les ${days} jours, sauf s’il doit les conserver plus longtemps pour faire respecter sa politique d’utilisation (jusqu’à 2 ans pour un contenu signalé) ou si la loi l’exige.`
+      : '[Durée de conservation chez Anthropic : à confirmer dans la console Anthropic.]';
+  }
+  return days > 0
+    ? `Anthropic does not use it to train its models and deletes it within ${days} days, unless it has to keep it longer to enforce its usage policy (up to 2 years for content flagged as breaking it) or the law requires it.`
+    : '[Anthropic retention: to be confirmed in the Anthropic Console.]';
+}
+
 /** True while a placeholder is still unfilled — surfaced in-app during dev. */
 export function hasUnresolvedPlaceholders(): boolean {
+  if (!(LEGAL.anthropicRetentionDays > 0)) return true;
   return [
     LEGAL.entity,
     LEGAL.contactEmail,

@@ -13,6 +13,71 @@ counted below, so nothing here needs trimming.
 
 ---
 
+## For 1.2.2: paste these
+
+The name, subtitle and keywords can only change with a new version, so they go
+in with 1.2.2. The promotional text can change any time without review.
+
+**Name** (30 max). The name counts most in App Store search, and 1.2.1 used
+only 13 of its 30 characters:
+
+```
+Rust Strength: Gym Workout Log
+```
+
+`30 characters`
+
+**Subtitle** (30 max). Second most important for search; the 1.1 subtitle
+("Know what to lift, track runs") described the app but used words people
+don't search for:
+
+```
+Weight Lifting & Running Log
+```
+
+`28 characters`
+
+**Keywords, English (U.S.)** (100 max). Words already in the name and subtitle
+count for search on their own, so `gym`, `workout`, `log`, `lifting` and
+`running` are left out to make room:
+
+```
+tracker,calorie,counter,macro,food,barcode,protein,rpe,1rm,gps,pace,5k,routine,powerlifting,pr,rest
+```
+
+`99 characters`
+
+**Keywords for the extra English localizations** (English (U.K.), English
+(Australia), English (Canada)). Each localization has its own 100-character
+field, which also counts in the countries that read it, so use words the U.S.
+field can't fit. Copy the U.S. name, subtitle and description into each one:
+
+```
+bodybuilding,dumbbell,barbell,split,program,planner,timer,steps,cardio,10k,marathon,progress,volume
+```
+
+`99 characters`. A French (Canada) localization would need the description
+translated too; leave it until the French documents have been reviewed.
+
+**Promotional text** (170 max, any time):
+
+```
+New: invite friends from the Friends tab, and see every exercise on their workout posts. Weight suggestions after each set, GPS runs and a food diary in one app.
+```
+
+`161 characters`
+
+**What's New in This Version** (1.2.2):
+
+```
+Small improvements and fixes.
+```
+
+1.2.1 used: invite friends, exercises on posts, the Purchase help and
+pull-to-refresh fixes, and the new support address.
+
+---
+
 ## Name (30 max)
 
 ```

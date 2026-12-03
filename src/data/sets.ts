@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 
-import { mk, qk } from '@/lib/queryClient';
+import { mk, ms, qk } from '@/lib/queryClient';
 import { supabase } from '@/lib/supabase';
 import { toLocalDateString } from '@/lib/dates';
 import { newId } from '@/lib/ids';
@@ -181,6 +181,7 @@ export function useAddSet() {
   const mutation = useMutation({
     mutationKey: mk.addSet,
     mutationFn: insertSetRow,
+    scope: ms.workout,
     onSettled: (_data, _error, row) => {
       client.invalidateQueries({ queryKey: qk.setsForWorkout(row.workout_id) });
       client.invalidateQueries({ queryKey: qk.exerciseHistory(row.exercise_id) });

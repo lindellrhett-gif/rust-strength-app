@@ -54,7 +54,7 @@ await asUser(db, alice, async () => {
 
   for (const [label, args, pattern] of [
     ['refuses effort outside 1-10', { p_effort: 11 }, /Effort/],
-    ['refuses a very long title', { p_name: 'x'.repeat(81) }, /80 characters/],
+    ['refuses a very long title', { p_name: 'x'.repeat(61) }, /60 characters/],
     ['refuses an unknown map setting', { p_map_visibility: 'everyone' }, /Map visibility/],
   ]) {
     const e = await errorOf(() =>

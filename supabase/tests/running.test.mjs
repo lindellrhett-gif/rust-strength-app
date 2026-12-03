@@ -126,7 +126,7 @@ await rejects('refuses effort outside 1–10', { effort: 11 }, /Effort/);
 await rejects('refuses a 10K best effort on a 5K run', { efforts: JSON.stringify({ '10k': 3000 }) }, /does not fit/);
 await rejects('refuses an unknown best effort', { efforts: JSON.stringify({ '3k': 600 }) }, /Unknown best effort/);
 await rejects('refuses a best effort faster than possible', { efforts: JSON.stringify({ mile: 100 }) }, /does not fit/);
-await rejects('refuses a very long title', { name: 'x'.repeat(81) }, /80 characters/);
+await rejects('refuses a very long title', { name: 'x'.repeat(61) }, /60 characters/);
 await rejects('refuses an unknown map setting', { map: 'everyone' }, /Map visibility/);
 await rejects('refuses more steps than anyone could take in the time', { steps: 1560 * 5 + 1 }, /step count/);
 await rejects('refuses a negative step count', { steps: -1 }, /step count/);
