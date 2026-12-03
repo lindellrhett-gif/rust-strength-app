@@ -40,16 +40,20 @@ export const HISTORY_MESSAGES = 20;
 export const HISTORY_CHARS = 12000;
 
 /**
- * The longest answer asked for, in tokens. A chat answer is meant to be under
- * 100 words unless it's a plan; 2,000 tokens is about 1,500 words, room for a
- * full program. A note is under 50 words and a check-in two lines. Kept low
- * so an answer can't take long enough to time out (which would still be
- * billed) and a cut-short answer says so (CUT_SHORT_NOTE).
+ * The longest answer asked for, in tokens, counting the model's thinking as
+ * well as the text. A chat answer is meant to be under 100 words unless it's
+ * a plan; 2,000 tokens leaves room for a full program. A note is under 50
+ * words and a check-in two lines, but the thinking before them can take a few
+ * hundred tokens: at 400 and 300 the December 2026 eval saw 5 of 9 cut off
+ * mid-sentence. Only the tokens used are billed, so the cap is a ceiling, not
+ * the cost. Kept low enough that an answer can't run long enough to time out
+ * (which would still be billed), and a cut-short answer says so
+ * (CUT_SHORT_NOTE).
  */
 export const MAX_TOKENS: Record<CoachKind, number> = {
   chat: 2000,
-  workout_note: 400,
-  weekly: 300,
+  workout_note: 1500,
+  weekly: 1500,
 };
 
 export type CoachKind = 'chat' | 'workout_note' | 'weekly';

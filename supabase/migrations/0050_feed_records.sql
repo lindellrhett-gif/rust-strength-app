@@ -1,4 +1,4 @@
--- 0051_feed_records.sql
+-- 0050_feed_records.sql
 --
 -- Bug 11 from the December 2026 audit, and Rhett's answer to its question
 -- (December 2, 2026: "either one counts"). The workout summary celebrates a
@@ -246,5 +246,5 @@ join profiles pr on pr.user_id = p.user_id
 order by p.occurred_at desc;
 $$;
 
--- Reached only through the two functions below, which run as its owner.
+-- Reached only through rpc_friend_feed and rpc_friend_posts (0035), which run as its owner.
 revoke all on function private.feed_posts(int, timestamptz, uuid) from public, anon, authenticated;

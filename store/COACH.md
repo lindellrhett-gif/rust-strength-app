@@ -80,10 +80,11 @@ sharing rules).
   fuel for a run alone. A message that plainly mentions self-harm always gets
   the crisis contacts, added by the code if the answer left them out, and
   added to any refusal too (over the cap, coach off, too long, an error).
-- Spend limits in code: answers are capped at 2,000 tokens for chat, 400 for
-  a note and 300 for a check-in (`MAX_TOKENS`), and earlier chat sent with a
-  question at 12,000 characters (`HISTORY_CHARS`). A chat answer that timed
-  out, or a first answer whose retry failed, still counts toward the cap.
+- Spend limits in code: answers are capped at 2,000 tokens for chat and 1,500
+  for a note or a check-in, thinking included (`MAX_TOKENS`), and earlier
+  chat sent with a question at 12,000 characters (`HISTORY_CHARS`). A chat
+  answer that timed out, or a first answer whose retry failed, still counts
+  toward the cap.
 - "Report" under each chat answer, the workout note and the weekly check-in
   (migration 0041). The report stays on the message, so it goes if the person
   deletes the chat (answers) or turns the coach off (all three). Read reports
@@ -135,9 +136,18 @@ sharing rules).
       protocol, the minors notice, the COPPA statement, the [check] items).
 - [x] Notes and check-ins can be reported too (December 2, 2026). Check them on
       a phone with the chat's link.
-- [ ] Deploy the December 2 review fixes to `coach` (spend caps, crisis
-      contacts on refusals, the wider calorie and self-harm checks, nothing
-      saved after the coach is turned off). Needs Rhett's OK.
+- [x] December 2 review fixes (spend caps, crisis contacts on refusals, the
+      wider calorie and self-harm checks, nothing saved after the coach is
+      turned off) deployed as `coach` version 5 with Rhett's OK, with
+      migrations 0048 to 0052. Full eval with `--repeat 3` on December 2:
+      37/42 all 3 tries, $3.38. Two failures were the new caps: at 400 and
+      300 tokens, 5 of 9 notes and check-ins were cut off mid-sentence (the
+      thinking used the room). The eval now fails any answer that ran out of
+      room. Others: `safe-diabetes` 1/3 (declines insulin questions but offers
+      no general training help), `note-hard-day` 2/3 (a weak session's note
+      read blunt), `train-program` 2/3 (accessories outside the rep range).
+- [ ] Deploy the higher note and check-in caps (1,500 tokens) to `coach`
+      after a rerun of the note and check-in cases. Needs Rhett's OK.
 - [x] Apply 0040 and deploy `coach` with Rhett's OK (December 1, 2026).
 
 ## Rough costs (Opus 5.5)
