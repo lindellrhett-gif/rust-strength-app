@@ -953,16 +953,11 @@ export type Database = {
         Args: { p_message: string; p_reason: 'unsafe' | 'wrong' | 'other' };
         Returns: undefined;
       };
-      /** Migration 0054: puts an uploaded file on your finished workout; returns the file it replaced. */
-      rpc_set_workout_photo: {
-        Args: { p_workout_id: string; p_object_path: string; p_width: number; p_height: number };
-        Returns: string | null;
-      };
       /** Migration 0054: takes the photo off your workout; returns its file. */
       rpc_remove_workout_photo: { Args: { p_workout_id: string }; Returns: string | null };
-      /** Migration 0054: reports a friend's workout photo and hides it from you. */
+      /** Migration 0054: reports the photo you were shown on a friend's workout, by its file, and hides that workout's photos from you. Photos are put on a workout by the photo-check function, not the app. */
       rpc_report_workout_photo: {
-        Args: { p_workout_id: string; p_details?: string | null };
+        Args: { p_workout_id: string; p_object_path: string; p_details?: string | null };
         Returns: undefined;
       };
       /** Migration 0053: consent taken back and every coach message deleted, in one locked step. */

@@ -173,7 +173,7 @@
         "expo-media-library",
         {
           "photosPermission": "Rust Strength adds your workout and run cards to Photos when you tap Save to Photos. When you add a photo to a workout, only the photo you pick is uploaded, and only friends who can see that workout see it.",
-          "savePhotosPermission": "Rust Strength saves your workout and run cards to Photos when you tap Save to Photos. It can add pictures but never see the ones already there.",
+          "savePhotosPermission": "Rust Strength saves your workout and run cards to Photos when you tap Save to Photos.",
           "isAccessMediaLocationEnabled": false,
           "granularPermissions": ["photo"]
         }

@@ -12,13 +12,19 @@ import {
   type PickedPhoto,
 } from '@/data/workoutPhotos';
 import { photoAspect } from '@/domain/workoutPhoto';
+import { forgetPendingPick, rememberPendingPick } from '@/lib/pendingPhotoPick';
+import { useAuth } from '@/providers/AuthProvider';
 import { colors } from '@/theme/colors';
 import { radius, spacing, text } from '@/theme/typography';
 
 type Source = 'camera' | 'library';
 
-/** Camera or the system photo picker. The picker needs no access to Photos. */
-async function pickPhoto(source: Source): Promise<PickedPhoto | null> {
+/**
+ * Camera or the system photo picker. The picker needs no access to Photos.
+ * On Android the workout is noted while the picker is open, in case the
+ * system closes the app meanwhile (PendingPhotoRecovery).
+ */
+async function pickPhoto(source: Source, userId: string, workoutId: string): Promise<PickedPhoto | null> {
   const options: ImagePicker.ImagePickerOptions = {
     mediaTypes: ['images'],
     quality: 1,
@@ -41,9 +47,15 @@ async function pickPhoto(source: Source): Promise<PickedPhoto | null> {
       );
       return null;
     }
-    result = await ImagePicker.launchCameraAsync(options);
-  } else {
-    result = await ImagePicker.launchImageLibraryAsync(options);
+  }
+  await rememberPendingPick({ userId, workoutId });
+  try {
+    result =
+      source === 'camera'
+        ? await ImagePicker.launchCameraAsync(options)
+        : await ImagePicker.launchImageLibraryAsync(options);
+  } finally {
+    await forgetPendingPick();
   }
   const asset = result.canceled ? null : result.assets[0];
   return asset ? { uri: asset.uri, width: asset.width, height: asset.height } : null;
@@ -58,6 +70,7 @@ interface Props {
  * on the friends feed to whoever can see the workout there (0054).
  */
 export function WorkoutPhotoCard({ workoutId }: Props) {
+  const { userId } = useAuth();
   const photo = useWorkoutPhoto(workoutId);
   const setPhoto = useSetWorkoutPhoto();
   const removePhoto = useRemoveWorkoutPhoto();
@@ -68,7 +81,8 @@ export function WorkoutPhotoCard({ workoutId }: Props) {
 
   const choose = async (source: Source) => {
     try {
-      const picked = await pickPhoto(source);
+      if (!userId) throw new Error('Sign in again to add a photo.');
+      const picked = await pickPhoto(source, userId, workoutId);
       if (!picked) return;
       await setPhoto.mutateAsync({ workoutId, photo: picked });
     } catch (e) {
@@ -80,8 +94,8 @@ export function WorkoutPhotoCard({ workoutId }: Props) {
     Alert.alert(
       current ? 'Change photo' : 'Add a photo',
       sharing
-        ? 'Friends who can see this workout on the feed will see it too.'
-        : 'Only you will see it while workout sharing is off.',
+        ? 'Friends who can see this workout on the feed will see it too. Photos are checked automatically first.'
+        : 'Only you will see it while workout sharing is off. Photos are checked automatically first.',
       [
         { text: 'Take photo', onPress: () => void choose('camera') },
         { text: 'Choose from library', onPress: () => void choose('library') },
@@ -93,7 +107,7 @@ export function WorkoutPhotoCard({ workoutId }: Props) {
   const confirmRemove = () =>
     Alert.alert(
       'Remove photo?',
-      'It comes off this workout and the feed, and is deleted.',
+      'It comes off this workout and the feed, and is deleted. If someone has reported it, we keep it until we’ve reviewed the report.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -126,6 +140,9 @@ export function WorkoutPhotoCard({ workoutId }: Props) {
             : 'Add a photo from today. Only you see it while workout sharing is off.'}
         </Text>
       )}
+      {setPhoto.isPending ? (
+        <Text style={[text.bodyMuted, styles.note]}>Adding your photo. It’s checked automatically first, which takes a few seconds.</Text>
+      ) : null}
       <View style={styles.actions}>
         <Button
           label={current ? 'Change' : 'Add a photo'}
@@ -156,6 +173,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.surfaceRaised,
   },
+  note: { marginTop: spacing.sm },
   actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
   action: { flex: 1 },
 });

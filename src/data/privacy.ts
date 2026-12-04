@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { hasAppleSignIn } from '@/domain/socialAuth';
 import { discardActiveRun } from '@/lib/activeRun';
 import type { Profile } from '@/lib/database.types';
-import { subscriptionsOn } from '@/lib/purchases';
 import { qk, invalidateFriendData } from '@/lib/queryClient';
 import { SignInCancelled, appBundleId, appleAuthorizationCode } from '@/lib/socialSignIn';
 import { supabase } from '@/lib/supabase';
@@ -22,12 +21,12 @@ export function useExportMyData() {
 }
 
 /**
- * Permanent account deletion. The RPC removes the auth user, which cascades to
- * every table, so there is nothing left to sign back in to. Once
- * subscriptions are on, or for an account that uses Sign in with Apple, it
- * goes through the delete-account Edge Function, which revokes the app's
- * Apple tokens and removes the RevenueCat customer first, then runs the
- * same RPC.
+ * Permanent account deletion, always through the delete-account Edge
+ * Function. It revokes the app's Apple tokens for a Sign in with Apple
+ * account first, then runs rpc_delete_my_account (which removes the auth
+ * user and cascades to every table, so there is nothing left to sign back in
+ * to), then deletes the account's workout photo files and its RevenueCat
+ * customer.
  *
  * Revoking needs a fresh one-time code from Apple, so an Apple account is
  * asked to confirm with Apple once more. Backing out there deletes nothing.
@@ -38,27 +37,24 @@ export function useDeleteMyAccount() {
   const apple = hasAppleSignIn(session?.user);
   return useMutation({
     mutationFn: async () => {
-      if (subscriptionsOn || apple) {
-        let body: { appleAuthorizationCode: string; appleClientId: string | undefined } | undefined;
-        if (apple) {
-          try {
-            body = {
-              appleAuthorizationCode: await appleAuthorizationCode(),
-              appleClientId: appBundleId() ?? undefined,
-            };
-          } catch (e) {
-            if (e instanceof SignInCancelled) {
-              throw new Error('Nothing was deleted. Confirm with Apple to delete your account.');
-            }
-            throw e;
+      // Always through the delete-account function, which also deletes
+      // workout photo files (0054); the database can't delete files itself.
+      let body: { appleAuthorizationCode: string; appleClientId: string | undefined } | undefined;
+      if (apple) {
+        try {
+          body = {
+            appleAuthorizationCode: await appleAuthorizationCode(),
+            appleClientId: appBundleId() ?? undefined,
+          };
+        } catch (e) {
+          if (e instanceof SignInCancelled) {
+            throw new Error('Nothing was deleted. Confirm with Apple to delete your account.');
           }
+          throw e;
         }
-        const { error } = await supabase.functions.invoke('delete-account', { method: 'POST', body });
-        if (error) throw new Error(await functionErrorMessage(error));
-      } else {
-        const { error } = await supabase.rpc('rpc_delete_my_account');
-        if (error) throw error;
       }
+      const { error } = await supabase.functions.invoke('delete-account', { method: 'POST', body });
+      if (error) throw new Error(await functionErrorMessage(error));
       // The account is gone, so is its run: stop GPS and erase the recording,
       // including a finished run whose save never went through.
       await discardActiveRun().catch(() => undefined);

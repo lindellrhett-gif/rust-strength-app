@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { FunctionsHttpError } from '@supabase/supabase-js';
+import { onlineManager, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
 import { useCallback } from 'react';
 import { Alert } from 'react-native';
@@ -19,7 +20,7 @@ import type { FeedPost } from '@/domain/feed';
 import { qk } from '@/lib/queryClient';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
-import { removePhotoFiles, sweepPhotoFiles } from './photoFiles';
+import { removePhotoFiles } from './photoFiles';
 import { settleQueuedWrites } from './workouts';
 
 /**
@@ -98,53 +99,115 @@ function refreshPhoto(client: ReturnType<typeof useQueryClient>, workoutId: stri
 }
 
 /**
+ * Photo changes need a connection. They aren't queued like sets: the photo
+ * isn't kept on the phone, so a change made offline couldn't be finished
+ * after the app restarts. So they never wait for a signal (networkMode
+ * 'always'), and say so at once instead.
+ */
+function requireOnline(): void {
+  if (!onlineManager.isOnline()) {
+    throw new Error('You’re offline. Add the photo once you have a connection.');
+  }
+}
+
+/** The file of your workout's photo as the server has it now, or null. */
+async function currentPhotoPath(workoutId: string): Promise<string | null> {
+  const { data, error } = await supabase
+    .from('workout_photos')
+    .select('object_path')
+    .eq('workout_id', workoutId)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.object_path ?? null;
+}
+
+/** What the photo-check function answered. */
+interface CheckAnswer {
+  status: 'approved' | 'refused' | 'limit' | 'not_found' | 'failed' | 'error';
+  message?: string;
+  replaced?: string | null;
+}
+
+/**
  * Put a photo on a finished workout, replacing any there.
  *
  * Shrunk on the phone to 1600 px at 80% JPEG. Re-encoding it also leaves out
  * the location and camera details the original had. Waits for the workout's
  * own queued writes first, since the server only takes a photo for a workout
  * it knows is finished.
+ *
+ * The file is uploaded, then the photo-check function has Claude look at it
+ * and, if it passes, puts it on the workout (0054). Nothing reaches the feed
+ * any other way. A refused photo is deleted by the server and the workout
+ * keeps the photo it had.
+ *
+ * Only the file the server says it replaced is deleted here. A file this
+ * can't account for (an upload whose check failed, or one lost to a dropped
+ * answer) is left for the photo-cleanup function, which deletes it once
+ * nothing has pointed at it for a day.
  */
+export async function setWorkoutPhoto(
+  client: QueryClient,
+  userId: string,
+  workoutId: string,
+  photo: PickedPhoto,
+): Promise<void> {
+  requireOnline();
+  await settleQueuedWrites(client);
+
+  const target = resizeTarget(photo.width, photo.height);
+  const context = ImageManipulator.manipulate(photo.uri);
+  if (target.width !== photo.width || target.height !== photo.height) {
+    context.resize({ width: target.width, height: target.height });
+  }
+  const image = await context.renderAsync();
+  const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: PHOTO_QUALITY, base64: true });
+  if (!saved.base64) throw new Error('Couldn’t read that photo. Try another one.');
+  const bytes = base64ToBytes(saved.base64);
+  if (bytes.byteLength > PHOTO_MAX_BYTES) throw new Error('That photo is too big to send. Try another one.');
+
+  const path = photoPath(userId, workoutId, randomUUID());
+  const upload = await supabase.storage
+    .from(PHOTO_BUCKET)
+    .upload(path, bytes, { contentType: 'image/jpeg', upsert: false });
+  if (upload.error) throw new Error('Couldn’t upload the photo. Check your connection and try again.');
+
+  const { data, error } = await supabase.functions.invoke('photo-check', {
+    body: { workoutId, path, width: saved.width, height: saved.height },
+  });
+  let answer = data as CheckAnswer | null;
+  let httpStatus = 200;
+  if (error) {
+    answer = null;
+    if (error instanceof FunctionsHttpError) {
+      const res = error.context as Response;
+      httpStatus = res.status;
+      answer = await res.json().catch(() => null);
+    }
+  }
+  if (answer?.status === 'approved') {
+    await removePhotoFiles([answer.replaced]);
+    return;
+  }
+  // A clear no (refused, over the cap, not found, a bad request): say why.
+  if (answer?.message && (answer.status !== 'error' || httpStatus < 500)) throw new Error(answer.message);
+  // No answer, or a server error: the photo may have gone on with only the
+  // answer lost. If the server has this photo, it worked; the file it
+  // replaced is left for photo-cleanup, since there's no knowing which it was.
+  const current = await currentPhotoPath(workoutId).catch(() => undefined);
+  if (current === path) return;
+  throw new Error(answer?.message ?? 'Couldn’t save the photo. Please try again.');
+}
+
 export function useSetWorkoutPhoto() {
   const { userId } = useAuth();
   const client = useQueryClient();
 
   return useMutation({
+    networkMode: 'always',
     mutationFn: async ({ workoutId, photo }: { workoutId: string; photo: PickedPhoto }) => {
       if (!userId) throw new Error('Sign in again to add a photo.');
-      await settleQueuedWrites(client);
-
-      const target = resizeTarget(photo.width, photo.height);
-      const context = ImageManipulator.manipulate(photo.uri);
-      if (target.width !== photo.width || target.height !== photo.height) {
-        context.resize({ width: target.width, height: target.height });
-      }
-      const image = await context.renderAsync();
-      const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: PHOTO_QUALITY, base64: true });
-      if (!saved.base64) throw new Error('Couldn’t read that photo. Try another one.');
-      const bytes = base64ToBytes(saved.base64);
-      if (bytes.byteLength > PHOTO_MAX_BYTES) throw new Error('That photo is too big to send. Try another one.');
-
-      const path = photoPath(userId, workoutId, randomUUID());
-      const upload = await supabase.storage
-        .from(PHOTO_BUCKET)
-        .upload(path, bytes, { contentType: 'image/jpeg', upsert: false });
-      if (upload.error) throw new Error('Couldn’t upload the photo. Check your connection and try again.');
-
-      const { data: replaced, error } = await supabase.rpc('rpc_set_workout_photo', {
-        p_workout_id: workoutId,
-        p_object_path: path,
-        p_width: saved.width,
-        p_height: saved.height,
-      });
-      if (error) {
-        // Only the file just sent: the workout's current photo stays.
-        await removePhotoFiles([path]);
-        throw new Error('Couldn’t save the photo. Please try again.');
-      }
-      // The photo it replaced, and anything an earlier change left behind.
-      await removePhotoFiles([replaced]);
-      await sweepPhotoFiles(userId, workoutId, path);
+      await setWorkoutPhoto(client, userId, workoutId, photo);
     },
     onSettled: (_data, _error, { workoutId }) => refreshPhoto(client, workoutId),
   });
@@ -152,16 +215,17 @@ export function useSetWorkoutPhoto() {
 
 /** Take the photo off a workout and delete its file. */
 export function useRemoveWorkoutPhoto() {
-  const { userId } = useAuth();
   const client = useQueryClient();
   return useMutation({
+    networkMode: 'always',
     mutationFn: async (workoutId: string) => {
+      requireOnline();
       const { data: removed, error } = await supabase.rpc('rpc_remove_workout_photo', {
         p_workout_id: workoutId,
       });
       if (error) throw error;
+      // Refused while a report on it is open; photo-cleanup gets it after.
       await removePhotoFiles([removed]);
-      if (userId) await sweepPhotoFiles(userId, workoutId);
     },
     // Gone from the card at once, and back if the remove fails.
     onMutate: async (workoutId) => {
@@ -179,15 +243,19 @@ export function useRemoveWorkoutPhoto() {
 }
 
 /**
- * Report the photo on a friend's workout. It comes off your feed straight
- * away, and the server keeps it hidden from you.
+ * Report the photo on a friend's workout: the one you were shown, by its
+ * file, even if it's been changed since. It comes off your feed straight
+ * away, and the server keeps that workout's photos hidden from you.
  */
 export function useReportPhoto() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({ workoutId, details }: { workoutId: string; details?: string }) => {
+    networkMode: 'always',
+    mutationFn: async ({ workoutId, path, details }: { workoutId: string; path: string; details?: string }) => {
+      requireOnline();
       const { error } = await supabase.rpc('rpc_report_workout_photo', {
         p_workout_id: workoutId,
+        p_object_path: path,
         p_details: details?.trim() || null,
       });
       if (error) throw error;
@@ -210,7 +278,8 @@ export function useReportPhotoPrompt(): (post: FeedPost) => void {
   const { mutate } = report;
   return useCallback(
     (post: FeedPost) => {
-      if (post.subjectType !== 'workout' || !post.photo) return;
+      const photo = post.photo;
+      if (post.subjectType !== 'workout' || !photo) return;
       Alert.alert(
         'Report this photo?',
         'It’s hidden for you straight away and sent to us to review. To stop seeing this person altogether, block them from their profile.',
@@ -221,7 +290,7 @@ export function useReportPhotoPrompt(): (post: FeedPost) => void {
             style: 'destructive',
             onPress: () =>
               mutate(
-                { workoutId: post.subjectId },
+                { workoutId: post.subjectId, path: photo.path },
                 {
                   onSuccess: () => Alert.alert('Report sent', 'Thanks. We review every report.'),
                   onError: (e) =>

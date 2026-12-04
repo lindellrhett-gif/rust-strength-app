@@ -13,6 +13,11 @@ App Store Review Guideline 1.2 expects three things of one:
    "ejecting the offending user", and reviewers have been known to ask what the
    process is.
 
+From the update after 1.3, people can also add one photo to a finished
+workout, which their friends see on the feed. Photos have their own steps:
+an automatic check before they post, a Report photo action, and the
+procedures in **Workout photos** below.
+
 There is no moderation screen inside the app. With one operator and a queue in
 single digits, the Supabase SQL editor is the tool, and an admin surface inside
 the consumer app would be new attack surface for no benefit. Revisit that if the
@@ -113,16 +118,144 @@ webhook when the queue starts arriving faster than you check it.
 
 If they ask about content moderation, the honest answer is short:
 
-> Users can report any friend's profile from its ... button and can block any user,
-> which also removes the friendship. Reports go to a queue the developer reviews
-> daily. Depending on severity the response is resetting an offensive username,
-> banning the account, or deleting it. There is no public content and no
-> free-text messaging between users — the only user-written text another person
-> can see is a username, a display name, and the names someone gives their own
-> exercises and sessions.
+> Users can report any friend's profile from its ... button, report any
+> workout photo from the ... on the feed card, and block any user, which also
+> removes the friendship. A reported photo is hidden from the reporter at
+> once. Every workout photo is checked automatically before friends can see
+> it, and one that fails is never posted. Reports go to a queue the developer
+> reviews daily. Depending on severity the response is removing the photo,
+> resetting an offensive username, banning the account, or deleting it. There
+> is no public content and no free-text messaging between users. Other people
+> see only friends' usernames, display names, the names someone gives their
+> own exercises and sessions, and workout photos.
 
-That last sentence is worth keeping true. Adding comments or direct messages
-would change the moderation burden completely.
+Keep that last sentence true. Adding comments or direct messages would change
+the moderation burden completely.
+
+---
+
+## Workout photos
+
+Migration 0054. One photo per finished workout, seen only by friends who can
+see that workout. The files are in Supabase **Storage → workout-photos**,
+under `<user id>/<workout id>_<random>.jpg`.
+
+### What happens without you
+
+- **Before it posts**, the photo-check function has Claude look at the photo
+  (`supabase/functions/_shared/photoCheck.ts` has the rules). One that fails
+  is never shown to anyone, and the person is told it can't be posted, with
+  the support address. Its file is deleted straight away. The exception is a
+  refusal for `minor_at_risk`, or one Claude's own safety system declined
+  (`declined`): that file is **held** for you (below). Every check is in
+  `photo_checks`.
+- **Report photo** files a report with `photo_path` (the exact file the
+  reporter saw) and hides that workout's photos from the reporter at once.
+  While any report on a file is open, the app can't delete the file, so it's
+  there for you to see. The owner can still take it off the workout.
+- **Deleted accounts:** if someone deletes their account while a photo of
+  theirs is held or has an open report, the file is copied into
+  `photo_evidence` and kept, even though the account, its checks and its
+  reports are gone.
+- **photo-cleanup** runs hourly and deletes files nothing points at once
+  they're a day old, except a workout's current photo, files under an open
+  report, held files and files in `photo_evidence`.
+
+### The daily check
+
+```sql
+select * from v_open_reports where status = 'open' and photo_path is not null;
+select * from v_photo_checks_held;
+select * from photo_evidence where released_at is null;
+```
+
+To look at a photo, open **Storage → workout-photos**, go to the folder named
+by the first part of the path, and open the file.
+
+### A reported photo
+
+1. Look at the photo, and at `reports_against` for a pattern.
+2. Decide:
+   - **Nothing wrong:** dismiss the report (step 4). Don't touch the file. It
+     stays on the workout. If the owner had removed it meanwhile, cleanup
+     deletes it once no report on it is open.
+   - **It breaks the rules:** take it off the workout, then close the report
+     as actioned. Cleanup deletes the file within a day of the report
+     closing. Don't delete the file from Storage while the photo is still on
+     the workout, or the workout will point at a missing file.
+
+     ```sql
+     delete from workout_photos where object_path = '<photo_path>';
+     ```
+
+     Then decide about the account as for any report (ban for repeats or
+     anything serious), and email the person (template above), naming the
+     photo and the rule.
+   - **Possible child sexual abuse material:** stop, and follow **A held
+     photo** below. Don't dismiss the report or delete anything.
+3. **Already removed or replaced by the owner:** the report still names the
+   file it was about, and the file is still there. Decide the same way. If it
+   breaks the rules, the `delete` above does nothing (no workout points at it)
+   and closing the report lets cleanup delete it.
+4. **Close every open report on that file at once**, since the file is kept
+   while any of them is open:
+
+   ```sql
+   update user_reports
+   set status = 'actioned',        -- or 'dismissed'
+       reviewed_at = now(),
+       reviewer_note = 'Photo removed; first offence.'
+   where photo_path = '<photo_path>' and status = 'open';
+   ```
+
+The reporter keeps not seeing photos on that workout either way.
+
+### A held photo
+
+`v_photo_checks_held` lists refused photos kept because they may show a
+child at risk, or because Claude's safety system wouldn't look at them. Look
+at each one the same day. Most will be false alarms: a kid at a gym in
+ordinary clothes, or something the safety system was over-cautious about.
+
+- **Not abuse material:** mark it reviewed. Cleanup deletes the file once
+  it's a day old.
+
+  ```sql
+  update photo_checks set reviewed_at = now() where id = <id>;
+  ```
+
+- **Apparent child sexual abuse material:** this is a legal duty, not a
+  moderation choice. Get a lawyer's advice the first time.
+  - Don't download, copy, forward or show it to anyone.
+  - Report it to the NCMEC CyberTipline (report.cybertip.org), as US law
+    (18 U.S.C. 2258A) requires of a provider that learns of it.
+  - Leave `reviewed_at` empty, so the file is kept. The law requires keeping
+    what was reported for a year after the report.
+  - **Ban the account; don't delete it**, so its checks stay with it. If it's
+    deleted anyway, the file is kept in `photo_evidence`; leave that row's
+    `released_at` empty.
+  - Record the CyberTipline report number in your private log.
+
+### A photo kept after its account was deleted
+
+Each row of `photo_evidence` is a file kept because its account was deleted
+while the photo was held (`why = 'held_check'`) or reported
+(`why = 'open_report'`). There's nobody left to act against, so look at the
+photo, follow **A held photo** if it may be abuse material, and otherwise
+release it. Cleanup deletes it within a day.
+
+```sql
+update photo_evidence set released_at = now() where object_path = '<path>';
+```
+
+### A complaint about an automatic refusal
+
+The person sees the support address when a photo is refused. Reply as for any
+complaint. The check's verdict and category are in `photo_checks`
+(`select * from photo_checks where user_id = '<id>' order by created_at desc`).
+There's no way to approve a refused photo by hand. If the check was wrong,
+say so and suggest another shot of the same thing. If it keeps refusing
+ordinary photos, note which, so the rules in `photoCheck.ts` can be adjusted.
 
 ---
 
@@ -164,8 +297,9 @@ Template:
 > This breaks section 4 of our Terms of Service ([the rule]) [and/or: is
 > illegal under [the law], as far as we can tell].
 >
-> How we decided: a person reviewed it. We don't use automated tools to
-> moderate content.
+> How we decided: a person reviewed it. (Workout photos are also checked
+> automatically before they're posted; a photo that fails is never shown
+> and the app says why.)
 >
 > If you think we got it wrong, reply to this email and a person will look at
 > it again.
