@@ -137,52 +137,67 @@ the moderation burden completely.
 ## Workout photos
 
 Migration 0054. One photo per finished workout, seen only by friends who can
-see that workout. The files are in Supabase **Storage → workout-photos**,
-under `<user id>/<workout id>_<random>.jpg`.
+see that workout. Two Storage buckets:
+- **workout-photo-uploads**: what phones upload. Only the server reads it,
+  and leftovers go after a day.
+- **workout-photos**: what friends see. Only the server writes it, so each
+  file is exactly the bytes Claude checked, with their metadata taken out.
+  Files are named `<user id>/<random>.jpg`.
+
+`photo_files` tracks every published file and its state: `checking` while
+Claude looks at it, `live` while it's a workout's photo, `retired` once
+nothing shows it, and `deleting` while cleanup removes it. `photo_holds`
+says why a file must be kept, one row per reason.
 
 ### What happens without you
 
-- **Before it posts**, the photo-check function has Claude look at the photo
-  (`supabase/functions/_shared/photoCheck.ts` has the rules). One that fails
-  is never shown to anyone, and the person is told it can't be posted, with
-  the support address. Its file is deleted straight away. The exception is a
-  refusal for `minor_at_risk`, or one Claude's own safety system declined
-  (`declined`): that file is **held** for you (below). Every check is in
-  `photo_checks`.
-- **Report photo** files a report with `photo_path` (the exact file the
-  reporter saw) and hides that workout's photos from the reporter at once.
-  While any report on a file is open, the app can't delete the file, so it's
-  there for you to see. The owner can still take it off the workout.
-- **Deleted accounts:** if someone deletes their account while a photo of
-  theirs is held or has an open report, the file is copied into
-  `photo_evidence` and kept, even though the account, its checks and its
-  reports are gone.
-- **photo-cleanup** runs hourly and deletes files nothing points at once
-  they're a day old, except a workout's current photo, files under an open
-  report, held files and files in `photo_evidence`.
+- **Before it posts**, the person agrees once to photos being sent to
+  Anthropic for the check. Then the photo-check function has Claude look at
+  the photo (`supabase/functions/_shared/photoCheck.ts` has the rules). One
+  that fails is never shown to anyone, and the person is told it can't be
+  posted, with the support address. Its file is retired and deleted within a
+  few hours. The exception is a refusal for `minor_at_risk`, or one Claude's
+  own safety system declined (`declined`): it gets a **child_safety hold**,
+  in the same step as the verdict, and is kept until you release it. Every
+  check is in `photo_checks`.
+- **Report photo** files a report naming the exact file the reporter saw,
+  puts a **report hold** on that file, and hides that workout's photos from
+  the reporter at once. Only photos that passed their check can be reported.
+  The owner can still take the photo off the workout, but the file is kept.
+- **Closing a report** (setting its status to anything but `open`) releases
+  its hold, and reopening it holds the file again (unless cleanup had
+  already started deleting it). Deleting a report doesn't release it, so a
+  reporter deleting their account leaves the hold, with a note of what they
+  reported.
+- **Deleted accounts:** the account's photos come off and their files are
+  retired, but holds stay, each with the owner's username, display name and
+  email as they were when the hold was made.
+- **photo-cleanup** runs hourly. It deletes published files retired more
+  than an hour ago that have no active hold, and uploads more than a day old.
+  A report and a deletion can't cross: a file is either reported and kept,
+  or already being deleted and can't be reported.
 
 ### The daily check
 
 ```sql
 select * from v_open_reports where status = 'open' and photo_path is not null;
-select * from v_photo_checks_held;
-select * from photo_evidence where released_at is null;
+select * from v_photo_holds;              -- child_safety first
+select * from v_photo_checks_unresolved;  -- checks that never finished
 ```
 
 To look at a photo, open **Storage → workout-photos**, go to the folder named
-by the first part of the path, and open the file.
+by the first part of the path, and open the file. Don't download it.
 
 ### A reported photo
 
 1. Look at the photo, and at `reports_against` for a pattern.
 2. Decide:
-   - **Nothing wrong:** dismiss the report (step 4). Don't touch the file. It
-     stays on the workout. If the owner had removed it meanwhile, cleanup
-     deletes it once no report on it is open.
+   - **Nothing wrong:** dismiss the report (step 3). Don't touch the file.
+     If it's still on the workout it stays there; if the owner had removed
+     it, cleanup deletes it once no hold is left.
    - **It breaks the rules:** take it off the workout, then close the report
-     as actioned. Cleanup deletes the file within a day of the report
-     closing. Don't delete the file from Storage while the photo is still on
-     the workout, or the workout will point at a missing file.
+     as actioned. Taking it off retires the file. If the owner had already
+     removed or replaced it, this does nothing, which is fine.
 
      ```sql
      delete from workout_photos where object_path = '<photo_path>';
@@ -190,15 +205,13 @@ by the first part of the path, and open the file.
 
      Then decide about the account as for any report (ban for repeats or
      anything serious), and email the person (template above), naming the
-     photo and the rule.
-   - **Possible child sexual abuse material:** stop, and follow **A held
-     photo** below. Don't dismiss the report or delete anything.
-3. **Already removed or replaced by the owner:** the report still names the
-   file it was about, and the file is still there. Decide the same way. If it
-   breaks the rules, the `delete` above does nothing (no workout points at it)
-   and closing the report lets cleanup delete it.
-4. **Close every open report on that file at once**, since the file is kept
-   while any of them is open:
+     photo and the rule. If the owner's account is gone (`owner_exists` is
+     false in `v_photo_holds`), there's nobody to act against or tell.
+   - **Possible child sexual abuse material:** stop, and follow **Child
+     sexual abuse material** below. Don't close the report or delete
+     anything.
+3. **Close every open report on that file at once.** Each one holds the
+   file, and closing it releases its hold:
 
    ```sql
    update user_reports
@@ -208,45 +221,103 @@ by the first part of the path, and open the file.
    where photo_path = '<photo_path>' and status = 'open';
    ```
 
-The reporter keeps not seeing photos on that workout either way.
+4. **A report hold with no report** (`report_status` is null in
+   `v_photo_holds`): the reporter deleted their account. Its `context` says
+   what they reported. Decide the same way, then release the hold by hand:
 
-### A held photo
+   ```sql
+   update photo_holds
+   set released_at = now(), release_note = 'Reviewed: <what you decided>'
+   where id = <hold id>;
+   ```
 
-`v_photo_checks_held` lists refused photos kept because they may show a
-child at risk, or because Claude's safety system wouldn't look at them. Look
-at each one the same day. Most will be false alarms: a kid at a gym in
-ordinary clothes, or something the safety system was over-cautious about.
+The reporter keeps not seeing photos on that workout either way. Cleanup
+deletes a retired file within a couple of hours of its last hold going.
 
-- **Not abuse material:** mark it reviewed. Cleanup deletes the file once
-  it's a day old.
+### A child-safety hold
+
+`v_photo_holds` lists these first (`reason = 'child_safety'`): photos Claude
+refused because they may show a child at risk, or that Claude's safety system
+wouldn't look at. Nobody but you can see them. Look at each one the same
+day. Most will be false alarms: a kid at a gym in ordinary clothes, or
+something the safety system was over-cautious about. A refusal by Claude
+isn't by itself knowledge that a photo is abuse material; your review is.
+
+- **Not abuse material:** release the hold. The file was never shown, so
+  cleanup deletes it within a couple of hours.
 
   ```sql
-  update photo_checks set reviewed_at = now() where id = <id>;
+  update photo_holds
+  set released_at = now(), release_note = 'Reviewed <date>: not CSAM (<why>)'
+  where id = <hold id>;
   ```
 
-- **Apparent child sexual abuse material:** this is a legal duty, not a
-  moderation choice. Get a lawyer's advice the first time.
-  - Don't download, copy, forward or show it to anyone.
-  - Report it to the NCMEC CyberTipline (report.cybertip.org), as US law
-    (18 U.S.C. 2258A) requires of a provider that learns of it.
-  - Leave `reviewed_at` empty, so the file is kept. The law requires keeping
-    what was reported for a year after the report.
-  - **Ban the account; don't delete it**, so its checks stay with it. If it's
-    deleted anyway, the file is kept in `photo_evidence`; leave that row's
-    `released_at` empty.
-  - Record the CyberTipline report number in your private log.
+- **Apparent child sexual abuse material:** follow the next section.
 
-### A photo kept after its account was deleted
+### Child sexual abuse material
 
-Each row of `photo_evidence` is a file kept because its account was deleted
-while the photo was held (`why = 'held_check'`) or reported
-(`why = 'open_report'`). There's nobody left to act against, so look at the
-photo, follow **A held photo** if it may be abuse material, and otherwise
-release it. Cleanup deletes it within a day.
+This is a legal duty, not a moderation choice. **This section is not legal
+advice.** Get a lawyer to review this procedure before photos are turned on,
+and again the first time it's used.
 
-```sql
-update photo_evidence set released_at = now() where object_path = '<path>';
-```
+Before release:
+- Register Bluestem Software as an electronic service provider with NCMEC,
+  so you can file CyberTipline reports as a provider (their ESP team gives
+  access to the provider reporting form or API).
+- Decide who may look at held photos. For now that's Rhett only, signed in
+  to the Supabase dashboard with two-factor authentication.
+
+When you find apparent CSAM, in a held photo, a reported one or anywhere
+else:
+- **Report it to the NCMEC CyberTipline as soon as reasonably possible**
+  (18 U.S.C. 2258A). Use the provider reporting route, not the public form.
+  Include what the law and NCMEC ask for: the account's identifiers (the
+  hold's `context` has the username, display name and email even if the
+  account is gone), the date and time of the upload, and the file.
+- **Don't download, copy, forward or show it to anyone**, except as the
+  report or law enforcement requires.
+- **Keep everything.** The law requires preserving what you reported for a
+  year after the report, stored securely with access limited to the people
+  who need it. Don't release the hold, close the report or delete the
+  account's records. Note the report on the hold:
+
+  ```sql
+  update photo_holds
+  set release_note = 'CyberTipline <number> filed <date>; keep until <date + 1 year>'
+  where id = <hold id>;
+  ```
+
+- **Ban the account; don't delete it**, so its other records stay. If the
+  person deletes it anyway, the hold, the file and the hold's note survive.
+- **Record** in your private log: when you first saw it, when you reported,
+  the CyberTipline number, what you preserved, and the date preservation
+  ends.
+- **Release only after the year is up**, or later if law enforcement asks
+  you to keep it longer, and write who decided that in `release_note`.
+
+### A check that never finished
+
+`v_photo_checks_unresolved` lists files whose check started more than an
+hour ago and never got a verdict (the function stopped part way). The file
+isn't on any workout and nobody but you can see it. If `file_exists` is
+true, look at it:
+- **Fine, or no file:** retire it, and cleanup deletes it. The person can
+  add the photo again.
+
+  ```sql
+  update photo_files set state = 'retired', retired_at = now()
+  where object_path = '<path>' and state = 'checking';
+  ```
+
+- **May be CSAM:** add a child-safety hold first, then retire it as above,
+  and follow the section above.
+
+  ```sql
+  insert into photo_holds (object_path, reason, owner_id, release_note)
+  values ('<path>', 'child_safety', '<owner_id>', 'Found in an unfinished check');
+  ```
+
+There's no way to approve a photo by hand.
 
 ### A complaint about an automatic refusal
 

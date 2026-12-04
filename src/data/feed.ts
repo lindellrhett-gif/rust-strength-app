@@ -184,9 +184,25 @@ export function useReact() {
       return { snapshots };
     },
 
-    onError: (_error, _input, context) => {
-      for (const [key, posts] of context?.snapshots ?? []) {
-        client.setQueryData(key, posts);
+    // Puts back only this post's reactions. Anything else that changed
+    // meanwhile stays as it is now: a photo reported since, say, doesn't
+    // come back.
+    onError: (_error, { post }, context) => {
+      for (const [key, before] of context?.snapshots ?? []) {
+        const old = before?.find((p) => p.key === post.key);
+        if (!old) continue;
+        client.setQueryData<FeedPost[]>(key, (now) =>
+          now?.map((p) =>
+            p.key === post.key
+              ? {
+                  ...p,
+                  reactionCounts: old.reactionCounts,
+                  totalReactions: old.totalReactions,
+                  myReaction: old.myReaction,
+                }
+              : p,
+          ),
+        );
       }
     },
 

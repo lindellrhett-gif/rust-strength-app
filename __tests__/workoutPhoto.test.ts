@@ -3,16 +3,15 @@ import {
   attachPhotos,
   base64ToBytes,
   photoAspect,
-  photoPath,
+  uploadPath,
   resizeTarget,
   withoutPhoto,
   type FeedPhoto,
 } from '@/domain/workoutPhoto';
 
 const user = '11111111-1111-4111-8111-111111111111';
-const workout = '22222222-2222-4222-8222-222222222222';
-// The pattern the bucket's upload policy and workout_photos check (0054).
-const SERVER_PATTERN = new RegExp(`^${user}/${workout}_[0-9a-z]{8,40}\\.jpg$`);
+// As the workout-photo-uploads insert policy in 0054.
+const UPLOAD_PATTERN = new RegExp(`^${user}/[0-9a-z]{8,40}\\.jpg$`);
 
 describe('resizeTarget', () => {
   it('shrinks the longest side to 1600 and keeps the shape', () => {
@@ -46,15 +45,15 @@ describe('photoAspect', () => {
   });
 });
 
-describe('photoPath', () => {
-  it('names the file the way the server accepts it', () => {
-    const path = photoPath(user, workout, 'A1B2C3D4-E5F6-4789-ABCD-0123456789EF');
-    expect(path).toMatch(SERVER_PATTERN);
-    expect(path).toBe(`${user}/${workout}_a1b2c3d4e5f64789abcd0123456789ef.jpg`);
+describe('uploadPath', () => {
+  it('names the upload the way the upload policy accepts it', () => {
+    const path = uploadPath(user, 'A1B2C3D4-E5F6-4789-ABCD-0123456789EF');
+    expect(path).toMatch(UPLOAD_PATTERN);
+    expect(path).toBe(`${user}/a1b2c3d4e5f64789abcd0123456789ef.jpg`);
   });
 
   it('refuses too little randomness', () => {
-    expect(() => photoPath(user, workout, 'abc')).toThrow();
+    expect(() => uploadPath(user, 'abc')).toThrow();
   });
 });
 

@@ -1,29 +1,29 @@
 /**
  * Checks a workout photo with Claude and, if it passes, puts it on the
- * workout (0054). The only way a photo gets onto the friends feed: the app
- * uploads the file to its own folder, then calls this with the workout, the
- * file and its size.
+ * workout (0054). The only way a photo gets onto the friends feed. The app
+ * uploads the file to its own folder of the workout-photo-uploads bucket,
+ * then calls this with the workout and the upload.
  *
- *  1. rpc_photo_check_begin: the file is the caller's, for one of their
- *     finished workouts, uploaded, and they're under 30 checks a day. It
- *     records the check.
- *  2. Claude looks at the photo (_shared/photoCheck.ts) and says whether it
- *     suits the feed. The verdict is recorded (rpc_photo_check_done).
- *  3. Approved: rpc_set_workout_photo puts it on the workout and returns the
- *     photo it replaced, which the app deletes as the owner (so a file held
- *     for an open report stays held). Refused: the workout keeps any photo
- *     it had, and the file is deleted here, since nothing ever pointed at
- *     it. The exception is a photo that may show a child at risk, or one
- *     Claude's safety system declined: it's kept for staff to look at
- *     (v_photo_checks_held, legal/MODERATION.md).
+ *  1. rpc_photo_check_begin: the caller agreed to the check, the upload is
+ *     theirs and fresh, the workout is theirs and finished, and they're
+ *     under 30 checks a day. It picks the published name and records the
+ *     file as checking, which keeps it until a verdict is recorded.
+ *  2. The upload is read once, its metadata stripped and its size read
+ *     (cleanJpeg), and those bytes are written to the workout-photos bucket,
+ *     which only the server can write to. The upload is then deleted.
+ *  3. Claude looks at exactly those bytes (_shared/photoCheck.ts).
+ *  4. rpc_photo_check_done records the verdict and acts on it in one step:
+ *     an approved photo goes on the workout; a refused one is retired, and
+ *     held for staff first if it may show a child at risk.
  *
- * If Claude can't be reached the check is recorded as failed, the workout
- * is unchanged, and the app says to try again. The uploaded file is left for
- * photo-cleanup.
+ * If Claude can't be reached the check is recorded as failed and the app
+ * says to try again. If the verdict can't be recorded, the file stays
+ * 'checking' and shows up for staff (v_photo_checks_unresolved), so a
+ * photo that should be held is never deleted.
  *
- * Answers: 200 { status: 'approved', replaced } or { status: 'refused',
- * message }; 4xx/5xx { status, message } with status 'limit', 'not_found',
- * 'failed' or 'error'.
+ * Answers: 200 { status: 'approved' } or { status: 'refused', message };
+ * otherwise { status, message } with status 'consent' (403), 'limit' (429),
+ * 'not_found' (404), 'failed' (503) or 'error' (400 or 500).
  *
  * Secrets: ANTHROPIC_API_KEY (the coach's). SUPABASE_URL, SUPABASE_ANON_KEY
  * and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase. Deploy with JWT
@@ -34,21 +34,22 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import {
   CHECK_MESSAGES,
-  HELD_CATEGORIES,
   PHOTO_CHECK_MAX_BYTES,
   PHOTO_CHECK_MODEL,
   PHOTO_CHECK_PROMPT,
   PHOTO_CHECK_SYSTEM,
   PHOTO_VERDICT_SCHEMA,
   bytesToBase64,
-  looksLikeJpeg,
+  cleanJpeg,
   readCheckRequest,
   readVerdict,
   type CheckResponse,
   type PhotoVerdict,
 } from '../_shared/photoCheck.ts';
 
-const BUCKET = 'workout-photos';
+const UPLOADS = 'workout-photo-uploads';
+const PUBLISHED = 'workout-photos';
+
 const ANTHROPIC_KEY = Deno.env.get('ANTHROPIC_API_KEY');
 const anthropic = ANTHROPIC_KEY ? new Anthropic({ apiKey: ANTHROPIC_KEY, maxRetries: 0, timeout: 30_000 }) : null;
 
@@ -113,13 +114,16 @@ Deno.serve(async (req) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  // 1. Whose file it is, and the daily cap.
-  const { data: checkId, error: beginError } = await admin.rpc('rpc_photo_check_begin', {
+  // 1. Consent, whose upload, the cap; the published name.
+  const { data: begun, error: beginError } = await admin.rpc('rpc_photo_check_begin', {
     p_user_id: userId,
     p_workout_id: request.workoutId,
-    p_object_path: request.path,
+    p_upload_path: request.uploadPath,
   });
   if (beginError) {
+    if (beginError.message.includes('photo_check_consent')) {
+      return reply(403, { status: 'consent', message: CHECK_MESSAGES.consent });
+    }
     if (beginError.message.includes('photo_check_limit')) {
       return reply(429, { status: 'limit', message: CHECK_MESSAGES.limit });
     }
@@ -129,78 +133,95 @@ Deno.serve(async (req) => {
     console.error(`photo-check: begin failed: ${beginError.message}`);
     return reply(500, { status: 'error', message: CHECK_MESSAGES.failed });
   }
-  /** Records the verdict, trying twice: a held refusal is only kept once it's recorded. */
-  const finish = async (verdict: 'approved' | 'refused' | 'failed', category: string | null, model: string | null) => {
+  const { check_id: checkId, object_path: objectPath } = (begun as { check_id: number; object_path: string }[])[0];
+
+  /**
+   * Records the verdict and acts on it, trying twice. If both fail the file
+   * stays 'checking', which keeps it and lists it for staff.
+   */
+  const finish = async (
+    verdict: 'approved' | 'refused' | 'failed',
+    category: string | null,
+    model: string | null,
+    size?: { width: number; height: number },
+  ): Promise<string> => {
     const record = () =>
       admin.rpc('rpc_photo_check_done', {
         p_check_id: checkId,
         p_verdict: verdict,
         p_category: category,
         p_model: model,
+        p_width: size?.width ?? null,
+        p_height: size?.height ?? null,
       });
-    let { error } = await record();
+    let { data, error } = await record();
     if (error) {
       await new Promise((r) => setTimeout(r, 1000));
-      ({ error } = await record());
+      ({ data, error } = await record());
     }
     if (error) {
-      // Loud, with the file, so a photo that should have been held can be
-      // found in the logs before photo-cleanup deletes it a day later.
-      const held = verdict === 'refused' && category !== null && HELD_CATEGORIES.includes(category);
+      // The first try may have gone through with only its answer lost, so
+      // the second was turned away: see what was recorded.
+      const { data: done } = await admin
+        .from('photo_checks')
+        .select('verdict, photo_files(approved_at)')
+        .eq('id', checkId)
+        .maybeSingle();
+      const row = done as { verdict: string | null; photo_files: { approved_at: string | null } | null } | null;
+      if (row?.verdict === verdict) {
+        if (verdict !== 'approved') return verdict;
+        return row.photo_files?.approved_at ? 'approved' : 'gone';
+      }
+    }
+    if (error) {
       console.error(
-        `photo-check: couldn't record check ${checkId} (${verdict}/${category})${held ? ` HOLD ${request.path}` : ''}: ${error.message}`,
+        `photo-check: couldn't record check ${checkId} (${verdict}/${category}); ${objectPath} stays checking for staff: ${error.message}`,
       );
       throw new Error('verdict not recorded');
     }
-  };
-  const discard = async () => {
-    const { error } = await admin.storage.from(BUCKET).remove([request.path]);
-    if (error) console.error(`photo-check: couldn't delete refused file (photo-cleanup will): ${error.message}`);
+    return data as string;
   };
 
   try {
-    // 2. Claude's look at it.
-    const { data: blob, error: downloadError } = await admin.storage.from(BUCKET).download(request.path);
+    // 2. The bytes that will be checked and, if they pass, shown.
+    const { data: blob, error: downloadError } = await admin.storage.from(UPLOADS).download(request.uploadPath);
     if (downloadError || !blob) throw new Error(`download failed: ${downloadError?.message}`);
-    const bytes = new Uint8Array(await blob.arrayBuffer());
-    if (bytes.byteLength > PHOTO_CHECK_MAX_BYTES || !looksLikeJpeg(bytes)) {
+    const raw = new Uint8Array(await blob.arrayBuffer());
+    const clean = raw.byteLength <= PHOTO_CHECK_MAX_BYTES ? cleanJpeg(raw) : null;
+    if (!clean) {
       await finish('refused', 'other', null);
-      await discard();
-      return reply(200, { status: 'refused', message: 'Couldn’t read that photo. Try another one.' });
+      await admin.storage.from(UPLOADS).remove([request.uploadPath]);
+      return reply(200, { status: 'refused', message: CHECK_MESSAGES.unreadable });
     }
+    const { error: publishError } = await admin.storage
+      .from(PUBLISHED)
+      .upload(objectPath, clean.bytes, { contentType: 'image/jpeg', upsert: false });
+    if (publishError) {
+      console.error(`photo-check: couldn't write ${objectPath}: ${publishError.message}`);
+      await finish('failed', null, null);
+      return reply(500, { status: 'error', message: CHECK_MESSAGES.failed });
+    }
+    // The upload isn't needed any more; photo-cleanup deletes it if this fails.
+    await admin.storage.from(UPLOADS).remove([request.uploadPath]);
 
+    // 3. Claude's look at those same bytes.
     let result: { verdict: PhotoVerdict; model: string };
     try {
-      result = await askClaude(anthropic, bytesToBase64(bytes));
+      result = await askClaude(anthropic, bytesToBase64(clean.bytes));
     } catch (e) {
       console.error(`photo-check: Claude failed: ${e instanceof Error ? e.message : String(e)}`);
       await finish('failed', null, PHOTO_CHECK_MODEL);
       return reply(503, { status: 'failed', message: CHECK_MESSAGES.failed });
     }
-    await finish(result.verdict.verdict, result.verdict.category, result.model);
 
-    if (result.verdict.verdict === 'refused') {
-      console.log(`photo-check: refused (${result.verdict.category}) for ${userId}`);
-      // Kept for staff if it may show a child at risk; deleted otherwise.
-      if (!HELD_CATEGORIES.includes(result.verdict.category)) await discard();
-      return reply(200, { status: 'refused', message: CHECK_MESSAGES.refused });
-    }
-
-    // 3. On the workout.
-    const { data: replaced, error: setError } = await admin.rpc('rpc_set_workout_photo', {
-      p_check_id: checkId,
-      p_width: request.width,
-      p_height: request.height,
-    });
-    if (setError) {
-      if (setError.code === 'P0002') return reply(404, { status: 'not_found', message: CHECK_MESSAGES.notFound });
-      throw new Error(`set failed: ${setError.message}`);
-    }
-    return reply(200, { status: 'approved', replaced: (replaced as string | null) ?? null });
+    // 4. Recorded, and acted on.
+    const outcome = await finish(result.verdict.verdict, result.verdict.category, result.model, clean);
+    if (outcome === 'approved') return reply(200, { status: 'approved' });
+    if (outcome === 'gone') return reply(404, { status: 'not_found', message: CHECK_MESSAGES.notFound });
+    console.log(`photo-check: refused (${result.verdict.category}) for ${userId}`);
+    return reply(200, { status: 'refused', message: CHECK_MESSAGES.refused });
   } catch (e) {
     console.error(`photo-check: ${e instanceof Error ? e.message : String(e)}`);
-    // A check left without a verdict still counts toward the cap, so a
-    // failing step can't be retried without limit.
     return reply(500, { status: 'error', message: CHECK_MESSAGES.failed });
   }
 });

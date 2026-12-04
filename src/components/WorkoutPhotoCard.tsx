@@ -6,6 +6,7 @@ import { Button } from './Button';
 import { Card } from './Card';
 import { useProfile } from '@/data/profile';
 import {
+  usePhotoCheckConsent,
   useRemoveWorkoutPhoto,
   useSetWorkoutPhoto,
   useWorkoutPhoto,
@@ -74,6 +75,7 @@ export function WorkoutPhotoCard({ workoutId }: Props) {
   const photo = useWorkoutPhoto(workoutId);
   const setPhoto = useSetWorkoutPhoto();
   const removePhoto = useRemoveWorkoutPhoto();
+  const askConsent = usePhotoCheckConsent();
   const profile = useProfile();
   const sharing = profile.data?.share_workouts ?? true;
   const busy = setPhoto.isPending || removePhoto.isPending;
@@ -90,12 +92,21 @@ export function WorkoutPhotoCard({ workoutId }: Props) {
     }
   };
 
+  // The first time, they agree to the photo going to Anthropic for the check.
+  const start = async () => {
+    try {
+      if (await askConsent()) askSource();
+    } catch (e) {
+      Alert.alert('Couldn’t add the photo', e instanceof Error ? e.message : 'Please try again.');
+    }
+  };
+
   const askSource = () =>
     Alert.alert(
       current ? 'Change photo' : 'Add a photo',
       sharing
-        ? 'Friends who can see this workout on the feed will see it too. Photos are checked automatically first.'
-        : 'Only you will see it while workout sharing is off. Photos are checked automatically first.',
+        ? 'Friends who can see this workout on the feed will see it too. It’s checked automatically by Anthropic first.'
+        : 'Only you will see it while workout sharing is off. It’s still checked automatically by Anthropic first.',
       [
         { text: 'Take photo', onPress: () => void choose('camera') },
         { text: 'Choose from library', onPress: () => void choose('library') },
@@ -107,7 +118,7 @@ export function WorkoutPhotoCard({ workoutId }: Props) {
   const confirmRemove = () =>
     Alert.alert(
       'Remove photo?',
-      'It comes off this workout and the feed, and is deleted. If someone has reported it, we keep it until we’ve reviewed the report.',
+      'It comes off this workout and the feed now, and is deleted within a few hours. If someone has reported it, we keep it until we’ve reviewed the report.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -147,7 +158,7 @@ export function WorkoutPhotoCard({ workoutId }: Props) {
         <Button
           label={current ? 'Change' : 'Add a photo'}
           variant="secondary"
-          onPress={askSource}
+          onPress={() => void start()}
           loading={setPhoto.isPending}
           disabled={busy || photo.isLoading}
           style={styles.action}

@@ -36,16 +36,21 @@ export async function forgetPendingPick(): Promise<void> {
   }
 }
 
-/** The note, if there's a fresh one, removed as it's read so it's used once. */
-export async function takePendingPick(now = Date.now()): Promise<PendingPick | null> {
+/** The note, if there's a fresh one. Left in place: forget it once it's been dealt with. */
+export async function peekPendingPick(now = Date.now()): Promise<PendingPick | null> {
   if (Platform.OS !== 'android') return null;
   try {
     const raw = await AsyncStorage.getItem(KEY);
     if (!raw) return null;
-    await AsyncStorage.removeItem(KEY);
     const { userId, workoutId, at } = JSON.parse(raw) as Partial<PendingPick & { at: number }>;
-    if (typeof userId !== 'string' || typeof workoutId !== 'string' || typeof at !== 'number') return null;
-    return now - at >= 0 && now - at < FRESH_MS ? { userId, workoutId } : null;
+    const fresh =
+      typeof userId === 'string' && typeof workoutId === 'string' && typeof at === 'number' &&
+      now - at >= 0 && now - at < FRESH_MS;
+    if (!fresh) {
+      await AsyncStorage.removeItem(KEY);
+      return null;
+    }
+    return { userId, workoutId };
   } catch {
     return null;
   }

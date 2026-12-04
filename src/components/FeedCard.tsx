@@ -11,6 +11,8 @@ import { GlyphIcon } from './TrophyIcon';
 import { evaluateBadges } from '@/domain/badges';
 import { REACTIONS, relativeTime, type FeedPost, type ReactionId } from '@/domain/feed';
 import { photoAspect } from '@/domain/workoutPhoto';
+import { useReportedPhotos } from '@/lib/reportedPhotos';
+import { useAuth } from '@/providers/AuthProvider';
 import { colors } from '@/theme/colors';
 import { radius, spacing, text } from '@/theme/typography';
 
@@ -48,7 +50,10 @@ export const FeedCard = memo(function FeedCard({
   const badges = evaluateBadges(1, post.badgeIds);
   const who = isMine ? 'You' : post.username;
   const linked = !isMine && !!onOpenProfile;
-  const photo = post.photo ?? null;
+  // A photo reported from this phone stays hidden, whatever the cache says.
+  const { userId } = useAuth();
+  const reported = useReportedPhotos(userId);
+  const photo = post.subjectType === 'workout' && reported.has(post.subjectId) ? null : (post.photo ?? null);
   const canReport = !isMine && !!photo && !!onReportPhoto;
 
   return (

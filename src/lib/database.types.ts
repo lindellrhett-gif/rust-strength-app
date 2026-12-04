@@ -124,6 +124,11 @@ export type Database = {
           coach_consented_at?: string | null;
           coach_adult?: boolean | null;
           /**
+           * Migration 0054: when they agreed to workout photos going to
+           * Anthropic for the automatic check. Optional like share_choice_at.
+           */
+          photo_check_agreed_at?: string | null;
+          /**
            * Migration 0051: the phone's time zone, so friends' streaks count a
            * session on the athlete's local day. Optional like share_choice_at.
            */
@@ -162,6 +167,7 @@ export type Database = {
           featured_trophies?: string[];
           coach_consented_at?: string | null;
           coach_adult?: boolean | null;
+          photo_check_agreed_at?: string | null;
           time_zone?: string | null;
           /**
            * Migration 0053: the unit a body weight in this change was typed
@@ -953,8 +959,15 @@ export type Database = {
         Args: { p_message: string; p_reason: 'unsafe' | 'wrong' | 'other' };
         Returns: undefined;
       };
-      /** Migration 0054: takes the photo off your workout; returns its file. */
-      rpc_remove_workout_photo: { Args: { p_workout_id: string }; Returns: string | null };
+      /** Migration 0054: takes the photo off your workout; its file is deleted by the server. */
+      rpc_remove_workout_photo: { Args: { p_workout_id: string }; Returns: boolean };
+      /** Migration 0054: how the check of one of your uploads went, for an answer that was lost. */
+      rpc_photo_check_status: {
+        Args: { p_upload_path: string };
+        Returns: 'approved' | 'refused' | 'failed' | 'checking' | 'gone' | null;
+      };
+      /** Migration 0054: you agree to workout photos going to Anthropic for the check. */
+      rpc_agree_photo_check: { Args: Record<string, never>; Returns: string | null };
       /** Migration 0054: reports the photo you were shown on a friend's workout, by its file, and hides that workout's photos from you. Photos are put on a workout by the photo-check function, not the app. */
       rpc_report_workout_photo: {
         Args: { p_workout_id: string; p_object_path: string; p_details?: string | null };

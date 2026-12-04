@@ -9,7 +9,6 @@ import type { Workout } from '@/lib/database.types';
 import type { SetPatch } from '@/domain/workoutEdit';
 import { OpenWorkoutConflictError, endWorkoutRow, insertWorkoutRow } from './mutationDefaults';
 import { useAuth } from '@/providers/AuthProvider';
-import { photoFileOf, removePhotoFiles } from './photoFiles';
 
 export function useOpenWorkout() {
   const { userId } = useAuth();
@@ -216,15 +215,10 @@ export function useDeleteWorkout() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
-      // Its photo's row cascades, but the file goes through Storage (0054).
-      // Deleted after the workout, when nothing can point at it; if that
-      // fails, photo-cleanup deletes it.
-      const photoFile = await photoFileOf(id).catch(() => null);
       // No row deleted is fine: a session cancelled before it ever reached
       // the server has nothing there to remove.
       const { error } = await supabase.from('workouts').delete().eq('id', id);
       if (error) throw error;
-      await removePhotoFiles([photoFile]);
     },
     onSuccess: (_data, id) => {
       // Drop the cached copies straight away, so nothing shows the deleted

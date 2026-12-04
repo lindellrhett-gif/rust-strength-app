@@ -1,6 +1,7 @@
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import { onlineManager, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
+import { router } from 'expo-router';
 import { useCallback } from 'react';
 import { Alert } from 'react-native';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
@@ -10,17 +11,19 @@ import {
   PHOTO_LINK_SECONDS,
   PHOTO_MAX_BYTES,
   PHOTO_QUALITY,
+  PHOTO_UPLOAD_BUCKET,
   base64ToBytes,
-  photoPath,
   resizeTarget,
+  uploadPath,
   withoutPhoto,
   type FeedPhoto,
 } from '@/domain/workoutPhoto';
 import type { FeedPost } from '@/domain/feed';
+import type { Profile } from '@/lib/database.types';
 import { qk } from '@/lib/queryClient';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
-import { removePhotoFiles } from './photoFiles';
+import { markPhotoReported } from '@/lib/reportedPhotos';
 import { settleQueuedWrites } from './workouts';
 
 /**
@@ -102,7 +105,9 @@ function refreshPhoto(client: ReturnType<typeof useQueryClient>, workoutId: stri
  * Photo changes need a connection. They aren't queued like sets: the photo
  * isn't kept on the phone, so a change made offline couldn't be finished
  * after the app restarts. So they never wait for a signal (networkMode
- * 'always'), and say so at once instead.
+ * 'always'), and say so at once instead. They're never retried on their
+ * own either (retry: false): a retry would send the same photo for another
+ * check.
  */
 function requireOnline(): void {
   if (!onlineManager.isOnline()) {
@@ -110,41 +115,29 @@ function requireOnline(): void {
   }
 }
 
-/** The file of your workout's photo as the server has it now, or null. */
-async function currentPhotoPath(workoutId: string): Promise<string | null> {
-  const { data, error } = await supabase
-    .from('workout_photos')
-    .select('object_path')
-    .eq('workout_id', workoutId)
-    .maybeSingle();
-  if (error) throw error;
-  return data?.object_path ?? null;
-}
+/** What the photo-check function answers (supabase/functions/photo-check). */
+type CheckStatus = 'approved' | 'refused' | 'consent' | 'limit' | 'not_found' | 'failed' | 'error';
+const CLEAR_ANSWERS: ReadonlySet<CheckStatus> = new Set(['refused', 'consent', 'limit', 'not_found', 'failed']);
 
-/** What the photo-check function answered. */
-interface CheckAnswer {
-  status: 'approved' | 'refused' | 'limit' | 'not_found' | 'failed' | 'error';
-  message?: string;
-  replaced?: string | null;
-}
+/** Shown when the check said no but its message was lost with the answer. */
+const REFUSED_FALLBACK =
+  'This photo can’t be posted. Our automatic check found it may break the photo rules in our Terms.';
+const SAVE_FAILED = 'Couldn’t save the photo. Please try again.';
+const WORKOUT_GONE = 'That workout isn’t there any more, so the photo wasn’t added.';
 
 /**
  * Put a photo on a finished workout, replacing any there.
  *
  * Shrunk on the phone to 1600 px at 80% JPEG. Re-encoding it also leaves out
- * the location and camera details the original had. Waits for the workout's
- * own queued writes first, since the server only takes a photo for a workout
- * it knows is finished.
+ * the location and camera details the original had (the server strips any
+ * left as well). Waits for the workout's own queued writes first, since the
+ * server only takes a photo for a workout it knows is finished.
  *
- * The file is uploaded, then the photo-check function has Claude look at it
- * and, if it passes, puts it on the workout (0054). Nothing reaches the feed
- * any other way. A refused photo is deleted by the server and the workout
- * keeps the photo it had.
- *
- * Only the file the server says it replaced is deleted here. A file this
- * can't account for (an upload whose check failed, or one lost to a dropped
- * answer) is left for the photo-cleanup function, which deletes it once
- * nothing has pointed at it for a day.
+ * The file is uploaded to the uploads bucket, then the photo-check function
+ * has Claude look at it and, if it passes, publishes it and puts it on the
+ * workout (0054). Nothing reaches the feed any other way. A refused photo
+ * never shows, and the workout keeps the photo it had. The server deletes
+ * every file nothing needs, so nothing is deleted here.
  */
 export async function setWorkoutPhoto(
   client: QueryClient,
@@ -166,37 +159,39 @@ export async function setWorkoutPhoto(
   const bytes = base64ToBytes(saved.base64);
   if (bytes.byteLength > PHOTO_MAX_BYTES) throw new Error('That photo is too big to send. Try another one.');
 
-  const path = photoPath(userId, workoutId, randomUUID());
+  const path = uploadPath(userId, randomUUID());
   const upload = await supabase.storage
-    .from(PHOTO_BUCKET)
+    .from(PHOTO_UPLOAD_BUCKET)
     .upload(path, bytes, { contentType: 'image/jpeg', upsert: false });
   if (upload.error) throw new Error('Couldn’t upload the photo. Check your connection and try again.');
 
   const { data, error } = await supabase.functions.invoke('photo-check', {
-    body: { workoutId, path, width: saved.width, height: saved.height },
+    body: { workoutId, uploadPath: path },
   });
-  let answer = data as CheckAnswer | null;
-  let httpStatus = 200;
-  if (error) {
-    answer = null;
-    if (error instanceof FunctionsHttpError) {
-      const res = error.context as Response;
-      httpStatus = res.status;
-      answer = await res.json().catch(() => null);
-    }
+  let status: CheckStatus | undefined = (data as { status?: CheckStatus } | null)?.status;
+  let message: string | undefined = (data as { message?: string } | null)?.message;
+  let httpStatus = error ? 0 : 200;
+  if (error instanceof FunctionsHttpError) {
+    const res = error.context as Response;
+    httpStatus = res.status;
+    const body = (await res.json().catch(() => null)) as { status?: CheckStatus; message?: string } | null;
+    status = body?.status;
+    message = body?.message;
   }
-  if (answer?.status === 'approved') {
-    await removePhotoFiles([answer.replaced]);
-    return;
-  }
-  // A clear no (refused, over the cap, not found, a bad request): say why.
-  if (answer?.message && (answer.status !== 'error' || httpStatus < 500)) throw new Error(answer.message);
-  // No answer, or a server error: the photo may have gone on with only the
-  // answer lost. If the server has this photo, it worked; the file it
-  // replaced is left for photo-cleanup, since there's no knowing which it was.
-  const current = await currentPhotoPath(workoutId).catch(() => undefined);
-  if (current === path) return;
-  throw new Error(answer?.message ?? 'Couldn’t save the photo. Please try again.');
+
+  if (httpStatus === 200 && status === 'approved') return;
+  // A clear answer from the function itself: say why.
+  if (status && CLEAR_ANSWERS.has(status) && httpStatus > 0 && message) throw new Error(message);
+  if (httpStatus >= 400 && httpStatus < 500 && status === 'error' && message) throw new Error(message);
+
+  // No answer, a server error, or something the function didn't say (a
+  // gateway, say): the check may have finished with only its answer lost.
+  // Ask the server how this upload's check went.
+  const { data: verdict } = await supabase.rpc('rpc_photo_check_status', { p_upload_path: path });
+  if (verdict === 'approved') return;
+  if (verdict === 'refused') throw new Error(REFUSED_FALLBACK);
+  if (verdict === 'gone') throw new Error(WORKOUT_GONE);
+  throw new Error(SAVE_FAILED);
 }
 
 export function useSetWorkoutPhoto() {
@@ -205,6 +200,7 @@ export function useSetWorkoutPhoto() {
 
   return useMutation({
     networkMode: 'always',
+    retry: false,
     mutationFn: async ({ workoutId, photo }: { workoutId: string; photo: PickedPhoto }) => {
       if (!userId) throw new Error('Sign in again to add a photo.');
       await setWorkoutPhoto(client, userId, workoutId, photo);
@@ -213,19 +209,16 @@ export function useSetWorkoutPhoto() {
   });
 }
 
-/** Take the photo off a workout and delete its file. */
+/** Take the photo off a workout. The server deletes its file within a couple of hours. */
 export function useRemoveWorkoutPhoto() {
   const client = useQueryClient();
   return useMutation({
     networkMode: 'always',
+    retry: false,
     mutationFn: async (workoutId: string) => {
       requireOnline();
-      const { data: removed, error } = await supabase.rpc('rpc_remove_workout_photo', {
-        p_workout_id: workoutId,
-      });
+      const { error } = await supabase.rpc('rpc_remove_workout_photo', { p_workout_id: workoutId });
       if (error) throw error;
-      // Refused while a report on it is open; photo-cleanup gets it after.
-      await removePhotoFiles([removed]);
     },
     // Gone from the card at once, and back if the remove fails.
     onMutate: async (workoutId) => {
@@ -245,12 +238,15 @@ export function useRemoveWorkoutPhoto() {
 /**
  * Report the photo on a friend's workout: the one you were shown, by its
  * file, even if it's been changed since. It comes off your feed straight
- * away, and the server keeps that workout's photos hidden from you.
+ * away and stays off on this phone, and the server keeps that workout's
+ * photos hidden from you.
  */
 export function useReportPhoto() {
+  const { userId } = useAuth();
   const client = useQueryClient();
   return useMutation({
     networkMode: 'always',
+    retry: false,
     mutationFn: async ({ workoutId, path, details }: { workoutId: string; path: string; details?: string }) => {
       requireOnline();
       const { error } = await supabase.rpc('rpc_report_workout_photo', {
@@ -260,7 +256,8 @@ export function useReportPhoto() {
       });
       if (error) throw error;
     },
-    onSuccess: (_data, { workoutId }) => {
+    onSuccess: async (_data, { workoutId }) => {
+      if (userId) await markPhotoReported(userId, workoutId);
       for (const [key, posts] of client.getQueriesData<FeedPost[]>({ queryKey: qk.feed })) {
         if (Array.isArray(posts)) client.setQueryData<FeedPost[]>(key, withoutPhoto(posts, workoutId));
       }
@@ -304,4 +301,45 @@ export function useReportPhotoPrompt(): (post: FeedPost) => void {
     },
     [mutate],
   );
+}
+
+/** The words shown before the first photo, as Apple guideline 5.1.2 asks. Also in the Privacy Policy. */
+export const PHOTO_CHECK_NOTICE =
+  'Rust Strength sends each workout photo you add to Anthropic, an AI company, for an automatic safety check before it’s added to your workout. This happens even when workout sharing is off. Anthropic only uses it for the check. You can choose not to add photos.';
+
+/**
+ * Before the first photo: whether the person has agreed to the check, and
+ * if not, asks them (Agree and continue, Privacy Policy, Cancel). Resolves
+ * true once they've agreed, now or before. Recorded on the server, which
+ * refuses a check without it.
+ */
+export function usePhotoCheckConsent(): () => Promise<boolean> {
+  const client = useQueryClient();
+  return useCallback(async () => {
+    const profile = client.getQueryData<Profile>(qk.profile);
+    if (profile?.photo_check_agreed_at) return true;
+    const agreed = await new Promise<boolean>((resolve) => {
+      Alert.alert(
+        'Photos are checked by Anthropic',
+        PHOTO_CHECK_NOTICE,
+        [
+          { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+          {
+            text: 'Privacy Policy',
+            onPress: () => {
+              resolve(false);
+              router.push('/legal/privacy');
+            },
+          },
+          { text: 'Agree and continue', onPress: () => resolve(true) },
+        ],
+        { cancelable: true, onDismiss: () => resolve(false) },
+      );
+    });
+    if (!agreed) return false;
+    const { data, error } = await supabase.rpc('rpc_agree_photo_check');
+    if (error) throw new Error('Couldn’t save that. Check your connection and try again.');
+    client.setQueryData<Profile>(qk.profile, (p) => (p ? { ...p, photo_check_agreed_at: data as string } : p));
+    return true;
+  }, [client]);
 }

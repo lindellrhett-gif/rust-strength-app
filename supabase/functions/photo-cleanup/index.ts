@@ -1,14 +1,20 @@
 /**
- * Deletes workout photo files that nothing uses any more (migration 0054):
- * replaced or removed photos the app couldn't delete, and the files of
- * deleted workouts and accounts. rpc_photo_cleanup_batch picks them: not any
- * workout's photo, not in an open report, not kept for staff (held after
- * its check, or in photo_evidence), and more than a day old.
+ * Deletes workout photo files nothing needs any more (migration 0054):
+ *
+ *  - Published files (workout-photos) retired an hour or more ago: replaced,
+ *    removed, refused, or their workout or account deleted. Never one with
+ *    an active hold (a report, or a child-safety refusal). Each file is
+ *    claimed first (rpc_photo_cleanup_claim), which a report can't get past,
+ *    then deleted through Storage, then its row dropped
+ *    (rpc_photo_cleanup_done). A claim whose delete fails is tried again an
+ *    hour later.
+ *  - Upload leftovers (workout-photo-uploads) a day old
+ *    (rpc_photo_upload_cleanup_batch). A file that fails is skipped for the
+ *    rest of the run and tried again next time.
  *
  * Run on a schedule (Supabase dashboard > Integrations > Cron, hourly), as a
- * POST with the header `x-cleanup-secret: <PHOTO_CLEANUP_SECRET>`. Each run
- * deletes up to 2,000 files and says how many, and how many failed. A file
- * that fails is skipped for the rest of the run and tried again next time.
+ * POST with the header `x-cleanup-secret: <PHOTO_CLEANUP_SECRET>`. Says how
+ * many files went and how many failed.
  *
  * Secrets: PHOTO_CLEANUP_SECRET (any long random string, also put in the
  * cron job). SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by
@@ -17,7 +23,8 @@
  */
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-const BUCKET = 'workout-photos';
+const PUBLISHED = 'workout-photos';
+const UPLOADS = 'workout-photo-uploads';
 const BATCH = 100;
 const MAX_BATCHES = 20;
 
@@ -46,25 +53,56 @@ Deno.serve(async (req) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  let deleted = 0;
-  // Files this run couldn't delete, skipped from then on so one stuck file
-  // can't hold up the rest.
-  const skip: string[] = [];
-  for (let round = 0; round < MAX_BATCHES; round += 1) {
-    const { data, error } = await admin.rpc('rpc_photo_cleanup_batch', { p_limit: BATCH, p_skip: skip });
+  /** Deletes these files from a bucket; returns the ones that went. */
+  const remove = async (bucket: string, names: string[]): Promise<Set<string>> => {
+    const { data, error } = await admin.storage.from(bucket).remove(names);
     if (error) {
-      console.error(`photo-cleanup: couldn't list files: ${error.message}`);
-      return reply(500, { deleted, failed: skip.length, message: 'list failed' });
+      console.error(`photo-cleanup: remove from ${bucket} failed: ${error.message}`);
+      return new Set();
+    }
+    return new Set((data ?? []).map((o) => o.name));
+  };
+
+  let deleted = 0;
+  let failed = 0;
+
+  // Published files: claim, delete, then drop the rows.
+  for (let round = 0; round < MAX_BATCHES; round += 1) {
+    const { data, error } = await admin.rpc('rpc_photo_cleanup_claim', { p_limit: BATCH });
+    if (error) {
+      console.error(`photo-cleanup: couldn't claim files: ${error.message}`);
+      return reply(500, { deleted, failed, message: 'claim failed' });
     }
     const names = ((data ?? []) as { name: string }[]).map((r) => r.name);
     if (names.length === 0) break;
-    const { data: removed, error: removeError } = await admin.storage.from(BUCKET).remove(names);
-    const gone = new Set(removeError ? [] : (removed ?? []).map((o) => o.name));
-    if (removeError) console.error(`photo-cleanup: remove failed: ${removeError.message}`);
+    const gone = await remove(PUBLISHED, names);
+    deleted += gone.size;
+    failed += names.length - gone.size;
+    if (gone.size > 0) {
+      const { error: doneError } = await admin.rpc('rpc_photo_cleanup_done', { p_names: [...gone] });
+      // The rows stay 'deleting' and are claimed again in an hour; the
+      // claim drops a row whose file is already gone.
+      if (doneError) console.error(`photo-cleanup: couldn't drop rows: ${doneError.message}`);
+    }
+    // Claimed files that didn't go aren't offered again for an hour, so the
+    // next batch is new ones.
+  }
+
+  // Upload leftovers.
+  const skip: string[] = [];
+  for (let round = 0; round < MAX_BATCHES; round += 1) {
+    const { data, error } = await admin.rpc('rpc_photo_upload_cleanup_batch', { p_limit: BATCH, p_skip: skip });
+    if (error) {
+      console.error(`photo-cleanup: couldn't list uploads: ${error.message}`);
+      return reply(500, { deleted, failed: failed + skip.length, message: 'list failed' });
+    }
+    const names = ((data ?? []) as { name: string }[]).map((r) => r.name);
+    if (names.length === 0) break;
+    const gone = await remove(UPLOADS, names);
     deleted += gone.size;
     for (const name of names) if (!gone.has(name)) skip.push(name);
   }
-  const failed = skip.length;
+  failed += skip.length;
 
   if (failed > 0) console.error(`photo-cleanup: ${failed} files not deleted`);
   return reply(200, { deleted, failed });

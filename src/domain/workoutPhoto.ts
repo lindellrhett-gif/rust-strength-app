@@ -12,7 +12,10 @@ export const PHOTO_QUALITY = 0.8;
 export const PHOTO_MAX_BYTES = 2 * 1024 * 1024;
 /** How long a link to a photo lasts. The feed refetches long before. */
 export const PHOTO_LINK_SECONDS = 60 * 60;
+/** Published photos, written only by the server. */
 export const PHOTO_BUCKET = 'workout-photos';
+/** Where the app uploads a photo for the server to check. */
+export const PHOTO_UPLOAD_BUCKET = 'workout-photo-uploads';
 
 /** A photo as a card shows it. */
 export interface FeedPhoto {
@@ -52,14 +55,14 @@ export function photoAspect(width: number, height: number): number {
 }
 
 /**
- * The file name for a new photo: in your own folder, named for the workout,
- * with a random part so a new photo never overwrites the old one (or a copy a
- * friend's phone still has cached). Must match the pattern in 0054.
+ * The name for an upload: in your own folder of the uploads bucket, with a
+ * random part so no two uploads share a name. The server picks the name the
+ * photo is published under. Must match the upload policy in 0054.
  */
-export function photoPath(userId: string, workoutId: string, random: string): string {
-  const suffix = random.toLowerCase().replace(/[^0-9a-z]/g, '').slice(0, 40);
-  if (suffix.length < 8) throw new Error('photo name needs at least 8 random characters');
-  return `${userId}/${workoutId}_${suffix}.jpg`;
+export function uploadPath(userId: string, random: string): string {
+  const name = random.toLowerCase().replace(/[^0-9a-z]/g, '').slice(0, 40);
+  if (name.length < 8) throw new Error('upload name needs at least 8 random characters');
+  return `${userId}/${name}.jpg`;
 }
 
 interface HasSubject {
