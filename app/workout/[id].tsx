@@ -4,6 +4,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, EmptyState, LoadingView } from '@/components';
+import { WorkoutPhotoCard } from '@/components/WorkoutPhotoCard';
 import { RestTimerBar } from '@/components/RestTimerBar';
 import { SaveTemplateModal } from '@/components/SaveTemplateModal';
 import { WorkoutTimer } from '@/components/WorkoutTimer';
@@ -270,6 +271,8 @@ export default function WorkoutScreen() {
             />
           ))
         )}
+        {/* A finished workout can have a photo, for the friends feed. */}
+        {!inProgress && id ? <WorkoutPhotoCard workoutId={id} /> : null}
       </ScrollView>
 
       <View style={styles.footer}>

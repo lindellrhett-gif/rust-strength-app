@@ -13,6 +13,8 @@ import { qk } from '@/lib/queryClient';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from './profile';
+import { fetchPhotosQuietly } from './workoutPhotos';
+import { attachPhotos } from '@/domain/workoutPhoto';
 
 const PAGE_SIZE = 30;
 
@@ -40,7 +42,7 @@ export function useFriendFeed() {
     queryFn: async (): Promise<FeedPost[]> => {
       const { data, error } = await supabase.rpc('rpc_friend_feed', { p_limit: PAGE_SIZE });
       if (error) throw error;
-      return buildFeed((data ?? []).map(toFeedRow), unit);
+      return withPhotos(buildFeed((data ?? []).map(toFeedRow), unit));
     },
   });
 }
@@ -66,16 +68,25 @@ export function useFriendPosts(target: string | undefined) {
     staleTime: 60_000,
     queryFn: async (): Promise<FeedPost[]> => {
       const posts = await supabase.rpc('rpc_friend_posts', { target: target!, p_limit: PAGE_SIZE });
-      if (!posts.error) return buildFeed((posts.data ?? []).map(toFeedRow), unit);
+      if (!posts.error) return withPhotos(buildFeed((posts.data ?? []).map(toFeedRow), unit));
       // PGRST202: no such function (yet). Anything else is a real failure.
       if (posts.error.code !== 'PGRST202') throw posts.error;
 
       const feed = await supabase.rpc('rpc_friend_feed', { p_limit: FEED_MAX });
       if (feed.error) throw feed.error;
       const theirs = (feed.data ?? []).filter((r) => r.user_id === target).slice(0, PAGE_SIZE);
-      return buildFeed(theirs.map(toFeedRow), unit);
+      return withPhotos(buildFeed(theirs.map(toFeedRow), unit));
     },
   });
+}
+
+/**
+ * The workouts' photos on their posts (0054). The server decides which
+ * photos come back, by the same rule as the feed; a failure just leaves them off.
+ */
+async function withPhotos(posts: FeedPost[]): Promise<FeedPost[]> {
+  const workoutIds = posts.filter((p) => p.subjectType === 'workout').map((p) => p.subjectId);
+  return attachPhotos(posts, await fetchPhotosQuietly(workoutIds));
 }
 
 /** One row as the database returns it, in the app's words. */

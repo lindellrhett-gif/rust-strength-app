@@ -9,6 +9,7 @@ import type { Workout } from '@/lib/database.types';
 import type { SetPatch } from '@/domain/workoutEdit';
 import { OpenWorkoutConflictError, endWorkoutRow, insertWorkoutRow } from './mutationDefaults';
 import { useAuth } from '@/providers/AuthProvider';
+import { sweepPhotoFiles } from './photoFiles';
 
 export function useOpenWorkout() {
   const { userId } = useAuth();
@@ -212,6 +213,7 @@ function refreshTrainingData(client: QueryClient, workoutId: string): void {
  * records, streaks and the next weight suggestion.
  */
 export function useDeleteWorkout() {
+  const { userId } = useAuth();
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
@@ -219,6 +221,8 @@ export function useDeleteWorkout() {
       // the server has nothing there to remove.
       const { error } = await supabase.from('workouts').delete().eq('id', id);
       if (error) throw error;
+      // Its photo's row cascades, but files go through Storage (0054).
+      if (userId) await sweepPhotoFiles(userId, id);
     },
     onSuccess: (_data, id) => {
       // Drop the cached copies straight away, so nothing shows the deleted

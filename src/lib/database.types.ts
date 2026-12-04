@@ -529,6 +529,20 @@ export type Database = {
           },
         ];
       };
+      /** Migration 0054: the photo on a finished workout. Read only; written through the rpcs. */
+      workout_photos: {
+        Row: {
+          workout_id: string;
+          user_id: string;
+          object_path: string;
+          width: number;
+          height: number;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       user_reports: {
         Row: {
           id: string;
@@ -939,6 +953,18 @@ export type Database = {
         Args: { p_message: string; p_reason: 'unsafe' | 'wrong' | 'other' };
         Returns: undefined;
       };
+      /** Migration 0054: puts an uploaded file on your finished workout; returns the file it replaced. */
+      rpc_set_workout_photo: {
+        Args: { p_workout_id: string; p_object_path: string; p_width: number; p_height: number };
+        Returns: string | null;
+      };
+      /** Migration 0054: takes the photo off your workout; returns its file. */
+      rpc_remove_workout_photo: { Args: { p_workout_id: string }; Returns: string | null };
+      /** Migration 0054: reports a friend's workout photo and hides it from you. */
+      rpc_report_workout_photo: {
+        Args: { p_workout_id: string; p_details?: string | null };
+        Returns: undefined;
+      };
       /** Migration 0053: consent taken back and every coach message deleted, in one locked step. */
       rpc_coach_turn_off: { Args: Record<string, never>; Returns: undefined };
       /** Migration 0053: the coach chat deleted, so an answer still on its way isn't saved into it. */
@@ -1232,7 +1258,9 @@ export type Database = {
         | 'impersonation'
         | 'inappropriate_name'
         | 'spam'
-        | 'other';
+        | 'other'
+        /** Migration 0054: filed by rpc_report_workout_photo. */
+        | 'inappropriate_photo';
       activity_kind:
         | 'run'
         | 'walk'

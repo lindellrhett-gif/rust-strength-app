@@ -1,3 +1,5 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Image } from 'expo-image';
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -8,8 +10,9 @@ import { PostPoster } from './PostPoster';
 import { GlyphIcon } from './TrophyIcon';
 import { evaluateBadges } from '@/domain/badges';
 import { REACTIONS, relativeTime, type FeedPost, type ReactionId } from '@/domain/feed';
+import { photoAspect } from '@/domain/workoutPhoto';
 import { colors } from '@/theme/colors';
-import { spacing, text } from '@/theme/typography';
+import { radius, spacing, text } from '@/theme/typography';
 
 interface FeedCardProps {
   post: FeedPost;
@@ -20,6 +23,8 @@ interface FeedCardProps {
   onOpenProfile?: () => void;
   /** The viewer's own post: it says "You". */
   isMine: boolean;
+  /** Report a friend's workout photo. Left out, the card has no menu for it. */
+  onReportPhoto?: () => void;
 }
 
 /**
@@ -35,6 +40,7 @@ export const FeedCard = memo(function FeedCard({
   onReact,
   onOpenProfile,
   isMine,
+  onReportPhoto,
 }: FeedCardProps) {
   // Level badges need a level, which the feed deliberately does not fetch per
   // author; the strip only renders awarded badges, so level 1 is the right
@@ -42,6 +48,8 @@ export const FeedCard = memo(function FeedCard({
   const badges = evaluateBadges(1, post.badgeIds);
   const who = isMine ? 'You' : post.username;
   const linked = !isMine && !!onOpenProfile;
+  const photo = post.photo ?? null;
+  const canReport = !isMine && !!photo && !!onReportPhoto;
 
   return (
     <View style={styles.post}>
@@ -62,7 +70,29 @@ export const FeedCard = memo(function FeedCard({
           <BadgeStrip badges={badges} />
         </Pressable>
         <Text style={text.caption}>{relativeTime(post.occurredAt, nowMs)}</Text>
+        {canReport ? (
+          <Pressable
+            onPress={onReportPhoto}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel={`Report ${post.username}'s photo`}
+          >
+            <Ionicons name="ellipsis-horizontal" size={18} color={colors.textMuted} />
+          </Pressable>
+        ) : null}
       </View>
+
+      {photo ? (
+        <Image
+          // Links change each time the feed loads; the file's path doesn't.
+          source={{ uri: photo.url, cacheKey: photo.path }}
+          recyclingKey={post.key}
+          style={[styles.photo, { aspectRatio: photoAspect(photo.width, photo.height) }]}
+          contentFit="cover"
+          transition={150}
+          accessibilityLabel={isMine ? 'Your workout photo' : `${post.username}'s workout photo`}
+        />
+      ) : null}
 
       <PostPoster
         post={post}
@@ -114,6 +144,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   author: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1 },
   name: { color: colors.text, fontSize: 15, fontWeight: '700', flexShrink: 1 },
+  photo: { width: '100%', borderRadius: radius.md, backgroundColor: colors.surfaceRaised },
 
   reactions: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   reaction: {

@@ -10,7 +10,12 @@
  *  2. Everything here, through rpc_delete_my_account, called as them so it
  *     runs exactly as it does from the app. If this fails, nothing else is
  *     deleted, so the account and its purchase records stay together.
- *  3. Their RevenueCat customer, once subscriptions are on, so its purchase
+ *  3. Their workout photos (0054), the files in their folder of the
+ *     workout-photos bucket. The rows went in step 2, but files can only be
+ *     deleted through Storage. If this fails, the account stays deleted,
+ *     nobody can see the files (no row points at them), and the account id
+ *     is logged so they can be removed by hand.
+ *  4. Their RevenueCat customer, once subscriptions are on, so its purchase
  *     records don't outlive the account. This runs only after the account is
  *     gone. If RevenueCat fails then, the account stays deleted and the
  *     leftover customer is logged by id for removal by hand.
@@ -20,8 +25,8 @@
  *
  * Secrets: REVENUECAT_SECRET_API_KEY (once subscriptions are on), and for
  * Sign in with Apple APPLE_TEAM_ID, APPLE_KEY_ID and APPLE_PRIVATE_KEY (the
- * Sign in with Apple key's .p8 file, pasted whole). SUPABASE_URL and
- * SUPABASE_ANON_KEY are provided by Supabase. Deploy normally (JWT
+ * Sign in with Apple key's .p8 file, pasted whole). SUPABASE_URL,
+ * SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase. Deploy normally (JWT
  * verification on):
  *   supabase functions deploy delete-account
  */
@@ -44,6 +49,32 @@ const APPLE_TEAM_ID = Deno.env.get('APPLE_TEAM_ID');
 const APPLE_KEY_ID = Deno.env.get('APPLE_KEY_ID');
 // A key pasted with its line breaks written as \n still reads as the key.
 const APPLE_PRIVATE_KEY = Deno.env.get('APPLE_PRIVATE_KEY')?.replace(/\\n/g, '\n');
+
+const PHOTO_BUCKET = 'workout-photos';
+
+/**
+ * Deletes every file in the person's photo folder. Their own folder holds
+ * nothing but their workout photos, named <id>/<workout>_<random>.jpg.
+ * Returns false if any of it failed.
+ */
+async function removePhotos(userId: string): Promise<boolean> {
+  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (!serviceKey) return false;
+  const admin = createClient(Deno.env.get('SUPABASE_URL')!, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const bucket = admin.storage.from(PHOTO_BUCKET);
+  // Removing shifts the listing, so always read the first page until it's empty.
+  for (let round = 0; round < 100; round += 1) {
+    const { data, error } = await bucket.list(userId, { limit: 100 });
+    if (error) return false;
+    const names = (data ?? []).filter((f) => f.id).map((f) => `${userId}/${f.name}`);
+    if (names.length === 0) return true;
+    const removed = await bucket.remove(names);
+    if (removed.error) return false;
+  }
+  return false;
+}
 
 const reply = (status: number, message: string) =>
   new Response(JSON.stringify({ message }), { status, headers: { 'Content-Type': 'application/json' } });
@@ -116,6 +147,11 @@ Deno.serve(async (req) => {
 
   const { error: deleteError } = await asUser.rpc('rpc_delete_my_account');
   if (deleteError) return reply(500, 'Couldn’t delete your account. Please try again.');
+
+  const photosGone = await removePhotos(data.user.id).catch(() => false);
+  if (!photosGone) {
+    console.error(`delete-account: workout photos not removed for ${data.user.id}`);
+  }
 
   if (REVENUECAT_SECRET) {
     const userId = data.user.id;
