@@ -95,7 +95,7 @@ export function WorkoutPhotoCard({ workoutId }: Props) {
   // The first time, they agree to the photo going to Anthropic for the check.
   const start = async () => {
     try {
-      if (await askConsent()) askSource();
+      if ((await askConsent()) === 'agreed') askSource();
     } catch (e) {
       Alert.alert('Couldn’t add the photo', e instanceof Error ? e.message : 'Please try again.');
     }

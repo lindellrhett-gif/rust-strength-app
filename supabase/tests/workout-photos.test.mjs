@@ -1,8 +1,13 @@
-// Migration 0054: a photo on a finished workout. Uploading, agreeing to the
-// check, the check that publishes it (photo_checks, photo_files), who can
-// read it, replacing and removing it, Report photo and its holds, deleting
-// files (and the race with reporting), deleted accounts, and Download my data.
-import { asUser, check, createUser, done, errorOf, freshDb } from './harness.mjs';
+// Migration 0054: a photo on a finished workout. Saying you're 18 or older
+// and agreeing to the check, uploading, the check that publishes it
+// (photo_checks, photo_files, photo_intents), who can read it, replacing and
+// removing it, Report photo and its holds, deleting files (and the race with
+// reporting and reopening), deleted accounts, serious cases (photo_cases),
+// the guard against populated drafts, and Download my data.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { MIGRATIONS, asUser, check, createUser, done, errorOf, freshDb } from './harness.mjs';
 
 const db = await freshDb();
 const alice = await createUser(db, 'alice@example.com');
@@ -39,7 +44,11 @@ let n = 0;
 const uploadName = (userId) => `${userId}/upload${String((n += 1)).padStart(6, '0')}.jpg`;
 const upload = (userId, name, bucket = 'workout-photo-uploads') =>
   asUser(db, userId, () => db.query(`insert into storage.objects (bucket_id, name) values ($1, $2)`, [bucket, name]));
-const agree = (userId) => asUser(db, userId, () => db.query(`select rpc_agree_photo_check() as at`));
+const agree = (userId, notice = 1, adult = true) =>
+  asUser(db, userId, () => db.query(`select rpc_agree_photo_check($1, $2) as at`, [notice, adult]));
+const consentOf = async (userId) =>
+  (await db.query(`select photo_check_agreed_at, photo_check_notice, photo_adult_at from profiles where user_id = $1`, [userId]))
+    .rows[0];
 const begin = async (userId, workoutId, name) =>
   (
     await asService(() =>
@@ -62,10 +71,13 @@ const finish = async (checkId, verdict, category = null, w = 1200, h = 1600) =>
     )
   ).rows[0].outcome;
 /** The whole path for one photo. Returns its published name and the check's outcome. */
+/** What the function does once it has read an upload: deletes it. */
+const consume = (name) => asService(() => db.query(`delete from storage.objects where name = $1`, [name]));
 async function post(userId, workoutId, verdict = 'approved', category = null) {
   const name = uploadName(userId);
   await upload(userId, name);
   const { check_id, object_path } = await begin(userId, workoutId, name);
+  await consume(name);
   await publish(object_path);
   return { path: object_path, upload: name, checkId: check_id, outcome: await finish(check_id, verdict, category) };
 }
@@ -92,19 +104,53 @@ const age = (path, interval = '2 hours') =>
 // --- The buckets ---------------------------------------------------------------
 const { rows: buckets } = await db.query(`select * from storage.buckets where id like 'workout-photo%' order by id`);
 check(
-  'both buckets are private and take JPEGs up to 2 MB',
-  buckets.length === 2 &&
+  'all three buckets are private and take JPEGs up to 2 MB',
+  buckets.length === 3 &&
     buckets.every(
       (b) => b.public === false && Number(b.file_size_limit) === 2097152 && JSON.stringify(b.allowed_mime_types) === '["image/jpeg"]',
     ),
   buckets,
 );
 
-// --- Uploading -------------------------------------------------------------------
+// --- Saying you're an adult, and agreeing to the check -----------------------------------
 const done1 = await workout(alice);
 const open = await workout(alice, { ended: false });
 const bobs = await workout(bob);
 
+check(
+  "you can't upload before agreeing",
+  (await errorOf(() => upload(alice, uploadName(alice)))) !== null,
+);
+check(
+  "someone under 18 can't agree: photos are for adults",
+  /photo_adult_required/.test(await errorOf(() => agree(alice, 1, false))) && !(await consentOf(alice)).photo_adult_at,
+);
+check('nor can anyone agree to an old notice', /photo_check_notice_old/.test(await errorOf(() => agree(alice, 0))));
+await asUser(db, alice, () =>
+  db.query(
+    `update profiles set photo_check_agreed_at = now(), photo_check_notice = 9, photo_adult_at = now(), display_name = 'Al'
+     where user_id = $1`,
+    [alice],
+  ),
+);
+const tampered = await consentOf(alice);
+check(
+  "the app can't set the agreement itself, though the rest of the profile saves",
+  !tampered.photo_check_agreed_at && !tampered.photo_check_notice && !tampered.photo_adult_at &&
+    (await db.query(`select display_name from profiles where user_id = $1`, [alice])).rows[0].display_name === 'Al',
+  tampered,
+);
+const firstAgreed = await consentOf((await agree(alice), alice));
+check('agreeing records the notice and that you said you are 18 or older', firstAgreed.photo_check_notice === 1 && !!firstAgreed.photo_adult_at);
+await db.query(`select pg_sleep(0.01)`);
+await agree(alice);
+check(
+  'agreeing again keeps when you first said you are 18 or older',
+  String((await consentOf(alice)).photo_adult_at) === String(firstAgreed.photo_adult_at),
+);
+for (const u of [bob, dave]) await agree(u);
+
+// --- Uploading -------------------------------------------------------------------
 const firstUpload = uploadName(alice);
 check('you can upload into your own folder', (await errorOf(() => upload(alice, firstUpload))) === null);
 check("but not into someone else's", (await errorOf(() => upload(alice, uploadName(bob)))) !== null);
@@ -113,21 +159,34 @@ check(
   "nobody signed in can write to the published bucket",
   (await errorOf(() => upload(alice, `${alice}/${done1}_abcdefgh123.jpg`, 'workout-photos'))) !== null,
 );
+check(
+  "nor to the evidence bucket",
+  (await errorOf(() => upload(alice, `case1/${alice}/${done1}_abcdefgh123.jpg`, 'workout-photo-evidence'))) !== null,
+);
 check("you can't read your uploads back (only the server does)", !(await visibleFiles(alice)).includes(firstUpload));
 check(
   "nor delete them",
   (await asUser(db, alice, () => db.query(`delete from storage.objects where name = $1`, [firstUpload]))).affectedRows === 0,
 );
+// At most 10 waiting: Dave fills his, and the 11th is turned away.
+const daveWaiting = [];
+for (let i = 0; i < 10; i += 1) {
+  daveWaiting.push(uploadName(dave));
+  await upload(dave, daveWaiting[i]);
+}
+check('at most 10 uploads can wait at once', (await errorOf(() => upload(dave, uploadName(dave)))) !== null);
+await asService(() => db.query(`delete from storage.objects where name = any($1)`, [daveWaiting.slice(2)]));
+check('and more can go once some are gone', (await errorOf(() => upload(dave, uploadName(dave)))) === null);
 
-// --- Agreeing to the check ---------------------------------------------------------
+// A check for someone who hasn't agreed (their upload put there some other way).
+const carolUpload = uploadName(carol);
+await asService(() => db.query(`insert into storage.objects (bucket_id, name) values ('workout-photo-uploads', $1)`, [carolUpload]));
+const carols = await workout(carol);
 check(
   'a check needs your agreement first',
-  /photo_check_consent/.test(await errorOf(() => begin(alice, done1, firstUpload))),
+  /photo_check_consent/.test(await errorOf(() => begin(carol, carols, carolUpload))),
 );
-const agreedAt = (await agree(alice)).rows[0].at;
-await db.query(`select pg_sleep(0.01)`);
-check('agreeing again keeps the first time', String((await agree(alice)).rows[0].at) === String(agreedAt));
-for (const u of [bob, carol, dave]) await agree(u);
+await agree(carol);
 
 // --- Starting a check -----------------------------------------------------------------
 check(
@@ -272,6 +331,54 @@ const onThree = await post(alice, done3);
 await db.query(`delete from workouts where id = $1`, [done3]);
 check('deleting the workout retires its file too', (await fileState(onThree.path)) === 'retired');
 
+// An older photo finishing late doesn't undo a newer one, or a removal.
+const done5 = await workout(alice);
+const startCheck = async () => {
+  const name = uploadName(alice);
+  await upload(alice, name);
+  const c = await begin(alice, done5, name);
+  await consume(name);
+  await publish(c.object_path);
+  return { ...c, upload: name };
+};
+const slowA = await startCheck();
+const fastB = await startCheck();
+check('the newer photo goes on first', (await finish(fastB.check_id, 'approved')) === 'approved');
+check('the older one finishing later is superseded', (await finish(slowA.check_id, 'approved')) === 'superseded');
+check(
+  'so the newer one stays, and the older file is retired',
+  (await db.query(`select object_path from workout_photos where workout_id = $1`, [done5])).rows[0]?.object_path ===
+    fastB.object_path && (await fileState(slowA.object_path)) === 'retired',
+);
+check(
+  'and the app is told so if it asks',
+  (await asUser(db, alice, () => db.query(`select rpc_photo_check_status($1) as s`, [slowA.upload]))).rows[0].s ===
+    'superseded',
+);
+const pendingC = await startCheck();
+await asUser(db, alice, () => db.query(`select rpc_remove_workout_photo($1)`, [done5]));
+check(
+  'a photo still being checked when you remove the photo never goes on',
+  (await finish(pendingC.check_id, 'approved')) === 'superseded' &&
+    (await db.query(`select 1 from workout_photos where workout_id = $1`, [done5])).rows.length === 0,
+);
+const emptyD = await startCheck();
+check(
+  'removing with no photo on yet still cancels the one being checked',
+  (await asUser(db, alice, () => db.query(`select rpc_remove_workout_photo($1) as r`, [done5]))).rows[0].r === false &&
+    (await finish(emptyD.check_id, 'approved')) === 'superseded',
+);
+check(
+  "approval needs the file to be in the bucket",
+  await (async () => {
+    const name = uploadName(alice);
+    await upload(alice, name);
+    const c = await begin(alice, done5, name);
+    await consume(name);
+    return /not published/.test(await errorOf(() => finish(c.check_id, 'approved')));
+  })(),
+);
+
 // --- Report photo -------------------------------------------------------------------------------
 const report = (userId, workoutId, path, details) =>
   asUser(db, userId, () => db.query(`select rpc_report_workout_photo($1, $2, $3)`, [workoutId, path, details ?? null]));
@@ -338,8 +445,29 @@ await age(photo1);
 claimed = await claim();
 check('so cleanup can then claim the file', claimed.includes(photo1), claimed);
 check(
+  "and once it's being deleted, its report can't be reopened",
+  /can't be reopened/.test(
+    await errorOf(() =>
+      db.query(`update user_reports set status = 'open' where photo_path = $1 and reporter_id = $2`, [photo1, dave]),
+    ),
+  ) && (await activeHolds(photo1)).length === 0,
+);
+check(
   "and a report filed after that is turned away",
   /not found/.test(await errorOf(() => report(dave, done1, photo1))),
+);
+
+// The other order: reopened first, then cleanup comes along.
+const done7 = await workout(alice);
+const reopenMe = await post(alice, done7);
+await report(dave, done7, reopenMe.path);
+await post(alice, done7); // replaced, so its file is retired
+await db.query(`update user_reports set status = 'dismissed' where photo_path = $1`, [reopenMe.path]);
+await age(reopenMe.path);
+await db.query(`update user_reports set status = 'open' where photo_path = $1`, [reopenMe.path]);
+check(
+  'a report reopened before cleanup keeps the file',
+  !(await claim()).includes(reopenMe.path) && (await activeHolds(reopenMe.path)).join() === 'report',
 );
 
 // Storage deletes them, then the rows go.
@@ -376,7 +504,10 @@ check('but the hold stays', (await activeHolds(second.path)).join() === 'report'
 const { rows: orphan } = await db.query(`select report_status, context from v_photo_holds where object_path = $1`, [second.path]);
 check(
   'with what the report said',
-  orphan[0]?.report_status === null && orphan[0]?.context?.details === 'not ok' && orphan[0]?.context?.reporter_id === bob,
+  orphan[0]?.report_status === null &&
+    orphan[0]?.context?.details === 'not ok' &&
+    orphan[0]?.context?.reporter?.user_id === bob &&
+    orphan[0]?.context?.reporter?.email === 'bob@example.com',
   orphan,
 );
 
@@ -391,7 +522,26 @@ const erinCheck = await begin(erin, erins, await (async () => {
   await upload(erin, name);
   return name;
 })());
+const erinLate = await begin(erin, erins, await (async () => {
+  const name = uploadName(erin);
+  await upload(erin, name);
+  return name;
+})());
 await db.query(`delete from auth.users where id = $1`, [erin]);
+// Claude's answer arrives after she's gone, and it's a held refusal.
+await finish(erinLate.check_id, 'refused', 'minor_at_risk');
+const { rows: lateHold } = await db.query(`select context from photo_holds where object_path = $1`, [erinLate.object_path]);
+check(
+  'a refusal held after the account went still says whose it was, and when it was uploaded',
+  lateHold[0]?.context?.email === 'erin@example.com' &&
+    lateHold[0]?.context?.user_id === erin &&
+    !!lateHold[0]?.context?.upload_created_at,
+  lateHold,
+);
+check(
+  'an ordinary outcome keeps no note of who',
+  (await db.query(`select owner_context from photo_checks where id = $1`, [erinPhoto.checkId])).rows[0].owner_context === null,
+);
 check("her photo's file is retired", (await fileState(erinPhoto.path)) === 'retired');
 check('her held photo stays held', (await activeHolds(erinHeld.path)).join() === 'child_safety');
 check(
@@ -408,40 +558,131 @@ check(
   'the unfinished check is listed for staff',
   (await db.query(`select object_path from v_photo_checks_unresolved`)).rows.some((r) => r.object_path === erinCheck.object_path),
 );
-// The runbook's steps for an unfinished check that may be CSAM: hold, then retire.
-await db.query(
-  `insert into photo_holds (object_path, reason, owner_id, release_note)
-   values ($1, 'child_safety', $2, 'Found in an unfinished check')`,
-  [erinCheck.object_path, erin],
-);
-await db.query(
-  `update photo_files set state = 'retired', retired_at = now() - interval '2 hours'
-   where object_path = $1 and state = 'checking'`,
-  [erinCheck.object_path],
-);
 check(
-  "the runbook's hold keeps a retired unfinished check from cleanup",
-  !(await claim()).includes(erinCheck.object_path) &&
+  'with who it was from, noted when it started',
+  (await db.query(`select owner_context from v_photo_checks_unresolved where object_path = $1`, [erinCheck.object_path])).rows[0]
+    ?.owner_context?.email === 'erin@example.com',
+);
+// Staff close it in one step.
+await db.query(`select private.staff_close_unfinished_check($1, 'looked: a squat rack')`, [erinCheck.object_path]);
+check(
+  'staff closing it retires the file and closes the check',
+  (await fileState(erinCheck.object_path)) === 'retired' &&
+    (await db.query(`select outcome from photo_checks where id = $1`, [erinCheck.check_id])).rows[0].outcome === 'closed' &&
     !(await db.query(`select 1 from v_photo_checks_unresolved where object_path = $1`, [erinCheck.object_path])).rows.length,
 );
 check(
-  'staff lists are closed to the app',
+  'so its check can no longer finish',
+  /check not found/.test(await errorOf(() => finish(erinCheck.check_id, 'approved'))),
+);
+check(
+  'staff lists and steps are closed to the app',
   /permission denied/.test(await errorOf(() => asUser(db, alice, () => db.query(`select * from v_photo_holds`)))) &&
-    /permission denied/.test(await errorOf(() => asUser(db, alice, () => db.query(`select * from v_photo_checks_unresolved`)))),
+    /permission denied/.test(await errorOf(() => asUser(db, alice, () => db.query(`select * from v_photo_checks_unresolved`)))) &&
+    /permission denied/.test(await errorOf(() => asUser(db, alice, () => db.query(`select * from v_photo_cases`)))) &&
+    /permission denied/.test(
+      await errorOf(() => asUser(db, alice, () => db.query(`select * from rpc_photo_case_open($1)`, [second.path]))),
+    ) &&
+    /permission denied/.test(
+      await errorOf(() => asUser(db, alice, () => db.query(`select private.staff_close_unfinished_check('x')`))),
+    ),
+);
+
+// --- A serious case ------------------------------------------------------------------------------
+const done6 = await workout(alice);
+const serious = await post(alice, done6);
+await report(dave, done6, serious.path, 'this is not ok');
+const opened = (await asService(() => db.query(`select * from rpc_photo_case_open($1, 'reported, escalated')`, [serious.path])))
+  .rows[0];
+check('escalating opens a case', !!opened?.case_id && opened.evidence_path === `case${opened.case_id}/${serious.path}`, opened);
+check(
+  'and takes the photo off the feed at once',
+  (await db.query(`select 1 from workout_photos where workout_id = $1`, [done6])).rows.length === 0 &&
+    !(await visibleFiles(alice)).includes(serious.path),
+);
+const { rows: caseRows } = await db.query(`select context from photo_cases where id = $1`, [opened.case_id]);
+check(
+  'noting the owner, the check and the report with its reporter',
+  caseRows[0]?.context?.owner?.email === 'alice@example.com' &&
+    caseRows[0]?.context?.checks?.length === 1 &&
+    caseRows[0]?.context?.reports?.[0]?.reporter?.email === 'dave@example.com',
+  caseRows[0]?.context,
+);
+check(
+  'asking again before the copy is made picks up the same case',
+  (await asService(() => db.query(`select * from rpc_photo_case_open($1)`, [serious.path]))).rows[0].case_id === opened.case_id,
+);
+check(
+  "it can't be secured before the evidence copy is there",
+  /evidence copy not found/.test(
+    await errorOf(() => asService(() => db.query(`select rpc_photo_case_secured($1)`, [opened.case_id]))),
+  ),
+);
+await asService(() =>
+  db.query(`insert into storage.objects (bucket_id, name) values ('workout-photo-evidence', $1)`, [opened.evidence_path]),
+);
+const original = (await asService(() => db.query(`select rpc_photo_case_secured($1) as p`, [opened.case_id]))).rows[0].p;
+check(
+  'securing it releases the holds and claims the original for deletion',
+  original === serious.path && (await activeHolds(serious.path)).length === 0 && (await fileState(serious.path)) === 'deleting',
+);
+await asService(() => db.query(`delete from storage.objects where bucket_id = 'workout-photos' and name = $1`, [serious.path]));
+await asService(() => db.query(`select rpc_photo_cleanup_done($1)`, [[serious.path]]));
+check('the original then goes', (await fileState(serious.path)) === null);
+await db.query(`update user_reports set status = 'actioned' where photo_path = $1`, [serious.path]);
+check(
+  'closing the report leaves the case open',
+  (await db.query(`select released_at from photo_cases where id = $1`, [opened.case_id])).rows[0].released_at === null,
+);
+await db.query(
+  `update photo_cases set cybertip_report = 'TEST-1', reported_at = now(), preserve_until = current_date + 365 where id = $1`,
+  [opened.case_id],
+);
+check(
+  "a case can't be released before its preservation date",
+  /must be kept until/.test(
+    await errorOf(() =>
+      db.query(`update photo_cases set released_at = now(), release_authorized_by = 'Rhett' where id = $1`, [opened.case_id]),
+    ),
+  ),
+);
+await db.query(`update photo_cases set preserve_until = current_date - 1 where id = $1`, [opened.case_id]);
+check(
+  'nor without saying who authorised it',
+  (await errorOf(() => db.query(`update photo_cases set released_at = now() where id = $1`, [opened.case_id]))) !== null,
+);
+await db.query(`update photo_cases set released_at = now(), release_authorized_by = 'Rhett' where id = $1`, [opened.case_id]);
+const toDelete = (await asService(() => db.query(`select name from rpc_photo_case_cleanup_batch(10)`))).rows.map((r) => r.name);
+check('once released, cleanup is given its evidence copy', toDelete.includes(opened.evidence_path), toDelete);
+await asService(() => db.query(`delete from storage.objects where bucket_id = 'workout-photo-evidence' and name = $1`, [opened.evidence_path]));
+await asService(() => db.query(`select rpc_photo_case_cleanup_done($1)`, [[opened.evidence_path]]));
+const closedCase = (await db.query(`select context, evidence_deleted_at, cybertip_report from photo_cases where id = $1`, [opened.case_id]))
+  .rows[0];
+check(
+  'and then the case keeps only its dates and report number',
+  JSON.stringify(closedCase.context) === '{}' && !!closedCase.evidence_deleted_at && closedCase.cybertip_report === 'TEST-1',
+);
+check(
+  "a released case can't be reopened",
+  /can't be reopened/.test(
+    await errorOf(() => db.query(`update photo_cases set released_at = null where id = $1`, [opened.case_id])),
+  ),
 );
 
 // --- The daily cap ------------------------------------------------------------------------------
 const frank = await createUser(db, 'frank@example.com');
 await agree(frank);
 const franks = await workout(frank);
-const frankUploads = [];
-for (let i = 0; i < 31; i += 1) {
-  frankUploads.push(uploadName(frank));
-  await upload(frank, frankUploads[i]);
-}
 const frankChecks = [];
-for (let i = 0; i < 30; i += 1) frankChecks.push(await begin(frank, franks, frankUploads[i]));
-check('checks stop at 30 in a day', /photo_check_limit/.test(await errorOf(() => begin(frank, franks, frankUploads[30]))));
+for (let i = 0; i < 30; i += 1) {
+  const name = uploadName(frank);
+  await upload(frank, name);
+  frankChecks.push(await begin(frank, franks, name));
+  await consume(name);
+}
+const frankLast = uploadName(frank);
+await upload(frank, frankLast);
+check('checks stop at 30 in a day', /photo_check_limit/.test(await errorOf(() => begin(frank, franks, frankLast))));
 // Refused, retired an hour ago and cleaned up: still counted.
 for (const c of frankChecks) {
   await publish(c.object_path);
@@ -453,11 +694,11 @@ await asService(() => db.query(`delete from storage.objects where bucket_id = 'w
 await asService(() => db.query(`select rpc_photo_cleanup_done($1)`, [frankClaimed]));
 check(
   'even once cleanup has deleted their files',
-  frankClaimed.length === 30 && /photo_check_limit/.test(await errorOf(() => begin(frank, franks, frankUploads[30]))),
+  frankClaimed.length === 30 && /photo_check_limit/.test(await errorOf(() => begin(frank, franks, frankLast))),
   frankClaimed.length,
 );
 await db.query(`update photo_checks set created_at = now() - interval '25 hours' where user_id = $1`, [frank]);
-check('and start again after', (await errorOf(() => begin(frank, franks, frankUploads[30]))) === null);
+check('and start again after', (await errorOf(() => begin(frank, franks, frankLast))) === null);
 
 // Held files, however many, don't crowd the rest out of a batch.
 const gina = await createUser(db, 'gina@example.com');
@@ -470,6 +711,30 @@ await age(ginaFree.path, '2 hours');
 check(
   'a held file never takes a place in a cleanup batch',
   (await asService(() => db.query(`select name from rpc_photo_cleanup_claim(1)`))).rows.map((r) => r.name).join() === ginaFree.path,
+);
+
+// Files already gone from Storage, however many, don't stop a batch.
+const ginaReal = await post(gina, ginas, 'refused');
+await age(ginaReal.path, '2 hours');
+const ghosts = [];
+for (let i = 0; i < 3; i += 1) {
+  const g = await post(gina, ginas, 'refused');
+  await asService(() => db.query(`delete from storage.objects where name = $1`, [g.path]));
+  await age(g.path, '9 hours');
+  ghosts.push(g.path);
+}
+check(
+  'rows of files already gone are dropped, and the batch still has a real file',
+  (await asService(() => db.query(`select name from rpc_photo_cleanup_claim(1)`))).rows.map((r) => r.name).join() ===
+    ginaReal.path && (await Promise.all(ghosts.map(fileState))).every((st) => st === null),
+);
+
+// A released hold, and what it noted, goes after 180 days.
+await db.query(`update photo_holds set released_at = now() - interval '181 days' where object_path = $1`, [ginaHeld.path]);
+await claim();
+check(
+  'a hold released 180 days ago is deleted',
+  (await db.query(`select count(*)::int as c from photo_holds where object_path = $1`, [ginaHeld.path])).rows[0].c === 0,
 );
 
 // An approval for a workout deleted meanwhile reads as gone, not approved.
@@ -504,7 +769,7 @@ check(
 const exported = (await asUser(db, alice, () => db.query(`select rpc_export_my_data() as v`))).rows[0].v;
 check(
   'your photos are in Download my data',
-  exported.workout_photos?.length === 1 && exported.workout_photos[0].object_path === second.path,
+  exported.workout_photos?.some((p) => p.object_path === second.path),
   exported.workout_photos,
 );
 check(
@@ -516,7 +781,7 @@ check(
 const daveExport = (await asUser(db, dave, () => db.query(`select rpc_export_my_data() as v`))).rows[0].v;
 check(
   "and the photos you've hidden",
-  daveExport.hidden_photos?.length === 1 && daveExport.hidden_photos[0].workout_id === done1,
+  daveExport.hidden_photos?.length === 3 && daveExport.hidden_photos.some((h) => h.workout_id === done1),
   daveExport.hidden_photos,
 );
 
@@ -531,9 +796,27 @@ check(
   (await errorOf(() =>
     db
       .query(`set role anon`)
-      .then(() => db.query(`select rpc_agree_photo_check()`))
+      .then(() => db.query(`select rpc_agree_photo_check(1, true)`))
       .finally(() => db.exec('reset role')),
   )) !== null,
+);
+
+// --- Over a draft that left data -----------------------------------------------------------------
+const sql0054 = readFileSync(join(MIGRATIONS, '0054_workout_photos.sql'), 'utf8');
+const draftDb = await freshDb({ upTo: 53 });
+await draftDb.exec(`create table photo_evidence (object_path text); insert into photo_evidence values ('x')`);
+check(
+  'the migration refuses to run over a draft that left evidence behind',
+  /0054 stopped: photo_evidence has rows/.test(await errorOf(() => draftDb.exec(sql0054))),
+);
+const draftDb2 = await freshDb({ upTo: 53 });
+await draftDb2.exec(`
+  insert into storage.buckets (id, name) values ('workout-photos', 'workout-photos');
+  insert into storage.objects (bucket_id, name) values ('workout-photos', 'someone/old.jpg');
+`);
+check(
+  'or files in the bucket nothing tracks',
+  /files from a draft/.test(await errorOf(() => draftDb2.exec(sql0054))),
 );
 
 done();

@@ -53,7 +53,9 @@ export const FeedCard = memo(function FeedCard({
   // A photo reported from this phone stays hidden, whatever the cache says.
   const { userId } = useAuth();
   const reported = useReportedPhotos(userId);
-  const photo = post.subjectType === 'workout' && reported.has(post.subjectId) ? null : (post.photo ?? null);
+  // Hidden until this account's list is read, so a cached one can't flash up.
+  const hidePhoto = post.subjectType === 'workout' && (!reported.ready || reported.ids.has(post.subjectId));
+  const photo = hidePhoto ? null : (post.photo ?? null);
   const canReport = !isMine && !!photo && !!onReportPhoto;
 
   return (

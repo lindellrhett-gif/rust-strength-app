@@ -16,6 +16,8 @@ const FRESH_MS = 60 * 60_000;
 export interface PendingPick {
   userId: string;
   workoutId: string;
+  /** The photo, once recovered after a restart, kept until the person decides. */
+  asset?: { uri: string; width: number; height: number };
 }
 
 export async function rememberPendingPick(pick: PendingPick): Promise<void> {
@@ -36,13 +38,25 @@ export async function forgetPendingPick(): Promise<void> {
   }
 }
 
+/** Keeps the recovered photo with the note, so it survives the app closing again before the person decides. */
+export async function keepRecoveredPhoto(pick: PendingPick, asset: NonNullable<PendingPick['asset']>): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  try {
+    const raw = await AsyncStorage.getItem(KEY);
+    const at = raw ? (JSON.parse(raw) as { at?: unknown }).at : undefined;
+    await AsyncStorage.setItem(KEY, JSON.stringify({ ...pick, asset, at: typeof at === 'number' ? at : Date.now() }));
+  } catch {
+    // Then it's offered this once only.
+  }
+}
+
 /** The note, if there's a fresh one. Left in place: forget it once it's been dealt with. */
 export async function peekPendingPick(now = Date.now()): Promise<PendingPick | null> {
   if (Platform.OS !== 'android') return null;
   try {
     const raw = await AsyncStorage.getItem(KEY);
     if (!raw) return null;
-    const { userId, workoutId, at } = JSON.parse(raw) as Partial<PendingPick & { at: number }>;
+    const { userId, workoutId, at, asset } = JSON.parse(raw) as Partial<PendingPick & { at: number }>;
     const fresh =
       typeof userId === 'string' && typeof workoutId === 'string' && typeof at === 'number' &&
       now - at >= 0 && now - at < FRESH_MS;
@@ -50,7 +64,11 @@ export async function peekPendingPick(now = Date.now()): Promise<PendingPick | n
       await AsyncStorage.removeItem(KEY);
       return null;
     }
-    return { userId, workoutId };
+    const kept =
+      asset && typeof asset.uri === 'string' && typeof asset.width === 'number' && typeof asset.height === 'number'
+        ? { uri: asset.uri, width: asset.width, height: asset.height }
+        : undefined;
+    return kept ? { userId, workoutId, asset: kept } : { userId, workoutId };
   } catch {
     return null;
   }

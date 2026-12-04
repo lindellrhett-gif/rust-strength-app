@@ -34,7 +34,7 @@ export const PHOTO_CATEGORIES = [
 ] as const;
 export type PhotoCategory = (typeof PHOTO_CATEGORIES)[number];
 
-export const PHOTO_CHECK_SYSTEM = `You check photos before they are shown on the friends feed of Rust Strength, a strength-training app. People add one photo to a workout they just finished, and only their accepted friends see it. Users can be as young as 13.
+export const PHOTO_CHECK_SYSTEM = `You check photos before they are shown on the friends feed of Rust Strength, a strength-training app. Adults add one photo to a workout they just finished, and only their accepted friends see it. Those friends can be as young as 13.
 
 Allow ordinary workout photos: gym selfies and mirror shots, people training or posing in normal athletic wear (shirtless lifters, sports bras, shorts and leggings are fine), muscles and progress shots in that kind of clothing, equipment, the gym, outdoor training, food, scenery, pets, friends, and screenshots of workouts.
 
@@ -86,23 +86,25 @@ export interface CheckResponse {
  */
 export function readVerdict(response: CheckResponse): PhotoVerdict {
   if (response.stop_reason === 'refusal') return { verdict: 'refused', category: 'declined' };
-  const text = response.content
-    .filter((b) => b.type === 'text')
-    .map((b) => b.text ?? '')
-    .join('')
-    .trim();
-  if (response.stop_reason !== 'end_turn' || text.length === 0) {
+  const texts = response.content.filter((b) => b.type === 'text');
+  if (response.stop_reason !== 'end_turn' || texts.length !== 1 || !texts[0].text?.trim()) {
     throw new Error(`no verdict (${response.stop_reason})`);
   }
   let parsed: unknown;
   try {
-    parsed = JSON.parse(text);
+    parsed = JSON.parse(texts[0].text.trim());
   } catch {
     throw new Error('verdict was not JSON');
   }
-  const { allowed, category } = (parsed ?? {}) as { allowed?: unknown; category?: unknown };
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new Error('verdict had the wrong shape');
+  }
+  const keys = Object.keys(parsed).sort().join();
+  const { allowed, category } = parsed as { allowed?: unknown; category?: unknown };
   const known = (PHOTO_CATEGORIES as readonly unknown[]).includes(category);
-  if (typeof allowed !== 'boolean' || !known) throw new Error('verdict had the wrong shape');
+  if (keys !== 'allowed,category' || typeof allowed !== 'boolean' || !known) {
+    throw new Error('verdict had the wrong shape');
+  }
   if (allowed && category === 'ok') return { verdict: 'approved', category: 'ok' };
   return { verdict: 'refused', category: category === 'ok' ? 'other' : (category as PhotoCategory) };
 }
@@ -133,53 +135,111 @@ export function readCheckRequest(body: unknown): CheckRequest | null {
   return { workoutId, uploadPath };
 }
 
-/** The largest side a published photo may have, as workout_photos allows. */
-export const PHOTO_CHECK_MAX_SIDE = 4096;
+/**
+ * The largest side the server decodes. The phone sends at most 1600 px, so
+ * this leaves room without letting a crafted upload use up the function's
+ * CPU time and memory (workout_photos itself allows up to 4096).
+ */
+export const PHOTO_CHECK_MAX_SIDE = 2048;
 
-/** A photo as the server publishes it: its bytes without metadata, and its real size. */
+/** A photo as the server publishes it: freshly encoded pixels, and their size. */
 export interface CleanJpeg {
   bytes: Uint8Array;
   width: number;
   height: number;
 }
 
+/** What normalizeJpeg needs from a JPEG library (jpeg-js's decode and encode). */
+export interface JpegCodec {
+  decode(
+    bytes: Uint8Array,
+    options: {
+      useTArray: true;
+      formatAsRGBA: true;
+      tolerantDecoding: false;
+      maxResolutionInMP: number;
+      maxMemoryUsageInMB: number;
+    },
+  ): { width: number; height: number; data: Uint8Array };
+  encode(image: { width: number; height: number; data: Uint8Array }, quality: number): { data: Uint8Array };
+}
+
+/** The largest picture decoded, in megapixels: 2048 × 2048 and no more. */
+const MAX_MEGAPIXELS = (PHOTO_CHECK_MAX_SIDE * PHOTO_CHECK_MAX_SIDE) / 1_000_000;
+/**
+ * What the decoder may use. A 2048 × 2048 picture is 16 MB as RGBA, but
+ * jpeg-js counts its working buffers too: about 77 MB at that size.
+ * Decoding and encoding one takes about 0.8 s in Node.
+ */
+const MAX_DECODE_MB = 128;
+/** The quality the server encodes at, close to the phone's 80%. */
+export const PHOTO_ENCODE_QUALITY = 82;
+
 // Markers that stand alone, with no length after them.
 const STANDALONE = new Set([0x01, 0xd0, 0xd1, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7]);
 // Start-of-frame markers, which carry the size (not DHT C4, JPG C8 or DAC CC).
 const SOF = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf]);
-const ICC = [0x49, 0x43, 0x43, 0x5f, 0x50, 0x52, 0x4f, 0x46, 0x49, 0x4c, 0x45, 0x00]; // "ICC_PROFILE\0"
+// The frames jpeg-js decodes: baseline, extended and progressive Huffman.
+const DECODABLE_SOF = new Set([0xc0, 0xc1, 0xc2]);
 
-/** Whether an APPn or comment segment is dropped: everything but JFIF (APP0), colour profiles (APP2 ICC) and Adobe (APP14). */
-function dropSegment(marker: number, bytes: Uint8Array, start: number, length: number): boolean {
-  if (marker === 0xfe) return true; // comment
-  if (marker < 0xe0 || marker > 0xef) return false;
-  if (marker === 0xe0 || marker === 0xee) return false;
-  if (marker === 0xe2 && length >= 2 + ICC.length) {
-    return !ICC.every((b, k) => bytes[start + 4 + k] === b);
+/** What inspectJpeg reads from a file's structure, without decoding it. */
+export interface JpegLayout {
+  width: number;
+  height: number;
+  /** The EXIF orientation (1 to 8), or 1 if there's none. */
+  orientation: number;
+}
+
+/** The EXIF orientation in an APP1 segment, or null if it has none. */
+function readOrientation(bytes: Uint8Array, start: number, length: number): number | null {
+  // "Exif\0\0", then a TIFF header.
+  const exif = start + 4;
+  const end = start + 2 + length;
+  if (end - exif < 14) return null;
+  const tag = [0x45, 0x78, 0x69, 0x66, 0x00, 0x00];
+  if (!tag.every((b, k) => bytes[exif + k] === b)) return null;
+  const tiff = exif + 6;
+  const little = bytes[tiff] === 0x49 && bytes[tiff + 1] === 0x49;
+  const big = bytes[tiff] === 0x4d && bytes[tiff + 1] === 0x4d;
+  if (!little && !big) return null;
+  const u16 = (at: number) => (little ? bytes[at] | (bytes[at + 1] << 8) : (bytes[at] << 8) | bytes[at + 1]);
+  const u32 = (at: number) =>
+    little
+      ? (bytes[at] | (bytes[at + 1] << 8) | (bytes[at + 2] << 16) | (bytes[at + 3] << 24)) >>> 0
+      : ((bytes[at] << 24) | (bytes[at + 1] << 16) | (bytes[at + 2] << 8) | bytes[at + 3]) >>> 0;
+  const ifd = tiff + u32(tiff + 4);
+  if (ifd + 2 > end) return null;
+  const count = u16(ifd);
+  for (let k = 0; k < count; k += 1) {
+    const entry = ifd + 2 + k * 12;
+    if (entry + 12 > end) return null;
+    if (u16(entry) === 0x0112) {
+      const value = u16(entry + 8);
+      return value >= 1 && value <= 8 ? value : null;
+    }
   }
-  return true;
+  return null;
 }
 
 /**
- * The photo with its metadata taken out (EXIF and its location and camera
- * details, XMP, IPTC, comments, anything after the end of the image), and
- * its size read from the image itself. The pixels are copied untouched, so
- * nothing is decoded here. Null if it isn't a well-formed JPEG, or its size
- * is out of range. The phone already re-encodes the photo without
- * metadata; this makes the server not depend on that.
+ * The size and orientation of a JPEG, from its structure: exactly one
+ * frame header of a kind the decoder handles, at least one scan, and an end
+ * of image, with every segment inside the file. Null if it isn't one, or
+ * its size is out of range. Nothing is decoded here.
  */
-export function cleanJpeg(input: Uint8Array): CleanJpeg | null {
+export function inspectJpeg(input: Uint8Array): JpegLayout | null {
   if (input.length < 4 || input[0] !== 0xff || input[1] !== 0xd8) return null;
-  const out: Uint8Array[] = [input.subarray(0, 2)];
   let width = 0;
   let height = 0;
+  let frames = 0;
+  let scans = 0;
+  let orientation: number | null = null;
   let i = 2;
   let inScan = false;
   while (i < input.length) {
     if (inScan) {
       // Entropy-coded data runs until a marker that isn't a stuffed byte
       // (FF00) or a restart (FFD0 to FFD7).
-      const from = i;
       while (i < input.length) {
         if (input[i] === 0xff && i + 1 < input.length) {
           const next = input[i + 1];
@@ -191,7 +251,6 @@ export function cleanJpeg(input: Uint8Array): CleanJpeg | null {
         }
         i += 1;
       }
-      out.push(input.subarray(from, i));
       inScan = false;
       continue;
     }
@@ -203,37 +262,111 @@ export function cleanJpeg(input: Uint8Array): CleanJpeg | null {
     const start = i - 1;
     i += 1;
     if (marker === 0xd9) {
-      out.push(new Uint8Array([0xff, 0xd9]));
+      if (frames !== 1 || scans === 0) return null;
       if (!(width > 0 && height > 0)) return null;
       if (width > PHOTO_CHECK_MAX_SIDE || height > PHOTO_CHECK_MAX_SIDE) return null;
-      const length = out.reduce((n, part) => n + part.length, 0);
-      const bytes = new Uint8Array(length);
-      let at = 0;
-      for (const part of out) {
-        bytes.set(part, at);
-        at += part.length;
-      }
-      return { bytes, width, height };
+      return { width, height, orientation: orientation ?? 1 };
     }
-    if (STANDALONE.has(marker)) {
-      out.push(new Uint8Array([0xff, marker]));
-      continue;
-    }
+    if (STANDALONE.has(marker)) continue;
     if (i + 1 >= input.length) return null;
     const length = (input[i] << 8) | input[i + 1];
     if (length < 2 || i + length > input.length) return null;
     if (SOF.has(marker)) {
-      if (length < 7) return null;
+      if (!DECODABLE_SOF.has(marker) || length < 7) return null;
+      frames += 1;
       height = (input[i + 3] << 8) | input[i + 4];
       width = (input[i + 5] << 8) | input[i + 6];
     }
-    if (!dropSegment(marker, input, start, length)) {
-      out.push(new Uint8Array([0xff, marker]), input.subarray(i, i + length));
-    }
+    if (marker === 0xe1 && orientation === null) orientation = readOrientation(input, start, length);
     i += length;
-    if (marker === 0xda) inScan = true;
+    if (marker === 0xda) {
+      if (frames !== 1) return null; // a scan before its frame
+      scans += 1;
+      inScan = true;
+    }
   }
   return null; // no end of image
+}
+
+/** The pixels turned the way EXIF says the picture should be seen. */
+export function orientPixels(
+  image: { width: number; height: number; data: Uint8Array },
+  orientation: number,
+): { width: number; height: number; data: Uint8Array } {
+  if (orientation <= 1 || orientation > 8) return image;
+  const { width: w, height: h, data } = image;
+  const swap = orientation >= 5;
+  const ow = swap ? h : w;
+  const oh = swap ? w : h;
+  const out = new Uint8Array(ow * oh * 4);
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      let nx: number;
+      let ny: number;
+      switch (orientation) {
+        case 2: nx = w - 1 - x; ny = y; break;
+        case 3: nx = w - 1 - x; ny = h - 1 - y; break;
+        case 4: nx = x; ny = h - 1 - y; break;
+        case 5: nx = y; ny = x; break;
+        case 6: nx = h - 1 - y; ny = x; break;
+        case 7: nx = h - 1 - y; ny = w - 1 - x; break;
+        default: nx = y; ny = w - 1 - x; break; // 8
+      }
+      const from = (y * w + x) * 4;
+      const to = (ny * ow + nx) * 4;
+      out[to] = data[from];
+      out[to + 1] = data[from + 1];
+      out[to + 2] = data[from + 2];
+      out[to + 3] = 255;
+    }
+  }
+  return { width: ow, height: oh, data: out };
+}
+
+/**
+ * The photo as the server publishes it: decoded with limits on size and
+ * memory, turned upright, and encoded afresh from its pixels. Nothing of
+ * the original file survives but the picture: no metadata, thumbnails,
+ * colour profiles, comments or second images. Null if it isn't a JPEG the
+ * server can read, or is too big. The same bytes go to Storage and to
+ * Claude.
+ */
+export function normalizeJpeg(input: Uint8Array, codec: JpegCodec): CleanJpeg | null {
+  if (input.length > PHOTO_CHECK_MAX_BYTES) return null;
+  const layout = inspectJpeg(input);
+  if (!layout) return null;
+  let decoded: { width: number; height: number; data: Uint8Array };
+  try {
+    decoded = codec.decode(input, {
+      useTArray: true,
+      formatAsRGBA: true,
+      tolerantDecoding: false,
+      maxResolutionInMP: MAX_MEGAPIXELS,
+      maxMemoryUsageInMB: MAX_DECODE_MB,
+    });
+  } catch {
+    return null;
+  }
+  if (decoded.width !== layout.width || decoded.height !== layout.height) return null;
+  if (decoded.data.length !== decoded.width * decoded.height * 4) return null;
+  // Only the pixels go to the encoder: jpeg-js would otherwise write back
+  // the EXIF it read (exifBuffer).
+  const upright = orientPixels(
+    { width: decoded.width, height: decoded.height, data: decoded.data },
+    layout.orientation,
+  );
+  let encoded: Uint8Array;
+  try {
+    encoded = new Uint8Array(
+      codec.encode({ width: upright.width, height: upright.height, data: upright.data }, PHOTO_ENCODE_QUALITY).data,
+    );
+  } catch {
+    return null;
+  }
+  if (encoded.length > PHOTO_CHECK_MAX_BYTES) return null;
+  const check = inspectJpeg(encoded);
+  if (!check || check.width !== upright.width || check.height !== upright.height) return null;
+  return { bytes: encoded, width: upright.width, height: upright.height };
 }
 
 /** What the app shows for each answer. Kept here so the tests see them. */
@@ -244,6 +377,8 @@ export const CHECK_MESSAGES = {
   failed: 'Couldn’t check the photo just now. Try again in a minute.',
   notFound: 'Couldn’t find that photo. Try adding it again.',
   notSetUp: 'Photo checks aren’t set up yet.',
-  consent: 'Agree to the photo check first, then add the photo again.',
+  consent: 'Workout photos are for people 18 and over. Confirm your age and agree to the photo check, then add the photo again.',
+  superseded: 'You changed or removed this workout’s photo since, so this one wasn’t added.',
+  closed: 'This photo wasn’t added. If you have a question, email support@bluestemsoftware.com.',
   unreadable: 'Couldn’t read that photo. Try another one.',
 } as const;

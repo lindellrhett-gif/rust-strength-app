@@ -9,8 +9,12 @@
  *    (rpc_photo_cleanup_done). A claim whose delete fails is tried again an
  *    hour later.
  *  - Upload leftovers (workout-photo-uploads) a day old
- *    (rpc_photo_upload_cleanup_batch). A file that fails is skipped for the
- *    rest of the run and tried again next time.
+ *    (rpc_photo_upload_cleanup_batch), even if the step above failed. A
+ *    file that fails is skipped for the rest of the run and tried again
+ *    next time.
+ *  - Evidence copies (workout-photo-evidence) of cases staff have released
+ *    (rpc_photo_case_cleanup_batch), after which the case keeps only its
+ *    dates and report number.
  *
  * Run on a schedule (Supabase dashboard > Integrations > Cron, hourly), as a
  * POST with the header `x-cleanup-secret: <PHOTO_CLEANUP_SECRET>`. Says how
@@ -25,6 +29,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const PUBLISHED = 'workout-photos';
 const UPLOADS = 'workout-photo-uploads';
+const EVIDENCE = 'workout-photo-evidence';
 const BATCH = 100;
 const MAX_BATCHES = 20;
 
@@ -65,13 +70,17 @@ Deno.serve(async (req) => {
 
   let deleted = 0;
   let failed = 0;
+  const problems: string[] = [];
 
-  // Published files: claim, delete, then drop the rows.
+  // Published files: claim, delete, then drop the rows. The claim prunes
+  // rows whose files are already gone and returns only files to delete, so
+  // an empty answer means nothing is left.
   for (let round = 0; round < MAX_BATCHES; round += 1) {
     const { data, error } = await admin.rpc('rpc_photo_cleanup_claim', { p_limit: BATCH });
     if (error) {
       console.error(`photo-cleanup: couldn't claim files: ${error.message}`);
-      return reply(500, { deleted, failed, message: 'claim failed' });
+      problems.push('claim failed');
+      break;
     }
     const names = ((data ?? []) as { name: string }[]).map((r) => r.name);
     if (names.length === 0) break;
@@ -88,13 +97,14 @@ Deno.serve(async (req) => {
     // next batch is new ones.
   }
 
-  // Upload leftovers.
+  // Upload leftovers, whatever happened above.
   const skip: string[] = [];
   for (let round = 0; round < MAX_BATCHES; round += 1) {
     const { data, error } = await admin.rpc('rpc_photo_upload_cleanup_batch', { p_limit: BATCH, p_skip: skip });
     if (error) {
       console.error(`photo-cleanup: couldn't list uploads: ${error.message}`);
-      return reply(500, { deleted, failed: failed + skip.length, message: 'list failed' });
+      problems.push('upload list failed');
+      break;
     }
     const names = ((data ?? []) as { name: string }[]).map((r) => r.name);
     if (names.length === 0) break;
@@ -104,6 +114,33 @@ Deno.serve(async (req) => {
   }
   failed += skip.length;
 
+  // Evidence copies of cases staff have released.
+  const { data: released, error: releasedError } = await admin.rpc('rpc_photo_case_cleanup_batch', {
+    p_limit: BATCH,
+  });
+  if (releasedError) {
+    console.error(`photo-cleanup: couldn't list released cases: ${releasedError.message}`);
+    problems.push('case list failed');
+  } else {
+    const names = ((released ?? []) as { name: string }[]).map((r) => r.name);
+    if (names.length > 0) {
+      const gone = await remove(EVIDENCE, names);
+      deleted += gone.size;
+      // All of them, not just the ones removed now: a copy already gone (an
+      // earlier run whose note failed, or deleted by hand) is noted too. The
+      // database only notes cases whose copy is really gone.
+      const { data: noted, error: doneError } = await admin.rpc('rpc_photo_case_cleanup_done', { p_names: names });
+      if (doneError) {
+        console.error(`photo-cleanup: couldn't note released cases: ${doneError.message}`);
+        problems.push('case note failed');
+        failed += names.length - gone.size;
+      } else {
+        failed += names.length - Math.max(gone.size, (noted as number | null) ?? 0);
+      }
+    }
+  }
+
   if (failed > 0) console.error(`photo-cleanup: ${failed} files not deleted`);
+  if (problems.length > 0) return reply(500, { deleted, failed, message: problems.join('; ') });
   return reply(200, { deleted, failed });
 });

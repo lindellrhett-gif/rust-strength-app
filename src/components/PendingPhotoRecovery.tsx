@@ -1,9 +1,9 @@
 import * as ImagePicker from 'expo-image-picker';
-import { useEffect, useRef } from 'react';
-import { Alert, Platform } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, AppState, Platform } from 'react-native';
 
 import { PHOTO_CHECK_NOTICE, usePhotoCheckConsent, useSetWorkoutPhoto } from '@/data/workoutPhotos';
-import { forgetPendingPick, peekPendingPick } from '@/lib/pendingPhotoPick';
+import { forgetPendingPick, keepRecoveredPhoto, peekPendingPick, type PendingPick } from '@/lib/pendingPhotoPick';
 import { useAuth } from '@/providers/AuthProvider';
 import { useConsentGate } from '@/providers/ConsentGateProvider';
 
@@ -11,7 +11,12 @@ import { useConsentGate } from '@/providers/ConsentGateProvider';
  * Android only: if the app was closed while the camera or photo picker was
  * open, offers to add the photo that was taken or picked to the workout it
  * was for (src/lib/pendingPhotoPick.ts). Waits until the app is open past
- * the consent screen. Renders nothing.
+ * the consent screen. The recovered photo is kept with the note until the
+ * person decides: Not now forgets it, and so do saying they're under 18,
+ * cancelling the consent, and handing it to the check. Anything else (the
+ * app closing, reading the Privacy Policy, no connection) offers it again
+ * when the app next comes to the front, while the note is under an hour
+ * old. Renders nothing.
  */
 export function PendingPhotoRecovery() {
   const { userId } = useAuth();
@@ -19,55 +24,97 @@ export function PendingPhotoRecovery() {
   const setPhoto = useSetWorkoutPhoto();
   const askConsent = usePhotoCheckConsent();
   const { mutate } = setPhoto;
-  const checked = useRef<string | null>(null);
+  const busy = useRef(false);
+  // A look skipped while another was running, to run once that one ends.
+  const missed = useRef(false);
+  const currentUser = useRef(userId);
+  useEffect(() => {
+    currentUser.current = userId;
+  }, [userId]);
+  // Bumped when the app comes back to the front, to look again.
+  const [wake, setWake] = useState(0);
 
   useEffect(() => {
-    if (Platform.OS !== 'android' || !userId || gate !== 'open' || checked.current === userId) return;
-    checked.current = userId;
+    if (Platform.OS !== 'android') return;
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'active') setWake((n) => n + 1);
+    });
+    return () => sub.remove();
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !userId || gate !== 'open') return;
+    if (busy.current) {
+      missed.current = true;
+      return;
+    }
+    busy.current = true;
+    const stillHere = () => currentUser.current === userId;
     void (async () => {
-      const pick = await peekPendingPick();
-      if (!pick) return;
-      if (pick.userId !== userId) {
+      try {
+        const pick = await peekPendingPick();
+        if (!pick || !stillHere()) return;
+        if (pick.userId !== userId) {
+          await forgetPendingPick();
+          return;
+        }
+        let asset: PendingPick['asset'] = pick.asset;
+        if (!asset) {
+          const result = await ImagePicker.getPendingResultAsync().catch(() => undefined);
+          // Couldn't ask: keep the note and look again next time the app
+          // comes to the front (it lapses after an hour).
+          if (result === undefined || !stillHere()) return;
+          if (!result || 'code' in result || result.canceled || !result.assets?.[0]) {
+            await forgetPendingPick();
+            return;
+          }
+          const first = result.assets[0];
+          asset = { uri: first.uri, width: first.width, height: first.height };
+          await keepRecoveredPhoto(pick, asset);
+        }
+        const photo = asset;
+        const choice = await new Promise<'add' | 'not_now' | 'later'>((resolve) =>
+          Alert.alert(
+            'Add the photo you chose?',
+            `The app closed while you were adding a photo to a workout. ${PHOTO_CHECK_NOTICE}`,
+            [
+              { text: 'Not now', style: 'cancel', onPress: () => resolve('not_now') },
+              { text: 'Add photo', onPress: () => resolve('add') },
+            ],
+            { cancelable: true, onDismiss: () => resolve('later') },
+          ),
+        );
+        if (choice === 'not_now') {
+          await forgetPendingPick();
+          return;
+        }
+        if (choice !== 'add' || !stillHere()) return;
+        // Agreed before the picker opened; asked again if not. Under 18 or
+        // Cancel forgets the photo; the Privacy Policy or an error keeps it
+        // for next time.
+        const answer = await askConsent().catch(() => 'error' as const);
+        if (answer === 'under_18' || answer === 'declined') {
+          await forgetPendingPick();
+          return;
+        }
+        if (answer !== 'agreed' || !stillHere()) return;
         await forgetPendingPick();
-        return;
-      }
-      const result = await ImagePicker.getPendingResultAsync().catch(() => undefined);
-      // Couldn't ask: keep the note for the next launch (it lapses after an hour).
-      if (result === undefined) return;
-      await forgetPendingPick();
-      if (!result || 'code' in result || result.canceled) return;
-      const asset = result.assets?.[0];
-      if (!asset) return;
-      Alert.alert(
-        'Add the photo you chose?',
-        `The app closed while you were adding a photo to a workout. ${PHOTO_CHECK_NOTICE}`,
-        [
-          { text: 'Not now', style: 'cancel' },
+        mutate(
+          { workoutId: pick.workoutId, photo },
           {
-            text: 'Add photo',
-            onPress: () =>
-              void (async () => {
-                // Agreed before the picker opened; asked again if not.
-                const agreed = await askConsent().catch(() => false);
-                if (!agreed) return;
-                mutate(
-                  {
-                    workoutId: pick.workoutId,
-                    photo: { uri: asset.uri, width: asset.width, height: asset.height },
-                  },
-                  {
-                    onSuccess: () => Alert.alert('Photo added', 'It’s on your workout now.'),
-                    onError: (e) =>
-                      Alert.alert('Couldn’t add the photo', e instanceof Error ? e.message : 'Please try again.'),
-                  },
-                );
-              })(),
+            onSuccess: () => Alert.alert('Photo added', 'It’s on your workout now.'),
+            onError: (e) => Alert.alert('Couldn’t add the photo', e instanceof Error ? e.message : 'Please try again.'),
           },
-        ],
-        { cancelable: true },
-      );
+        );
+      } finally {
+        busy.current = false;
+        if (missed.current) {
+          missed.current = false;
+          setWake((n) => n + 1);
+        }
+      }
     })();
-  }, [userId, gate, mutate, askConsent]);
+  }, [userId, gate, mutate, askConsent, wake]);
 
   return null;
 }

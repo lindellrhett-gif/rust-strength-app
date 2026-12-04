@@ -46,6 +46,10 @@ below describes the code as first found. Since then:
   - whether to name the accountable person;
   - the other actions below not listed here.
 
+**Workout photos (December 4, 2026).** The update after 1.3 adds photos:
+adults post, friends 13 and up see them. Section 11 is the reassessment
+draft. It isn't approved, and sections 1 to 10 haven't been changed yet.
+
 **Reassess** at least once a year, before any of the changes in section 9, and
 after any serious incident.
 
@@ -578,6 +582,70 @@ done and what it found, and of the measures taken.
   NCA) is in force; **not checked**.
 - Whether the US reporting duty to NCMEC applies to this app.
 - Whether body stigma and depression content have been designated by law.
+
+## 11. Workout photos: reassessment draft (December 4, 2026)
+
+**Draft, not yet approved and not reviewed by a lawyer.** Written for the
+update after 1.3 (migration `0054`, `store/WORKOUT_PHOTOS.md`). Sections 1 to
+10 above still describe a text-only service. Before photos go on in the UK,
+fold this into them, update the records of processing, and sign section 9.
+
+**What changes.** Adults who say they are 18 or older can add one photo to a
+finished workout. Only accepted friends who can see that workout see it,
+and those friends can be 13 to 17 (Rhett, December 4: "Adults post, everyone
+sees"). Under-18s can't add photos; the server refuses an upload or a check
+without the 18+ answer. Every photo is decoded and re-encoded (no hidden
+metadata or thumbnails) and checked by Claude before anyone sees it; one
+that fails is never shown. There is a Report photo action, a staff
+escalation path that takes a photo down at once and keeps an evidence copy,
+and a CSAM procedure (`legal/MODERATION.md`). Still no messages, comments,
+public posts, recommendations or reach beyond accepted friends.
+
+**Illegal content (section 3), the kinds that photos change.** The rest
+are unchanged.
+
+| # | Kind | Was | Proposed | Why |
+|---|---|---|---|---|
+| 2a | CSEA: grooming | Low | Low | No messaging still. Children can't post photos, so an adult can't collect images from a child here. An adult's photo can carry a handle or a message aimed at a child friend; the check and Report cover that, the friendship still needs the child's acceptance. |
+| 2b | CSEA: abuse material | Low | **Low, with conditions** | Images can now be uploaded. Uploads are limited to self-declared adults, shown only to accepted friends, checked before posting (anything sexualised with someone who may be under 18 is refused and held for staff), reportable, and escalated with an evidence copy and a report to NCMEC. No hash matching (Ofcom's measure for services at higher risk of image-based CSAM or file-sharing services, **not checked** whether it applies to a service this size). Conditions: NCMEC registration and legal review of the procedure before launch. |
+| 6 | Intimate image abuse | Negligible | Low | A photo of someone else could be posted to friends. Nudity and sexual content are refused by the check; reported photos come down. |
+| 7 | Extreme pornography | Negligible | Low | Images exist now; sexual content is refused before posting. |
+| 14 | Weapons | Negligible | Low | A threatening weapon photo is refused by the check. No marketplace or messages to arrange a sale. |
+| 17 | Animal cruelty | Negligible | Low | Images exist now; violence and gore are refused. |
+| 18 | Cyberflashing | Negligible | Low | A photo reaches friends' feeds, not a chosen person, and nudity is refused before anyone sees it. |
+| - | Other | Low | Low | Flashing images: the photo is a still JPEG. |
+
+**Result:** still **low** on every kind, if the conditions under 2b are
+met. Re-check against Ofcom's current codes, especially hash matching and
+the measures for services that allow images.
+
+**Children's access (section 4):** unchanged, likely to be accessed by
+children. Adults-only posting doesn't change who can use the app or see
+the feed.
+
+**Children's risk (section 5), the kinds that photos change.** Children can
+now see images posted by adult friends.
+
+| Kind | Was | Proposed | Why |
+|---|---|---|---|
+| Pornography | Negligible | Low | Images exist now. The check refuses nudity and sexual content before anyone sees it and is told the viewers can be 13. |
+| Violent content | Low | Low | Violence, gore and serious injury are refused. |
+| Self-harm, suicide | Low | Low | Self-harm and content encouraging extreme weight loss are refused. |
+| Eating disorders | Low | Low, **watch** | Physique and progress shots in gym clothing are allowed by design, and a teen will see adult friends' bodies. Pro-anorexia or extreme weight-loss content is refused, but ordinary physique photos can still feed comparison. Review the first reports and consider a setting to hide friends' photos. |
+| Body stigma | Low | Low, **watch** | As eating disorders. Mocking someone's body in a photo is refused as harassment and reportable. |
+| Harmful substances | Low | Low | Drug use and injecting anything, steroids included, are refused. |
+| Bullying | Low | Low | An adult could post a photo of a teen to mock them. Refused if demeaning; Report and Block apply. Teens can't post, so photos of classmates by classmates don't arise. |
+
+**Measures to add to section 6:** the automatic check before posting (so the
+"No automated moderation" line goes), Report photo, staff escalation with
+evidence preservation, adults-only posting, and the Terms photo rules.
+Section 6's "Few risky features" row loses "images".
+
+**Actions before the UK storefront shows photos:** NCMEC registration and
+legal review (`store/WORKOUT_PHOTOS.md`, step 1); the Terms and Privacy
+updates (steps 5 to 7); re-read Ofcom's guidance on image-based CSAM
+measures; update `legal/RECORDS_OF_PROCESSING.md`; add a row to section 9's
+table and sign it.
 
 ## Sources
 

@@ -8,6 +8,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 
 import {
   PHOTO_BUCKET,
+  PHOTO_CHECK_NOTICE_VERSION,
   PHOTO_LINK_SECONDS,
   PHOTO_MAX_BYTES,
   PHOTO_QUALITY,
@@ -116,14 +117,63 @@ function requireOnline(): void {
 }
 
 /** What the photo-check function answers (supabase/functions/photo-check). */
-type CheckStatus = 'approved' | 'refused' | 'consent' | 'limit' | 'not_found' | 'failed' | 'error';
-const CLEAR_ANSWERS: ReadonlySet<CheckStatus> = new Set(['refused', 'consent', 'limit', 'not_found', 'failed']);
+type CheckStatus =
+  | 'approved'
+  | 'refused'
+  | 'consent'
+  | 'limit'
+  | 'not_found'
+  | 'superseded'
+  | 'closed'
+  | 'failed'
+  | 'error';
+/** Answers the function gives with a message to show, on a 2xx or 4xx. */
+const CLEAR_ANSWERS: ReadonlySet<CheckStatus> = new Set([
+  'refused',
+  'consent',
+  'limit',
+  'not_found',
+  'superseded',
+  'closed',
+]);
 
-/** Shown when the check said no but its message was lost with the answer. */
+/** For when the answer was lost and the server's record of the check says how it went. */
 const REFUSED_FALLBACK =
-  'This photo can’t be posted. Our automatic check found it may break the photo rules in our Terms.';
+  'This photo can’t be posted. Our automatic check found it may break the photo rules in our Terms. If you think it got this wrong, email support@bluestemsoftware.com.';
 const SAVE_FAILED = 'Couldn’t save the photo. Please try again.';
+const CHECK_FAILED = 'Couldn’t check the photo just now. Try again in a minute.';
 const WORKOUT_GONE = 'That workout isn’t there any more, so the photo wasn’t added.';
+const SUPERSEDED = 'You changed or removed this workout’s photo since, so this one wasn’t added.';
+const STILL_CHECKING = 'This photo is still being checked. It will show on the workout if it passes.';
+const CLOSED = 'This photo wasn’t added. If you have a question, email support@bluestemsoftware.com.';
+/** The uploads bucket turned it away: too many waiting, or consent the server no longer accepts. */
+const UPLOAD_REFUSED =
+  'Couldn’t upload the photo. If several of your photos are still being checked, try again in a little while. If this keeps happening, update the app.';
+const UPLOAD_FAILED = 'Couldn’t upload the photo. Check your connection and try again.';
+const APP_OUTDATED = 'This version of the app is out of date for photos. Update it, then add the photo again.';
+
+/** Storage's answer when a policy turned the upload away (403, row-level security). */
+function uploadRefused(error: unknown): boolean {
+  const e = error as { status?: unknown; statusCode?: unknown; message?: unknown } | null;
+  if (e?.status === 403 || e?.statusCode === '403' || e?.statusCode === 403) return true;
+  return typeof e?.message === 'string' && /row-level security|unauthorized/i.test(e.message);
+}
+
+/** How long the app keeps asking about a check whose answer was lost. */
+const STATUS_TRIES = 8;
+const STATUS_GAP_MS = 2500;
+
+/** The server's record of an upload's check, asked a few times while it's still running. */
+async function waitForOutcome(path: string): Promise<string | null | undefined> {
+  let last: string | null | undefined;
+  for (let i = 0; i < STATUS_TRIES; i += 1) {
+    const { data, error } = await supabase.rpc('rpc_photo_check_status', { p_upload_path: path });
+    last = error ? undefined : (data as string | null);
+    if (last !== undefined && last !== 'checking') return last;
+    await new Promise((r) => setTimeout(r, STATUS_GAP_MS));
+  }
+  return last;
+}
 
 /**
  * Put a photo on a finished workout, replacing any there.
@@ -163,7 +213,12 @@ export async function setWorkoutPhoto(
   const upload = await supabase.storage
     .from(PHOTO_UPLOAD_BUCKET)
     .upload(path, bytes, { contentType: 'image/jpeg', upsert: false });
-  if (upload.error) throw new Error('Couldn’t upload the photo. Check your connection and try again.');
+  if (upload.error) {
+    if (!uploadRefused(upload.error)) throw new Error(UPLOAD_FAILED);
+    // The server may hold newer consent rules than this phone knows.
+    void client.invalidateQueries({ queryKey: qk.profile });
+    throw new Error(UPLOAD_REFUSED);
+  }
 
   const { data, error } = await supabase.functions.invoke('photo-check', {
     body: { workoutId, uploadPath: path },
@@ -180,17 +235,26 @@ export async function setWorkoutPhoto(
   }
 
   if (httpStatus === 200 && status === 'approved') return;
-  // A clear answer from the function itself: say why.
-  if (status && CLEAR_ANSWERS.has(status) && httpStatus > 0 && message) throw new Error(message);
+  // A clear answer from the function itself, never a server error: say why.
+  const answered = httpStatus >= 200 && httpStatus < 500;
+  if (answered && status && CLEAR_ANSWERS.has(status) && message) throw new Error(message);
   if (httpStatus >= 400 && httpStatus < 500 && status === 'error' && message) throw new Error(message);
 
-  // No answer, a server error, or something the function didn't say (a
-  // gateway, say): the check may have finished with only its answer lost.
-  // Ask the server how this upload's check went.
-  const { data: verdict } = await supabase.rpc('rpc_photo_check_status', { p_upload_path: path });
-  if (verdict === 'approved') return;
-  if (verdict === 'refused') throw new Error(REFUSED_FALLBACK);
-  if (verdict === 'gone') throw new Error(WORKOUT_GONE);
+  // No answer, any server error, or something the function didn't say (a
+  // gateway, say): the check may still be running, or have finished with
+  // only its answer lost. Ask the server how this upload's check went.
+  const outcome = await waitForOutcome(path);
+  if (outcome === 'approved') return;
+  if (outcome === 'refused') throw new Error(REFUSED_FALLBACK);
+  if (outcome === 'gone') throw new Error(WORKOUT_GONE);
+  if (outcome === 'superseded') throw new Error(SUPERSEDED);
+  if (outcome === 'closed') throw new Error(CLOSED);
+  if (outcome === 'failed') throw new Error(CHECK_FAILED);
+  if (outcome === 'checking') {
+    // Look again in a minute, in case it passes.
+    setTimeout(() => refreshPhoto(client, workoutId), 60_000);
+    throw new Error(STILL_CHECKING);
+  }
   throw new Error(SAVE_FAILED);
 }
 
@@ -305,41 +369,81 @@ export function useReportPhotoPrompt(): (post: FeedPost) => void {
 
 /** The words shown before the first photo, as Apple guideline 5.1.2 asks. Also in the Privacy Policy. */
 export const PHOTO_CHECK_NOTICE =
-  'Rust Strength sends each workout photo you add to Anthropic, an AI company, for an automatic safety check before it’s added to your workout. This happens even when workout sharing is off. Anthropic only uses it for the check. You can choose not to add photos.';
+  'Rust Strength sends each workout photo you add to Anthropic, an AI company, for an automatic safety check before it’s added to your workout. This happens even when workout sharing is off. We send the photo without your account details, and Anthropic processes it for us as our Privacy Policy describes. You can choose not to add photos.';
+
+/** Whether this profile can add photos: said they're 18 or older, and agreed to the current notice. */
+export function photoCheckReady(profile: Profile | undefined): boolean {
+  return Boolean(
+    profile?.photo_check_agreed_at &&
+      profile.photo_adult_at &&
+      (profile.photo_check_notice ?? 0) >= PHOTO_CHECK_NOTICE_VERSION,
+  );
+}
+
+const ask = (title: string, message: string, buttons: { text: string; value: 'yes' | 'no' | 'policy'; cancel?: boolean }[]) =>
+  new Promise<'yes' | 'no' | 'policy'>((resolve) => {
+    Alert.alert(
+      title,
+      message,
+      buttons.map((b) => ({ text: b.text, style: b.cancel ? 'cancel' : 'default', onPress: () => resolve(b.value) })),
+      { cancelable: true, onDismiss: () => resolve('no') },
+    );
+  });
 
 /**
- * Before the first photo: whether the person has agreed to the check, and
- * if not, asks them (Agree and continue, Privacy Policy, Cancel). Resolves
- * true once they've agreed, now or before. Recorded on the server, which
- * refuses a check without it.
+ * Before the first photo: workout photos are for people 18 and over, and
+ * each photo goes to Anthropic for the check. Asks both, unless already
+ * answered (Rhett, December 4, 2026). Resolves 'agreed' once the person
+ * has said they're 18 or older and agreed, now or before; 'under_18',
+ * 'declined', or 'policy' (went to read the Privacy Policy) otherwise.
+ * Recorded on the server, which refuses an upload or a check without it.
  */
-export function usePhotoCheckConsent(): () => Promise<boolean> {
+export type PhotoConsentAnswer = 'agreed' | 'under_18' | 'declined' | 'policy';
+
+export function usePhotoCheckConsent(): () => Promise<PhotoConsentAnswer> {
   const client = useQueryClient();
-  return useCallback(async () => {
+  return useCallback(async (): Promise<PhotoConsentAnswer> => {
     const profile = client.getQueryData<Profile>(qk.profile);
-    if (profile?.photo_check_agreed_at) return true;
-    const agreed = await new Promise<boolean>((resolve) => {
-      Alert.alert(
-        'Photos are checked by Anthropic',
-        PHOTO_CHECK_NOTICE,
-        [
-          { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
-          {
-            text: 'Privacy Policy',
-            onPress: () => {
-              resolve(false);
-              router.push('/legal/privacy');
-            },
-          },
-          { text: 'Agree and continue', onPress: () => resolve(true) },
-        ],
-        { cancelable: true, onDismiss: () => resolve(false) },
-      );
+    if (photoCheckReady(profile)) return 'agreed';
+    if (!profile?.photo_adult_at) {
+      const age = await ask('Workout photos are for adults', 'Only people 18 or older can add photos to workouts. Are you 18 or older?', [
+        { text: 'I’m under 18', value: 'no', cancel: true },
+        { text: 'I’m 18 or older', value: 'yes' },
+      ]);
+      if (age !== 'yes') {
+        Alert.alert('Photos are for 18 and over', 'Everything else in Rust Strength works the same.');
+        return 'under_18';
+      }
+    }
+    const agreed = await ask('Photos are checked by Anthropic', PHOTO_CHECK_NOTICE, [
+      { text: 'Cancel', value: 'no', cancel: true },
+      { text: 'Privacy Policy', value: 'policy' },
+      { text: 'Agree and continue', value: 'yes' },
+    ]);
+    if (agreed === 'policy') {
+      router.push('/legal/privacy');
+      return 'policy';
+    }
+    if (agreed !== 'yes') return 'declined';
+    const { data, error } = await supabase.rpc('rpc_agree_photo_check', {
+      p_notice: PHOTO_CHECK_NOTICE_VERSION,
+      p_adult: true,
     });
-    if (!agreed) return false;
-    const { data, error } = await supabase.rpc('rpc_agree_photo_check');
-    if (error) throw new Error('Couldn’t save that. Check your connection and try again.');
-    client.setQueryData<Profile>(qk.profile, (p) => (p ? { ...p, photo_check_agreed_at: data as string } : p));
-    return true;
+    if (error) {
+      if (/photo_check_notice_old/.test(error.message)) throw new Error(APP_OUTDATED);
+      throw new Error('Couldn’t save that. Check your connection and try again.');
+    }
+    const at = data as string;
+    client.setQueryData<Profile>(qk.profile, (p) =>
+      p
+        ? {
+            ...p,
+            photo_check_agreed_at: at,
+            photo_check_notice: PHOTO_CHECK_NOTICE_VERSION,
+            photo_adult_at: p.photo_adult_at ?? at,
+          }
+        : p,
+    );
+    return 'agreed';
   }, [client]);
 }

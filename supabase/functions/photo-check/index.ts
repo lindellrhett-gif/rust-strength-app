@@ -4,17 +4,20 @@
  * uploads the file to its own folder of the workout-photo-uploads bucket,
  * then calls this with the workout and the upload.
  *
- *  1. rpc_photo_check_begin: the caller agreed to the check, the upload is
- *     theirs and fresh, the workout is theirs and finished, and they're
- *     under 30 checks a day. It picks the published name and records the
- *     file as checking, which keeps it until a verdict is recorded.
- *  2. The upload is read once, its metadata stripped and its size read
- *     (cleanJpeg), and those bytes are written to the workout-photos bucket,
- *     which only the server can write to. The upload is then deleted.
+ *  1. rpc_photo_check_begin: the caller said they're 18 or older and agreed
+ *     to the check, the upload is theirs and fresh, the workout is theirs
+ *     and finished, and they're under 30 checks a day. It picks the
+ *     published name and records the file as checking, which keeps it until
+ *     a verdict is recorded. If it refuses, the upload is deleted.
+ *  2. The upload is read once, decoded with limits, turned upright and
+ *     encoded afresh (normalizeJpeg), and those bytes are written to the
+ *     workout-photos bucket, which only the server can write to. The upload
+ *     is then deleted.
  *  3. Claude looks at exactly those bytes (_shared/photoCheck.ts).
  *  4. rpc_photo_check_done records the verdict and acts on it in one step:
- *     an approved photo goes on the workout; a refused one is retired, and
- *     held for staff first if it may show a child at risk.
+ *     an approved photo goes on the workout, unless a newer photo or a
+ *     removal came since; a refused one is retired, and held for staff
+ *     first if it may show a child at risk.
  *
  * If Claude can't be reached the check is recorded as failed and the app
  * says to try again. If the verdict can't be recorded, the file stays
@@ -23,7 +26,8 @@
  *
  * Answers: 200 { status: 'approved' } or { status: 'refused', message };
  * otherwise { status, message } with status 'consent' (403), 'limit' (429),
- * 'not_found' (404), 'failed' (503) or 'error' (400 or 500).
+ * 'not_found' (404), 'superseded' (409), 'failed' (503) or 'error' (400 or
+ * 500). The app treats any 5xx as unknown and asks rpc_photo_check_status.
  *
  * Secrets: ANTHROPIC_API_KEY (the coach's). SUPABASE_URL, SUPABASE_ANON_KEY
  * and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase. Deploy with JWT
@@ -31,6 +35,7 @@
  */
 import Anthropic from 'npm:@anthropic-ai/sdk@1.8.0';
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import jpeg from 'npm:jpeg-js@0.4.4';
 
 import {
   CHECK_MESSAGES,
@@ -40,8 +45,9 @@ import {
   PHOTO_CHECK_SYSTEM,
   PHOTO_VERDICT_SCHEMA,
   bytesToBase64,
-  cleanJpeg,
+  normalizeJpeg,
   readCheckRequest,
+  type JpegCodec,
   readVerdict,
   type CheckResponse,
   type PhotoVerdict,
@@ -121,6 +127,11 @@ Deno.serve(async (req) => {
     p_upload_path: request.uploadPath,
   });
   if (beginError) {
+    // A check that never starts leaves no upload behind, so a refused start
+    // can't pile up files.
+    if (request.uploadPath.startsWith(`${userId}/`) && !beginError.message.includes('already checked')) {
+      await admin.storage.from(UPLOADS).remove([request.uploadPath]);
+    }
     if (beginError.message.includes('photo_check_consent')) {
       return reply(403, { status: 'consent', message: CHECK_MESSAGES.consent });
     }
@@ -164,14 +175,11 @@ Deno.serve(async (req) => {
       // the second was turned away: see what was recorded.
       const { data: done } = await admin
         .from('photo_checks')
-        .select('verdict, photo_files(approved_at)')
+        .select('verdict, outcome')
         .eq('id', checkId)
         .maybeSingle();
-      const row = done as { verdict: string | null; photo_files: { approved_at: string | null } | null } | null;
-      if (row?.verdict === verdict) {
-        if (verdict !== 'approved') return verdict;
-        return row.photo_files?.approved_at ? 'approved' : 'gone';
-      }
+      const row = done as { verdict: string | null; outcome: string | null } | null;
+      if (row?.outcome && (row.verdict === verdict || row.outcome === 'closed')) return row.outcome;
     }
     if (error) {
       console.error(
@@ -187,7 +195,7 @@ Deno.serve(async (req) => {
     const { data: blob, error: downloadError } = await admin.storage.from(UPLOADS).download(request.uploadPath);
     if (downloadError || !blob) throw new Error(`download failed: ${downloadError?.message}`);
     const raw = new Uint8Array(await blob.arrayBuffer());
-    const clean = raw.byteLength <= PHOTO_CHECK_MAX_BYTES ? cleanJpeg(raw) : null;
+    const clean = raw.byteLength <= PHOTO_CHECK_MAX_BYTES ? normalizeJpeg(raw, jpeg as unknown as JpegCodec) : null;
     if (!clean) {
       await finish('refused', 'other', null);
       await admin.storage.from(UPLOADS).remove([request.uploadPath]);
@@ -218,6 +226,9 @@ Deno.serve(async (req) => {
     const outcome = await finish(result.verdict.verdict, result.verdict.category, result.model, clean);
     if (outcome === 'approved') return reply(200, { status: 'approved' });
     if (outcome === 'gone') return reply(404, { status: 'not_found', message: CHECK_MESSAGES.notFound });
+    if (outcome === 'superseded') return reply(409, { status: 'superseded', message: CHECK_MESSAGES.superseded });
+    // Staff closed the check while Claude looked (an escalation, say).
+    if (outcome === 'closed') return reply(409, { status: 'closed', message: CHECK_MESSAGES.closed });
     console.log(`photo-check: refused (${result.verdict.category}) for ${userId}`);
     return reply(200, { status: 'refused', message: CHECK_MESSAGES.refused });
   } catch (e) {

@@ -95,3 +95,6 @@ export function base64ToBytes(base64: string): Uint8Array {
   for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
   return bytes;
 }
+
+/** The photo-check notice's version. Raise it, with the server's private.photo_check_notice() (0054), whenever PHOTO_CHECK_NOTICE's words change, so everyone agrees again. */
+export const PHOTO_CHECK_NOTICE_VERSION = 1;

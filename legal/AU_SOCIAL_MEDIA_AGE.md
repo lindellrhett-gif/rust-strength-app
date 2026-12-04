@@ -7,6 +7,9 @@ Social Media Platforms) Rules 2025 as amended on March 26, 2026, and the Rules'
 explanatory statement. **Not reviewed by a lawyer.** eSafety and the courts
 decide this, not us; this file records our reasoning in good faith.
 
+**Workout photos (December 4, 2026):** see "Workout photos: reassessment
+note" near the end. Not settled; reassess before photos ship in Australia.
+
 **Reassess** whenever the social features change, if eSafety gets in touch, and
 at least once a year.
 
@@ -138,9 +141,42 @@ Adding any of these would make the social layer a bigger part of the app:
 Reassess before shipping any of them.
 
 If the answer ever flips, the minimum age for Australian accounts has to become
-16, with reasonable steps to enforce it. Version 1.2 sets the minimum age by
-the phone's region, so the code change is adding `AU` to the 16-and-over list.
-The "reasonable steps" (age assurance) would be the larger piece of work.
+16, with reasonable steps to enforce it across the whole service, not just one
+feature. Version 1.2 sets the minimum age by the phone's region, so part of the
+code change is adding `AU` to the 16-and-over list, but the region is
+self-chosen and wouldn't count as reasonable steps by itself. The "reasonable
+steps" (age assurance) would be the larger piece of work.
+
+## Workout photos: reassessment note (December 4, 2026)
+
+**Draft, not reviewed by a lawyer.** The update after 1.3 adds the first
+item on the list above: adults who say they're 18 or older can add one photo
+to a finished workout, and accepted friends see it on the feed, with the same
+reactions as any post. Under-18s can see friends' photos but can't add them
+(Rhett, December 4). Photos are checked automatically before they show.
+
+What it does to the four conditions and the exclusion:
+
+- **Conditions 2 to 4** were already met; photos don't change that. Photos
+  get the same reaction counts, so the feedback feature covers them too.
+- **Condition 1 and the health exclusion** are what photos move. A photo of
+  your workout is still about your own training, it goes only to accepted
+  friends, and nothing reaches strangers or is recommended. But a picture is
+  the most social kind of post, and the explanatory statement looks at what
+  end-users experience. The margin noted after 1.2 gets smaller again.
+- **Adults-only posting helps but doesn't settle it.** The classification is
+  about the service as a whole: its main purpose, its features and the
+  health exclusion, not about who can use one feature. Under-16s still use
+  the friends feed and see photos.
+
+**Before release in Australia:** reassess the whole service with the photos
+in, ideally with a lawyer. If the service is covered, the duty is reasonable
+steps to stop Australian under-16s having accounts on it at all. Turning
+photos off for Australian under-16s wouldn't meet that, and neither would
+relying on the phone's region alone. The options would then be a 16+
+minimum age for Australian accounts with real age assurance (the larger
+piece of work, see above), or keeping photos out of the Australian app until
+the assessment is done. Rhett's call.
 
 ## Sources
 
