@@ -12,6 +12,7 @@ import { convertVolume } from './leaderboard';
 import type { LatLon } from './running/geo';
 import { decodePolyline } from './running/polyline';
 import type { TrophyGlyph } from './achievements';
+import type { FeedPhoto } from './workoutPhoto';
 
 export type FeedSubjectType = 'workout' | 'activity';
 
@@ -114,6 +115,11 @@ export interface FeedPost {
   route: LatLon[] | null;
   /** "trophy:tier" keys the author shows by their name. */
   featuredTrophies: string[];
+  /**
+   * A workout's photo (0054), when it has one you're allowed to see. Fetched
+   * after the posts; a post cached by an older build has none.
+   */
+  photo?: FeedPhoto | null;
 }
 
 const MAX_EXERCISES_SHOWN = 4;

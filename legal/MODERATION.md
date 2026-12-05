@@ -13,6 +13,14 @@ App Store Review Guideline 1.2 expects three things of one:
    "ejecting the offending user", and reviewers have been known to ask what the
    process is.
 
+From the update after 1.3, adults (people who say they are 18 or older)
+can also add one photo to a finished workout, which their friends see on
+the feed. Friends of any age the app allows (13 and up, older in some
+countries) can see those photos, but nobody under 18 can add one. Photos
+have their own steps: an automatic check before they post, a Report photo
+action, a staff escalation path for serious photos, and the procedures in
+**Workout photos** below.
+
 There is no moderation screen inside the app. With one operator and a queue in
 single digits, the Supabase SQL editor is the tool, and an admin surface inside
 the consumer app would be new attack surface for no benefit. Revisit that if the
@@ -113,16 +121,269 @@ webhook when the queue starts arriving faster than you check it.
 
 If they ask about content moderation, the honest answer is short:
 
-> Users can report any friend's profile from its ... button and can block any user,
-> which also removes the friendship. Reports go to a queue the developer reviews
-> daily. Depending on severity the response is resetting an offensive username,
-> banning the account, or deleting it. There is no public content and no
-> free-text messaging between users — the only user-written text another person
-> can see is a username, a display name, and the names someone gives their own
-> exercises and sessions.
+> Users can report any friend's profile from its ... button, report any
+> workout photo from the ... on the feed card, and block any user, which also
+> removes the friendship. A reported photo is hidden from the reporter at
+> once. Only adults (18 and over) can add a photo, and every workout photo is
+> checked automatically before friends can see it; one that fails is never
+> posted. A photo that may be illegal is taken down at once, kept securely as
+> evidence and reported to the authorities. Reports go to a queue the developer
+> reviews daily. Depending on severity the response is removing the photo,
+> resetting an offensive username, banning the account, or deleting it. There
+> is no public content and no free-text messaging between users. Other people
+> see only friends' usernames, display names, the names someone gives their
+> own exercises and sessions, and workout photos.
 
-That last sentence is worth keeping true. Adding comments or direct messages
-would change the moderation burden completely.
+Keep that last sentence true. Adding comments or direct messages would change
+the moderation burden completely.
+
+---
+
+## Workout photos
+
+Migration 0054. One photo per finished workout, seen only by friends who can
+see that workout. Only people who say they're 18 or older can add photos
+(Rhett, December 4, 2026); friends of any age see them. Three Storage
+buckets:
+- **workout-photo-uploads**: what phones upload. Only the server reads it,
+  and leftovers go after a day. At most 10 per person wait at once.
+- **workout-photos**: what friends see. Only the server writes it. Each file
+  is the picture decoded and encoded afresh by the server, so nothing but the
+  pixels survive, and it's exactly the bytes Claude checked. Files are named
+  `<user id>/<workout id>_<random>.jpg`.
+- **workout-photo-evidence**: copies kept for serious cases. Nobody signed in
+  to the app can reach it.
+
+`photo_files` tracks every published file and its state: `checking` while
+Claude looks at it, `live` while it's a workout's photo, `retired` once
+nothing shows it, and `deleting` while cleanup removes it. `photo_holds`
+says why a file must be kept, one row per reason. `photo_cases` is for
+serious cases (below).
+
+### What happens without you
+
+- **Before the first photo**, the person says they're 18 or older and agrees
+  to photos being sent to Anthropic for the check. Then the photo-check
+  function has Claude look at each photo (`supabase/functions/_shared/photoCheck.ts`
+  has the rules). One that fails is never shown to anyone, and the person is
+  told it can't be posted, with the support address (not the category).
+  Its file is retired and deleted within a few hours. The exception is a
+  refusal for `minor_at_risk`, or one Claude's own safety system declined
+  (`declined`): it gets a **child_safety hold**, in the same step as the
+  verdict, and is kept until you release it. Every check is in
+  `photo_checks`, with who it was from and when it was uploaded, noted when
+  it started.
+- **Report photo** files a report naming the exact file the reporter saw,
+  puts a **report hold** on that file, and hides that workout's photos from
+  the reporter at once. Only photos that passed their check can be reported.
+  The owner can still take the photo off the workout, but the file is kept.
+- **Closing a report** (setting its status to anything but `open`) releases
+  its hold. Reopening it holds the file again; if cleanup has already started
+  deleting the file, the reopen is refused with a message, and you add a
+  note instead. Deleting a report doesn't release its hold. A report goes
+  when either the reporter's or the owner's account is deleted, so a hold
+  whose report is gone doesn't tell you which.
+- **Deleted accounts:** the account's photos come off and their files are
+  retired, but holds stay, each with the owner's (and, for a report, the
+  reporter's) username, display name and email as they were when the hold
+  was made.
+- **photo-cleanup** runs hourly. It deletes published files retired more
+  than an hour ago that have no active hold, uploads more than a day old,
+  and the evidence copies of released cases. A hold and a deletion can't
+  cross: a file is either held and kept, or already being deleted and can't
+  be held. Released holds, and what they noted, are deleted 180 days after
+  release. Checks are deleted once their file has gone and they're 30 days
+  old.
+
+### The daily check
+
+```sql
+select * from v_open_reports where status = 'open' and photo_path is not null;
+select * from v_photo_holds;              -- child_safety first, then cases, then reports
+select * from v_photo_checks_unresolved;  -- checks that never finished
+select * from v_photo_cases where released_at is null;
+```
+
+To look at a photo, open **Storage → workout-photos**, go to the folder named
+by the first part of the path, and open the file. Don't download it.
+
+### A reported photo
+
+1. Look at the photo, and at `reports_against` for a pattern.
+2. Decide:
+   - **Nothing wrong:** dismiss the report (step 3). Don't touch the file.
+     If it's still on the workout it stays there; if the owner had removed
+     it, cleanup deletes it once no hold is left.
+   - **It breaks the rules:** take it off the workout, then close the report
+     as actioned. Taking it off retires the file. If the owner had already
+     removed or replaced it, this does nothing, which is fine.
+
+     ```sql
+     delete from workout_photos where object_path = '<photo_path>';
+     ```
+
+     Then decide about the account as for any report (ban for repeats or
+     anything serious), and email the person (template above), naming the
+     photo and the rule. If the owner's account is gone (`owner_exists` is
+     false in `v_photo_holds`), there's nobody to act against or tell.
+   - **Possible child sexual abuse material, or anything else that may need
+     reporting to the police:** escalate it now (**A serious case** below).
+     That takes it off the feed straight away. Don't close the report first.
+3. **Close every open report on that file at once.** Each one holds the
+   file, and closing it releases its hold:
+
+   ```sql
+   update user_reports
+   set status = 'actioned',        -- or 'dismissed'
+       reviewed_at = now(),
+       reviewer_note = 'Photo removed; first offence.'
+   where photo_path = '<photo_path>' and status = 'open';
+   ```
+
+4. **A report hold with no report** (`report_status` is null in
+   `v_photo_holds`): the reporter's or the owner's account was deleted. Its
+   `context` says who reported it and what they said. Decide the same way,
+   then release the hold by hand:
+
+   ```sql
+   update photo_holds
+   set released_at = now(), release_note = 'Reviewed: <what you decided>'
+   where id = <hold id>;
+   ```
+
+The reporter keeps not seeing photos on that workout either way. Cleanup
+deletes a retired file within a couple of hours of its last hold going.
+
+### A child-safety hold
+
+`v_photo_holds` lists these first (`reason = 'child_safety'`): photos Claude
+refused because they may show a child at risk, or that Claude's safety system
+wouldn't look at. They were never shown to anyone. Look at each one the same
+day. Most will be false alarms: a kid at a gym in ordinary clothes, or
+something the safety system was over-cautious about. A refusal by Claude
+alone is inconclusive; what you see, and anything else you know about the
+account, decides.
+
+- **Not abuse material:** release the hold. Cleanup deletes the file within
+  a couple of hours.
+
+  ```sql
+  update photo_holds
+  set released_at = now(), release_note = 'Reviewed <date>: not CSAM (<why>)'
+  where id = <hold id>;
+  ```
+
+- **Apparent child sexual abuse material, or you can't tell:** escalate it
+  (next section) and get advice.
+
+### A serious case
+
+One step takes a photo off the feed, makes a restricted evidence copy, kills
+links already handed out, and opens a case with everything known about it.
+Run it from a terminal (the secret is in your password manager):
+
+```sh
+curl -X POST https://<project>.supabase.co/functions/v1/photo-escalate \
+  -H "x-staff-secret: $PHOTO_STAFF_SECRET" -H "Content-Type: application/json" \
+  -d '{"objectPath":"<photo_path>","note":"<why, in a sentence>"}'
+```
+
+It answers with the case number. If it reports a failed step, run the same
+command again: the photo is already off the feed and held, and it carries on
+where it stopped. Then:
+
+- The case (`v_photo_cases`) holds the evidence path and a snapshot of the
+  owner, the check, every report on the photo (with each reporter's
+  details) and every hold's note. It isn't touched by closing reports or by
+  either account being deleted.
+- The original is deleted from workout-photos, so a link a friend already
+  had stops working within about a minute. Copies already on a friend's
+  phone can't be recalled.
+- Ban the account (don't delete it) if it's abuse material, and close the
+  reports as actioned.
+
+### Child sexual abuse material
+
+This is a legal duty, not a moderation choice. **This section is not legal
+advice.** Get a lawyer to review this procedure before photos are turned on,
+and again the first time it's used.
+
+Before release:
+- Register Bluestem Software as an electronic service provider with NCMEC,
+  so you can file CyberTipline reports as a provider.
+- Decide who may look at held photos and cases. For now that's Rhett only,
+  signed in to the Supabase dashboard with two-factor authentication. The
+  evidence bucket and the staff secret are for that person only.
+- Ask the lawyer what context needs keeping for a case, how long, and what
+  to do if law enforcement asks for more.
+
+When you have apparent CSAM, from a held photo, a report, or anything else
+you learn:
+- **Escalate it first** (above), so it's off the feed and preserved.
+- **Report it to the NCMEC CyberTipline as soon as reasonably possible**
+  (18 U.S.C. 2258A). Use the provider route, not the public form. Include
+  what NCMEC asks for: the account's identifiers (from the case's
+  `context`, even if the account is gone), the date and time of the upload
+  (`upload_created_at`), and the file.
+- **Don't download, copy, forward or show it to anyone**, except as the
+  report or law enforcement requires.
+- **Record the report on the case.** The law requires preserving what you
+  reported for a year from the completed submission, stored securely with
+  access limited to the people who need it. The case can't be released
+  before `preserve_until`:
+
+  ```sql
+  update photo_cases
+  set cybertip_report = '<number>', reported_at = '<when submitted>',
+      preserve_until = '<submitted date + 1 year>'
+  where id = <case id>;
+  ```
+
+  If law enforcement asks you to keep it longer, move `preserve_until` and
+  say why in `release_note`.
+- **Record** in your private log: when you first saw it, when you reported,
+  the CyberTipline number, what's preserved, and when preservation ends.
+- **Release only after `preserve_until`**, naming who authorised it.
+  Cleanup then deletes the evidence copy and empties the case's snapshot;
+  the dates and the report number stay.
+
+  ```sql
+  update photo_cases
+  set released_at = now(), release_authorized_by = '<name>', release_note = '<why>'
+  where id = <case id>;
+  ```
+
+A case opened for something that turns out not to need reporting can be
+released straight away (no `preserve_until`), with a note.
+
+### A check that never finished
+
+`v_photo_checks_unresolved` lists files whose check started more than an
+hour ago and never got a verdict (the function stopped part way), with who
+it was from. The file isn't on any workout and nobody but you can see it. If
+`file_exists` is true, look at it:
+- **Fine, or no file:** close it in one step. The check is marked closed,
+  can't finish later, and cleanup deletes the file. The person can add the
+  photo again.
+
+  ```sql
+  select private.staff_close_unfinished_check('<path>', '<what you saw>');
+  ```
+
+- **May be CSAM:** escalate it (**A serious case**), which closes the check
+  too.
+
+There's no way to approve a photo by hand.
+
+### A complaint about an automatic refusal
+
+The person sees the support address when a photo is refused, but not which
+rule the check thought it broke. Reply as for any complaint. The check's
+outcome and category are in `photo_checks`
+(`select * from photo_checks where user_id = '<id>' order by created_at desc`).
+There's no way to approve a refused photo by hand. If the check was wrong,
+say so and suggest another shot of the same thing. If it keeps refusing
+ordinary photos, note which, so the rules in `photoCheck.ts` can be adjusted.
 
 ---
 
@@ -164,8 +425,9 @@ Template:
 > This breaks section 4 of our Terms of Service ([the rule]) [and/or: is
 > illegal under [the law], as far as we can tell].
 >
-> How we decided: a person reviewed it. We don't use automated tools to
-> moderate content.
+> How we decided: a person reviewed it. (Workout photos are also checked
+> automatically before they're posted; a photo that fails is never shown
+> and the app says why.)
 >
 > If you think we got it wrong, reply to this email and a person will look at
 > it again.
