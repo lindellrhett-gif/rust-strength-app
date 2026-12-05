@@ -91,8 +91,8 @@ const fresh = (snap, extra = {}) => ({ baseline: snap.commit, rounds: 0, dismiss
 // on disk are never touched.
 function snapshot() {
   const env = { ...process.env, GIT_INDEX_FILE: join(stateDir, `index.${process.pid}.tmp`) };
-  // Snapshot commits are private, never pushed; they use the repo's own git identity when set.
-  if (!tryGit(['config', 'user.email'])) Object.assign(env, { GIT_AUTHOR_NAME: 'Rhett Lindell', GIT_AUTHOR_EMAIL: 'lindellrhett@gmail.com', GIT_COMMITTER_NAME: 'Rhett Lindell', GIT_COMMITTER_EMAIL: 'lindellrhett@gmail.com' });
+  // Snapshot commits are private and never pushed, but still carry Rhett's identity.
+  Object.assign(env, { GIT_AUTHOR_NAME: 'Rhett Lindell', GIT_AUTHOR_EMAIL: 'lindellrhett@gmail.com', GIT_COMMITTER_NAME: 'Rhett Lindell', GIT_COMMITTER_EMAIL: 'lindellrhett@gmail.com' });
   try {
     const head = tryGit(['rev-parse', '--verify', '-q', 'HEAD']);
     // Seed from the real index so force-added (otherwise ignored) files are included.
@@ -100,7 +100,7 @@ function snapshot() {
     if (existsSync(realIndex)) {
       copyFileSync(realIndex, env.GIT_INDEX_FILE);
       // Drop assume-unchanged / skip-worktree flags so edits to those files are seen too.
-      const flagged = git(['ls-files', '-v'], { env }).split('\n').filter((l) => /^([a-z]|S) /.test(l)).map((l) => l.slice(2));
+      const flagged = git(['ls-files', '-v', '-z'], { env }).split('\0').filter((l) => /^([a-z]|S) /.test(l)).map((l) => l.slice(2));
       if (flagged.length) git(['update-index', '--no-assume-unchanged', '--no-skip-worktree', '--', ...flagged], { env });
     } else if (head) git(['read-tree', head], { env });
     git(['add', '-A', '--', '.'], { env });
@@ -279,7 +279,7 @@ if (!explicit && exists(s.capped) && !codeChanged(s.capped, snap.commit)) {
 // Checks come from .codex-review.json {"checks": ["npm run -s typecheck", ...]} when present;
 // otherwise the repo's `typecheck` script (or tsc when there is a tsconfig) and its `test` script.
 function defaultChecks() {
-  if (!existsSync('package.json') || !existsSync('node_modules')) return [];
+  if (!existsSync('package.json')) return [];
   let scripts = {};
   try { scripts = JSON.parse(readFileSync('package.json', 'utf8')).scripts || {}; } catch {}
   const out = [];
@@ -287,6 +287,10 @@ function defaultChecks() {
   else if (existsSync('tsconfig.json')) out.push('npx --no-install tsc --noEmit');
   if (scripts.test) out.push('npm test --silent'); // CI=1 below keeps vitest/jest out of watch mode
   return out;
+}
+if (!args.includes('--skip-checks') && existsSync('package.json') && !existsSync('node_modules')) {
+  console.log('Pre-checks need dependencies: run `npm ci` first (or re-run with --skip-checks and say why).');
+  process.exit(4);
 }
 function configuredChecks() {
   try { return JSON.parse(readFileSync('.codex-review.json', 'utf8')).checks; } catch { return null; }
@@ -323,8 +327,10 @@ if (!explicit && !args.includes('--self-reviewed')) {
 }
 
 const added = git(['diff', '--numstat', base, snap.commit, '--', ...PATHSPEC]).split('\n').filter(Boolean)
-  .reduce((n, l) => { const [a, d] = l.split('\t'); return n + (Number(a) || 0) + (Number(d) || 0); }, 0);
-if (!explicit && added < MIN_LINES && !args.includes('--force')) {
+  // Binary files show "-" counts: never treat those as a small change.
+  .reduce((n, l) => { const [a, d] = l.split('\t'); return a === '-' || d === '-' ? Infinity : n + (Number(a) || 0) + (Number(d) || 0); }, 0);
+// The shortcut is only for a first look; after a Codex round, its fixes go back to Codex or `accept`.
+if (!explicit && !s.rounds && added < MIN_LINES && !args.includes('--force')) {
   console.log(`Small change (${added} lines < ${MIN_LINES}): checks pass and Claude reviewed it, so Codex is skipped.`);
   save(fresh(snap, { lastClean: new Date().toISOString(), acceptedBy: 'small-diff' }));
   process.exit(0);
@@ -398,7 +404,7 @@ const consistent = findings && (result.verdict === 'clean') === (findings.length
 if (r.status !== 0 || !consistent) {
   console.log(`Codex did not return a usable review after ${secs}s (exit ${r.status ?? r.signal}). Log: ${logPath}`);
   console.log((r.stderr || '').split('\n').slice(-15).join('\n'));
-  save({ ...s, baseline: base, dismissed, failed: snap.commit, gateBlocks: 0 });
+  save({ ...s, baseline: base, dismissed, failed: snap.commit, major: undefined, gateBlocks: 0 });
   process.exit(2);
 }
 
