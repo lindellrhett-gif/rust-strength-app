@@ -15,8 +15,15 @@
 -- best-estimate one (or the same weight for more reps), and reads the old
 -- result as before when this hasn't been applied yet.
 --
--- Only rpc_coach_context changes, and only by the heavy_set CTE and the
--- three keys. Same signature, so grants carry over; they're restated anyway.
+-- It also returns recent_workouts: every set (warm-ups included, flagged)
+-- of the two newest finished workouts, so the coach can talk about a whole
+-- session, not one set per lift. Older workouts keep the two sets per
+-- exercise. Rhett's Dec 3 and Dec 4 workouts (24 sets) add about 200
+-- tokens to each call; the cap of 60 sets a workout is about 1,500 at most.
+--
+-- Only rpc_coach_context changes: the heavy_set CTE, the three keys and
+-- recent_workouts. Same signature, so grants carry over; they're restated
+-- anyway.
 -- Safe to re-run. Apply before or after deploying the coach function; either
 -- order works.
 
@@ -97,6 +104,29 @@ begin
         ), '[]'::jsonb)
       ) order by w.started_at desc)
       from (select * from w order by started_at desc limit 40) w
+    ), '[]'::jsonb),
+
+    -- Every set of the two newest finished workouts, warm-ups included, in
+    -- the order they were done (at most 60 a workout). The workout a note is
+    -- about is left out: focus_workout already has all of its sets.
+    'recent_workouts', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'date', r.day,
+        'name', r.name,
+        'total_sets', (select count(*) from sets c where c.workout_id = r.id and c.user_id = uid),
+        'sets', coalesce((
+          select jsonb_agg(jsonb_build_object(
+            'exercise', e.name, 'weight', rs.weight, 'reps', rs.reps, 'rpe', rs.rpe,
+            'warmup', rs.is_warmup, 'bodyweight', rs.is_bodyweight, 'seconds', rs.duration_seconds,
+            'added', rs.added_weight, 'assist', rs.assist_weight
+          ) order by rs.order_index, rs.performed_at)
+          from (select * from sets x where x.workout_id = r.id and x.user_id = uid
+                order by x.order_index, x.performed_at limit 60) rs
+          join exercises e on e.id = rs.exercise_id
+        ), '[]'::jsonb)
+      ) order by r.started_at desc)
+      from (select * from w where p_workout is null or w.id <> p_workout
+            order by started_at desc limit 2) r
     ), '[]'::jsonb),
 
     'weeks', coalesce((

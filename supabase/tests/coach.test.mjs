@@ -171,6 +171,12 @@ await asUser(db, alice, async () => {
   // And the heaviest set, so a heavier set with a lower estimate isn't lost (0054).
   const bench = c.workouts[0].exercises[0];
   check('with the heaviest set too', bench.heaviest_weight === 185 && bench.heaviest_reps === 5, bench);
+  // Every set of the newest workouts, but not the one the note is about (focus_workout has it).
+  check('every set of her other recent workout', c.recent_workouts.length === 1 && c.recent_workouts[0].sets.length === 2 && c.recent_workouts[0].total_sets === 2, c.recent_workouts);
+  check('with weight, reps, RPE and the warm-up flag', c.recent_workouts[0].sets.every((s) => s.weight > 0 && s.reps > 0 && s.rpe != null && s.warmup === false), c.recent_workouts[0].sets);
+  const { rows: chat } = await db.query(`select rpc_coach_context('America/Chicago') as c`);
+  check('in the chat, both newest workouts, newest first', chat[0].c.recent_workouts.length === 2 && chat[0].c.recent_workouts[0].date > chat[0].c.recent_workouts[1].date, chat[0].c.recent_workouts);
+  check('and nothing of bob’s there either', !JSON.stringify(chat[0].c.recent_workouts).includes('999'));
   check('eight weeks of weekly totals', c.weeks.length >= 8 && c.weeks.length <= 9, c.weeks.length);
   check('a weekly sets count by muscle', c.weeks.some((w) => w.sets_by_muscle.chest === 2), c.weeks);
   check('the bench trend', c.trends[0]?.name.toLowerCase() === 'barbell bench press' && c.trends[0].weekly_best_e1rm.length === 2, c.trends);
