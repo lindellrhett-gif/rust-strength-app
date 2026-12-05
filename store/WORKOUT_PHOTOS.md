@@ -296,11 +296,10 @@ age answer, not just the app.
     has the reassessment (December 5). eSafety now reads a friends feed as a
     recommender, so the app meets all four conditions. The answer rests on
     the health exclusion, which on balance still applies, with less margin.
-    Adults-only posting carries no weight for the classification. The
-    recommended option is to hold photos for phones set to Australia at
-    launch and turn them on after an Australian lawyer agrees. The other
-    options are to ship there with a kill switch, or make Australia 16+
-    with age assurance. Rhett's call.
+    **Rhett chose to hold photos for phones in Australia at launch**
+    (`src/domain/photoRegions.ts`: Australian region code or time zone).
+    They get turned on there once an Australian lawyer agrees. Test on a
+    phone set to Australia: no Add photo, and no friends' photos.
 13. **Test on hosted staging and both phones** before submitting: the age
     question both ways, an approved photo, a refused one, a replaced and
     removed one (including during a check), a report, an escalation with

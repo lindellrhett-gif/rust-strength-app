@@ -14,6 +14,7 @@ import {
 } from '@/data/workoutPhotos';
 import { photoAspect } from '@/domain/workoutPhoto';
 import { forgetPendingPick, rememberPendingPick } from '@/lib/pendingPhotoPick';
+import { photosOfferedHere } from '@/lib/photosHere';
 import { useAuth } from '@/providers/AuthProvider';
 import { colors } from '@/theme/colors';
 import { radius, spacing, text } from '@/theme/typography';
@@ -69,6 +70,11 @@ interface Props {
 /**
  * The photo on a finished workout: add one, change it or remove it. It shows
  * on the friends feed to whoever can see the workout there (0054).
+ *
+ * Where photos are held back (src/domain/photoRegions.ts) there's no card
+ * once we know the workout has no photo. A photo from before can still be
+ * removed, and if the check fails the card stays, so a photo can't be left
+ * stranded without its Remove button.
  */
 export function WorkoutPhotoCard({ workoutId }: Props) {
   const { userId } = useAuth();
@@ -80,6 +86,7 @@ export function WorkoutPhotoCard({ workoutId }: Props) {
   const sharing = profile.data?.share_workouts ?? true;
   const busy = setPhoto.isPending || removePhoto.isPending;
   const current = photo.data ?? null;
+  const offered = photosOfferedHere();
 
   const choose = async (source: Source) => {
     try {
@@ -134,6 +141,8 @@ export function WorkoutPhotoCard({ workoutId }: Props) {
       { cancelable: true },
     );
 
+  if (!offered && !current && !photo.isError) return null;
+
   return (
     <Card title="Photo">
       {current ? (
@@ -144,25 +153,45 @@ export function WorkoutPhotoCard({ workoutId }: Props) {
           transition={150}
           accessibilityLabel="Your workout photo"
         />
-      ) : (
+      ) : offered ? (
         <Text style={text.bodyMuted}>
           {sharing
             ? 'Add a photo from today. Friends see it with this workout on the feed.'
             : 'Add a photo from today. Only you see it while workout sharing is off.'}
         </Text>
+      ) : (
+        <Text style={text.bodyMuted}>Couldn’t check this workout for a photo.</Text>
       )}
+      {!offered && current ? (
+        <Text style={[text.bodyMuted, styles.note]}>
+          {sharing
+            ? 'Photos aren’t available where you are yet. Friends elsewhere who can see this workout still see this one, and you can remove it.'
+            : 'Photos aren’t available where you are yet. Only you see this one while workout sharing is off, and you can remove it.'}
+        </Text>
+      ) : null}
       {setPhoto.isPending ? (
         <Text style={[text.bodyMuted, styles.note]}>Adding your photo. It’s checked automatically first, which takes a few seconds.</Text>
       ) : null}
       <View style={styles.actions}>
-        <Button
-          label={current ? 'Change' : 'Add a photo'}
-          variant="secondary"
-          onPress={() => void start()}
-          loading={setPhoto.isPending}
-          disabled={busy || photo.isLoading}
-          style={styles.action}
-        />
+        {offered ? (
+          <Button
+            label={current ? 'Change' : 'Add a photo'}
+            variant="secondary"
+            onPress={() => void start()}
+            loading={setPhoto.isPending}
+            disabled={busy || photo.isLoading}
+            style={styles.action}
+          />
+        ) : null}
+        {!offered && !current ? (
+          <Button
+            label="Try again"
+            variant="secondary"
+            onPress={() => void photo.refetch()}
+            loading={photo.isFetching}
+            style={styles.action}
+          />
+        ) : null}
         {current ? (
           <Button
             label="Remove"

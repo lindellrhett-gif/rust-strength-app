@@ -9,8 +9,8 @@ decide this, not us; this file records our reasoning in good faith.
 
 **Workout photos (December 5, 2026):** see "Workout photos: reassessment"
 near the end. On balance the health exclusion still applies, with less margin.
-The recommended option is to hold photos for Australian phones at launch.
-That is Rhett's call.
+**Rhett chose option A on December 5, 2026: photos are held for phones in
+Australia at launch.**
 
 **Reassess** whenever the social features change, if eSafety gets in touch, and
 at least once a year.
@@ -293,6 +293,39 @@ how they are used by all end-users and not just a particular cohort". The
   year olds in Australia from the whole app.
 - Only worth it if A and B both fail.
 
+### Decision: option A (Rhett, December 5, 2026)
+
+Photos are held for phones in Australia at launch, as built on PR #23:
+- `src/domain/photoRegions.ts` holds photos when either the region code or
+  the time zone is Australian. The region codes are AU and the external
+  territories (CX, CC, NF, HM). The time zones are every `Australia/` zone,
+  plus Macquarie Island, Christmas Island, Cocos and Norfolk Island.
+- **Why two signals:** on Android the region code usually comes from the
+  phone's language. A phone in Sydney set to English (United States) reports
+  US. The time zone is normally set from the network, so it follows where the
+  phone actually is, which is eSafety's test.
+- **On a held phone:**
+  - there is no Add photo;
+  - the feed fetches no photos and shows none, even ones already in a saved
+    feed;
+  - an Android photo that was mid-pick when the app closed is dropped;
+  - someone with an earlier photo can still see and remove it.
+- The answer is read again whenever the app comes back to the front.
+
+**Limits, recorded on purpose:**
+- **The hold is in the app only.** The server doesn't know where a phone is.
+  An older build, a phone set to another region and time zone, or a direct
+  call to the API could still add or fetch photos. A photo added that way goes
+  only to the poster's accepted friends, and phones in Australia don't show it.
+- **Both signals can be changed by the user.** This decides which version
+  people in Australia get. It isn't an age check, and it isn't a "reasonable
+  step" under s 63D.
+
+**To turn photos on in Australia:** an Australian lawyer agrees with the
+health-exclusion reading, or eSafety says how it treats fitness apps. Then
+empty `PHOTOS_HELD_REGIONS` and `PHOTOS_HELD_TIME_ZONES`, stop matching
+`Australia/` zones, and check the related duties below first.
+
 ### Related Australian duties, not assessed here
 
 Photos make two other parts of the Online Safety Act 2021 more relevant. Both
@@ -305,8 +338,7 @@ apply whether or not the app is an age-restricted platform:
 
 The photo check and the CSAM procedure in `legal/MODERATION.md` are built for
 the same harms, but neither framework has been checked against them. Do that
-before photos go on in Australia, or under option A before they are turned on
-there.
+before photos are turned on in Australia.
 
 ## Sources
 

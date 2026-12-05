@@ -15,6 +15,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from './profile';
 import { fetchPhotosQuietly } from './workoutPhotos';
 import { attachPhotos } from '@/domain/workoutPhoto';
+import { photosOfferedHere } from '@/lib/photosHere';
 
 const PAGE_SIZE = 30;
 
@@ -83,8 +84,10 @@ export function useFriendPosts(target: string | undefined) {
 /**
  * The workouts' photos on their posts (0054). The server decides which
  * photos come back, by the same rule as the feed; a failure just leaves them off.
+ * Where photos are held back (src/domain/photoRegions.ts) none are fetched.
  */
 async function withPhotos(posts: FeedPost[]): Promise<FeedPost[]> {
+  if (!photosOfferedHere()) return posts;
   const workoutIds = posts.filter((p) => p.subjectType === 'workout').map((p) => p.subjectId);
   return attachPhotos(posts, await fetchPhotosQuietly(workoutIds));
 }

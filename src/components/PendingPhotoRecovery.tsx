@@ -4,6 +4,7 @@ import { Alert, AppState, Platform } from 'react-native';
 
 import { PHOTO_CHECK_NOTICE, usePhotoCheckConsent, useSetWorkoutPhoto } from '@/data/workoutPhotos';
 import { forgetPendingPick, keepRecoveredPhoto, peekPendingPick, type PendingPick } from '@/lib/pendingPhotoPick';
+import { photosOfferedHere } from '@/lib/photosHere';
 import { useAuth } from '@/providers/AuthProvider';
 import { useConsentGate } from '@/providers/ConsentGateProvider';
 
@@ -44,6 +45,11 @@ export function PendingPhotoRecovery() {
 
   useEffect(() => {
     if (Platform.OS !== 'android' || !userId || gate !== 'open') return;
+    // Photos held back here (src/domain/photoRegions.ts): drop any note.
+    if (!photosOfferedHere()) {
+      void forgetPendingPick();
+      return;
+    }
     if (busy.current) {
       missed.current = true;
       return;
