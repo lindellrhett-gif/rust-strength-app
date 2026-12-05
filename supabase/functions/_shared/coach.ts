@@ -379,6 +379,10 @@ export interface CoachContext {
       top_rpe: number | null;
       e1rm: number;
       bodyweight: boolean;
+      /** The heaviest working set (migration 0054); absent before it's applied. */
+      heaviest_weight?: number | null;
+      heaviest_reps?: number | null;
+      heaviest_rpe?: number | null;
     }[];
   }[];
   weeks: {
@@ -522,9 +526,22 @@ function renderContext(c: CoachContext, extra: { reviewWeek?: string }, limits: 
     const ex = w.exercises
       .slice(0, limits.exercisesPerWorkout)
       .map((e) => {
-        const top = e.bodyweight && e.top_weight === 0 ? `${e.top_reps} reps` : `${num(e.top_weight, 1)} x ${e.top_reps}`;
-        const rpe = e.top_rpe != null ? ` at RPE ${num(e.top_rpe, 1)}` : '';
-        return `${clean(e.name)} ${e.sets} sets, top ${top}${rpe} (e1RM ${num(e.e1rm, 1)})`;
+        const set = (weight: number, reps: number, rpe: number | null | undefined) =>
+          (e.bodyweight && weight === 0 ? `${reps} reps` : `${num(weight, 1)} x ${reps}`) +
+          (rpe != null ? ` at RPE ${num(rpe, 1)}` : '');
+        // The set with the best estimate isn't always the heaviest: 280 x 1
+        // at RPE 9.5 (e1RM 294) beats 290 x 1 at RPE 10 (e1RM 290). Name the
+        // heavier set too (or the one with more reps at the same weight), or
+        // the coach says it wasn't logged.
+        const hw = e.heaviest_weight;
+        const hr = e.heaviest_reps;
+        if (hw != null && hr != null && (hw > e.top_weight || (hw === e.top_weight && hr > e.top_reps))) {
+          const heaviest = set(hw, hr, e.heaviest_rpe);
+          // Body-weight reps with no added weight have no estimate to compare.
+          if (e.bodyweight && hw === 0) return `${clean(e.name)} ${e.sets} sets, top ${heaviest}`;
+          return `${clean(e.name)} ${e.sets} sets, heaviest ${heaviest}, best e1RM ${num(e.e1rm, 1)} from ${set(e.top_weight, e.top_reps, e.top_rpe)}`;
+        }
+        return `${clean(e.name)} ${e.sets} sets, top ${set(e.top_weight, e.top_reps, e.top_rpe)} (e1RM ${num(e.e1rm, 1)})`;
       })
       .join('; ');
     const more = w.exercises.length - Math.min(w.exercises.length, limits.exercisesPerWorkout);

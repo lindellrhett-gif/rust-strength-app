@@ -147,6 +147,44 @@ describe('formatContext', () => {
     expect(out).toContain('Protein goal reached on 4 of 10 logged days.');
   });
 
+  test('names the heaviest set when it isn\'t the one with the best estimate', () => {
+    // Dec 4, 2026: 280 x 1 at RPE 9.5 (e1RM 294) then 290 x 1 at RPE 10 (e1RM 290).
+    const bench = {
+      name: 'Barbell Bench Press',
+      muscle: 'chest',
+      sets: 4,
+      top_weight: 280,
+      top_reps: 1,
+      top_rpe: 9.5,
+      e1rm: 294,
+      bodyweight: false,
+    };
+    const day = (heaviest: object) =>
+      context({ workouts: [{ date: '2026-12-04', name: 'Push', minutes: 86, exercises: [{ ...bench, ...heaviest }] }] });
+
+    const out = formatContext(day({ heaviest_weight: 290, heaviest_reps: 1, heaviest_rpe: 10 }));
+    expect(out).toContain('Barbell Bench Press 4 sets, heaviest 290 x 1 at RPE 10, best e1RM 294 from 280 x 1 at RPE 9.5');
+    expect(out).not.toContain('top 280');
+
+    // Same set, or a summary from before migration 0054: as before.
+    const same = 'Barbell Bench Press 4 sets, top 280 x 1 at RPE 9.5 (e1RM 294)';
+    expect(formatContext(day({ heaviest_weight: 280, heaviest_reps: 1, heaviest_rpe: 9.5 }))).toContain(same);
+    expect(formatContext(day({}))).toContain(same);
+    expect(formatContext(day({ heaviest_weight: 290, heaviest_reps: 1, heaviest_rpe: null }))).toContain(
+      'heaviest 290 x 1, best e1RM 294',
+    );
+    // Same weight, more reps, lower estimate: still named.
+    expect(
+      formatContext(day({ top_reps: 3, top_rpe: 7, e1rm: 336, heaviest_weight: 280, heaviest_reps: 4, heaviest_rpe: 10 })),
+    ).toContain('heaviest 280 x 4 at RPE 10, best e1RM 336 from 280 x 3 at RPE 7');
+    // Body-weight reps: the set with the most reps is the top set.
+    const pullUps = { name: 'Pull-up', muscle: 'back', sets: 3, top_weight: 0, top_reps: 8, top_rpe: null, e1rm: 0, bodyweight: true };
+    const pull = context({
+      workouts: [{ date: '2026-12-04', name: 'Pull', minutes: 40, exercises: [{ ...pullUps, heaviest_weight: 0, heaviest_reps: 12, heaviest_rpe: 9 }] }],
+    });
+    expect(formatContext(pull)).toContain('Pull-up 3 sets, top 12 reps at RPE 9');
+  });
+
   test('shows weigh-ins in pounds for a pounds account, kilograms otherwise', () => {
     expect(formatContext(context())).toContain('Weigh-ins: 2026-11-27 180.8 lb.');
     expect(formatContext(context({ unit: 'kg' }))).toContain('Weigh-ins: 2026-11-27 82 kg.');

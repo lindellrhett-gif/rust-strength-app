@@ -168,6 +168,9 @@ await asUser(db, alice, async () => {
   // The top set is the one with the best estimated 1RM: 175 x 8 beats 185 x 5.
   check('it has her workouts', c.workouts.length === 2 && c.workouts[0].exercises[0].top_weight === 175, c.workouts);
   check('newest first, with the top set', c.workouts[0].exercises[0].top_reps === 8 && c.workouts[0].exercises[0].sets === 2);
+  // And the heaviest set, so a heavier set with a lower estimate isn't lost (0054).
+  const bench = c.workouts[0].exercises[0];
+  check('with the heaviest set too', bench.heaviest_weight === 185 && bench.heaviest_reps === 5, bench);
   check('eight weeks of weekly totals', c.weeks.length >= 8 && c.weeks.length <= 9, c.weeks.length);
   check('a weekly sets count by muscle', c.weeks.some((w) => w.sets_by_muscle.chest === 2), c.weeks);
   check('the bench trend', c.trends[0]?.name.toLowerCase() === 'barbell bench press' && c.trends[0].weekly_best_e1rm.length === 2, c.trends);
