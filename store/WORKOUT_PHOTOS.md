@@ -279,20 +279,28 @@ age answer, not just the app.
     If review asks, use the answer in that file's "What to tell App Review".
     Google's UGC policy asks for the same, plus accepted terms (step 7).
     Apple 5.1.2 is covered by the consent prompt before the first photo.
-11. **UK Online Safety Act:** `legal/UK_ONLINE_SAFETY.md` now has a
-    reassessment draft for photos (adults post, teens see). It still needs
-    the full illegal-content and children's risk assessments updated before
-    release in the UK. The records of processing
-    (`legal/RECORDS_OF_PROCESSING.md`, risks R1 and R5 and the list near
-    the end) also say there are no photos; update them too.
+11. **UK Online Safety Act:** `legal/UK_ONLINE_SAFETY.md` section 11 is the
+    reassessment for photos (December 5). Every kind stays low, on its
+    conditions. Before the UK storefront shows photos (its 11.9):
+    - NCMEC registration and legal review (step 1);
+    - register on the NCA's CSEA reporting portal and add the NCA route to
+      `legal/MODERATION.md`, for UK-linked content that NCMEC wouldn't take
+      (s 66, in force since April 7, 2026);
+    - update `legal/RECORDS_OF_PROCESSING.md` (risks R1 and R5 and the list
+      near the end still say there are no photos);
+    - reassess when the UK's under-16 social media regulations are laid
+      (expected by the end of 2026);
+    - Rhett signs the row in section 9.
+    No product change is required for the UK.
 12. **Australia (social media minimum age):** `legal/AU_SOCIAL_MEDIA_AGE.md`
-    now has a reassessment note for photos. Adults-only posting helps, but
-    it doesn't settle the question. Reassess the whole service, its main
-    purpose and the health exclusion before release in Australia. If the
-    service is covered, reasonable steps have to deal with Australian
-    under-16 accounts across the whole service, so turning photos off for
-    them, or relying on the phone's region, wouldn't be enough by itself.
-    Rhett's call, ideally with a lawyer.
+    has the reassessment (December 5). eSafety now reads a friends feed as a
+    recommender, so the app meets all four conditions. The answer rests on
+    the health exclusion, which on balance still applies, with less margin.
+    Adults-only posting carries no weight for the classification. The
+    recommended option is to hold photos for phones set to Australia at
+    launch and turn them on after an Australian lawyer agrees. The other
+    options are to ship there with a kill switch, or make Australia 16+
+    with age assurance. Rhett's call.
 13. **Test on hosted staging and both phones** before submitting: the age
     question both ways, an approved photo, a refused one, a replaced and
     removed one (including during a check), a report, an escalation with
