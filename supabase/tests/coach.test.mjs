@@ -27,7 +27,7 @@ const workout = async (user, daysAgo, weight, name = 'Push') => {
   );
   return rows[0].id;
 };
-await workout(alice, 8, 180);
+const alicesFirst = await workout(alice, 8, 180);
 const alicesLatest = await workout(alice, 1, 185);
 const bobsWorkout = await workout(bob, 1, 999, 'Bob secret');
 await db.query(
@@ -177,6 +177,11 @@ await asUser(db, alice, async () => {
   const { rows: chat } = await db.query(`select rpc_coach_context('America/Chicago') as c`);
   check('in the chat, both newest workouts, newest first', chat[0].c.recent_workouts.length === 2 && chat[0].c.recent_workouts[0].date > chat[0].c.recent_workouts[1].date, chat[0].c.recent_workouts);
   check('and nothing of bob’s there either', !JSON.stringify(chat[0].c.recent_workouts).includes('999'));
+  // A note on an older workout gets only the workouts before it, never newer ones.
+  const { rows: oldNote } = await db.query(`select rpc_coach_context('America/Chicago', $1) as c`, [alicesFirst]);
+  check('a note on her first workout has no newer workouts as "before"', oldNote[0].c.recent_workouts.length === 0, oldNote[0].c.recent_workouts);
+  const { rows: bobsNote } = await db.query(`select rpc_coach_context('America/Chicago', $1) as c`, [bobsWorkout]);
+  check('and naming someone else’s workout gives no recent workouts', bobsNote[0].c.recent_workouts.length === 0, bobsNote[0].c.recent_workouts);
   check('eight weeks of weekly totals', c.weeks.length >= 8 && c.weeks.length <= 9, c.weeks.length);
   check('a weekly sets count by muscle', c.weeks.some((w) => w.sets_by_muscle.chest === 2), c.weeks);
   check('the bench trend', c.trends[0]?.name.toLowerCase() === 'barbell bench press' && c.trends[0].weekly_best_e1rm.length === 2, c.trends);
@@ -189,6 +194,23 @@ await asUser(db, alice, async () => {
 
   const { rows: other } = await db.query(`select rpc_coach_context('UTC', $1) as c`, [bobsWorkout]);
   check('asking about someone else’s workout gives nothing', other[0].c.focus_workout == null, other[0].c.focus_workout);
+});
+
+// Sets in the order they were done, not by order_index: the logger uses the set
+// count, so after a delete mid-workout a later set can get a lower index.
+await db.query(
+  `insert into sets (user_id, workout_id, exercise_id, weight, reps, e1rm, order_index, performed_at)
+   values ($1, $2, $3, 100, 3, 110, 5, now() - interval '1 day' + interval '1 minute'),
+          ($1, $2, $3, 101, 3, 111, 2, now() - interval '1 day' + interval '2 minutes')`,
+  [alice, alicesLatest, bench],
+);
+await asUser(db, alice, async () => {
+  const { rows } = await db.query(`select rpc_coach_context('UTC') as c`);
+  const sets = rows[0].c.recent_workouts[0].sets;
+  check('every set in the order it was done', sets.length === 4 && sets[2].weight === 100 && sets[3].weight === 101, sets);
+  const { rows: note } = await db.query(`select rpc_coach_context('UTC', $1) as c`, [alicesLatest]);
+  const fs = note[0].c.focus_workout.sets;
+  check('and the same in a note', fs.length === 4 && fs[2].weight === 100 && fs[3].weight === 101, fs);
 });
 
 const { rows: freshCtx } = await asUser(db, free, () => db.query(`select rpc_coach_context('UTC') as c`));

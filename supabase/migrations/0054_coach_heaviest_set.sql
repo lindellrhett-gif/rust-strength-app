@@ -21,8 +21,11 @@
 -- exercise. Rhett's Dec 3 and Dec 4 workouts (24 sets) add about 200
 -- tokens to each call; the cap of 60 sets a workout is about 1,500 at most.
 --
--- Only rpc_coach_context changes: the heavy_set CTE, the three keys and
--- recent_workouts. Same signature, so grants carry over; they're restated
+-- focus_workout lists its sets by performed_at instead of order_index, for
+-- the reason given at recent_workouts.
+--
+-- Only rpc_coach_context changes: the heavy_set CTE, the three keys,
+-- recent_workouts and the focus_workout set order. Same signature, so grants carry over; they're restated
 -- anyway.
 -- Safe to re-run. Apply before or after deploying the coach function; either
 -- order works.
@@ -107,8 +110,10 @@ begin
     ), '[]'::jsonb),
 
     -- Every set of the two newest finished workouts, warm-ups included, in
-    -- the order they were done (at most 60 a workout). The workout a note is
-    -- about is left out: focus_workout already has all of its sets.
+    -- the order they were done (at most 60 a workout). For a note, the two
+    -- before the workout it's about: focus_workout already has its sets.
+    -- Sets go by performed_at: order_index is the set count when a set was
+    -- logged, so a set deleted mid-workout can leave two with one index.
     'recent_workouts', coalesce((
       select jsonb_agg(jsonb_build_object(
         'date', r.day,
@@ -119,13 +124,16 @@ begin
             'exercise', e.name, 'weight', rs.weight, 'reps', rs.reps, 'rpe', rs.rpe,
             'warmup', rs.is_warmup, 'bodyweight', rs.is_bodyweight, 'seconds', rs.duration_seconds,
             'added', rs.added_weight, 'assist', rs.assist_weight
-          ) order by rs.order_index, rs.performed_at)
+          ) order by rs.performed_at, rs.id)
           from (select * from sets x where x.workout_id = r.id and x.user_id = uid
-                order by x.order_index, x.performed_at limit 60) rs
+                order by x.performed_at, x.id limit 60) rs
           join exercises e on e.id = rs.exercise_id
         ), '[]'::jsonb)
       ) order by r.started_at desc)
-      from (select * from w where p_workout is null or w.id <> p_workout
+      from (select * from w
+            where p_workout is null
+               or w.started_at < (select f.started_at from workouts f
+                                  where f.id = p_workout and f.user_id = uid)
             order by started_at desc limit 2) r
     ), '[]'::jsonb),
 
@@ -219,7 +227,7 @@ begin
           select jsonb_agg(jsonb_build_object(
             'exercise', e.name, 'weight', fs.weight, 'reps', fs.reps, 'rpe', fs.rpe,
             'warmup', fs.is_warmup, 'e1rm', round(fs.e1rm::numeric, 1)
-          ) order by fs.order_index, fs.performed_at)
+          ) order by fs.performed_at, fs.id)
           from sets fs join exercises e on e.id = fs.exercise_id
           where fs.workout_id = fw.id and fs.user_id = uid
         ), '[]'::jsonb),
