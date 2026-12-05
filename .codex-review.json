@@ -1,0 +1,6 @@
+{
+  "checks": [
+    "npm run -s typecheck",
+    "npm test --silent"
+  ]
+}
