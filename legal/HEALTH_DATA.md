@@ -1,6 +1,6 @@
 # Consumer Health Data Privacy Policy
 
-**Last updated: December 3, 2026**
+**Last updated: December 5, 2026**
 
 This policy covers the health information Rust Strength handles: what it is, where it comes from, why we have it, who else receives it, and how to see it, delete it or stop it. It is written for Washington's My Health My Data Act and similar state laws, and it applies to everyone who uses the app. Our Privacy Policy covers everything else: https://bluestemsoftware.com/rust-strength/privacy.html
 

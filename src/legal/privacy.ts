@@ -35,11 +35,12 @@ We built this app to collect as little as possible. We do not sell your data, we
 - **Trophies shown by your name (optional).** Up to two trophies you choose to show next to your name.
 - **Preferences.** Units (lb/kg), your target rep range, and the equipment you usually have available.
 - **Reactions.** If you react to a friend's session in the feed, we store which post you reacted to and which reaction you chose.
-- **Reports you file.** If you report another user, we store who you reported, the reason, and anything you type.
+- **Reports you file.** If you report another user, we store who you reported, the reason, and anything you type. If you report a workout photo, we also store which photo and workout you reported.
 - **Food diary (only with ${LEGAL.appName} Pro).** The foods and drinks you log, with the amount, the meal, the day and time, and the calories and nutrients for that amount; the foods, recipes and saved meals you create, including any barcode you add; notes on a day and whether you marked it complete; the water you log; your weigh-ins; your nutrition goals; and your diary settings, such as meal names, calories or kilojoules, and a water goal. When you import a recipe from a link we keep the recipe you save, not the link.
 - **The goal calculator's inputs (optional).** Your height, your birth year, your sex for the equation (you can leave it out), how active your days are, a goal weight and the weekly change you aim for. They are used only to estimate a calorie goal and to decide which goals are offered: weight-loss goals are offered only to adults. You can set a calorie goal of your own instead, which needs only your birth year.
 - **Your purchase (only if you buy ${LEGAL.appName} Pro).** Apple takes the payment if you buy on iPhone, and Google Play if you buy on Android; we never see your card details, your Apple ID or your Google account. Through our subscription provider, RevenueCat, we learn which plan you bought (monthly, yearly or Lifetime), when, its price and currency, Apple's or Google Play's transaction or order identifiers, whether it is a free trial, whether it will renew or was refunded, and when it ends. We keep whether you have Pro, which plan, and when it renews or ends, to unlock Pro's features.
 - **What you ask the AI coach (only with ${LEGAL.appName} Pro, and only if you turn the coach on).** Your messages to the coach, its answers, the notes it writes after your workouts and its weekly check-ins, any answer you report and the reason you give, your answer to "Are you 18 or older?", and when you turned the coach on. We also keep a record of each time the coach answers (when, how long the answer was, and its estimated cost) to apply the coach's message limits.
+- **Workout photos (in versions of the app that offer them), only if you're 18 or older and add one to a finished workout.** The photo you take or pick, shrunk and saved again as a new image without its location or camera details. We store it with your account and show it only to the people who can see that workout (Section 4). Before it's shown, it's checked automatically (Section 5). We also note when you confirmed you're 18 or older and agreed to the check, the result of each check, and the photos you've hidden by reporting them.
 
 ### Created automatically
 
@@ -50,15 +51,15 @@ We built this app to collect as little as possible. We do not sell your data, we
 
 ### What we do NOT collect
 
-We do not collect your real name, phone number, photos, videos, contacts, microphone or camera data, advertising identifiers, biometric data, government identifiers, or payment information. We collect your location only while you are recording a run, as described above.
+We do not collect your real name, phone number, videos, contacts, microphone data, advertising identifiers, biometric data, government identifiers, or payment information. We collect a photo only when you add one to a workout, and your location only while you are recording a run, as described above.
 
 The app can ask for these device permissions, each only when you use the feature that needs it, and each can be turned off in your phone's settings at any time:
 
 - **Notifications**, only if you switch on "Alert when rest is over" in your profile. That alert is scheduled on your phone by your phone. No push token or device identifier is created, and nothing about it is sent to us.
 - **Location**, only while you use the app ("While Using the App" on iPhone), when you start recording a run, or if you choose to place a privacy zone where you are standing. The app never asks for "Always" or "Allow all the time".
 - **Motion & Fitness** (iPhone only), when you start a run, choose to show today's steps, or turn on Share daily steps.
-- **Photos, add only**, the first time you tap Save to Photos on a share card (see Section 4). The app can add the card to your library; it cannot see, read or upload any of your photos.
-- **Camera**, the first time you open the barcode scanner in the food diary. The barcode is read on your phone. The camera picture is not recorded, saved or sent anywhere; only the barcode's number is used, to look up the food (see Section 5). You can type a barcode instead.
+- **Photos, add only**, the first time you tap Save to Photos on a share card (see Section 4). The app can add the card to your library; it cannot see or read your library. When you add a workout photo from your library, you pick it in your phone's own photo picker, which gives the app only the photo you pick and needs no permission. Nothing else in your library is uploaded.
+- **Camera**, the first time you open the barcode scanner in the food diary, or choose to take a workout photo. For a barcode, the barcode is read on your phone and the camera picture is not recorded, saved or sent anywhere; only the barcode's number is used, to look up the food (see Section 5). You can type a barcode instead. A workout photo you take is used only as that workout's photo.
 
 While a run records, and while the rest timer runs between sets, the app shows it on your Lock Screen and in the Dynamic Island (a run's time, distance and pace; the rest left and your next set), where anyone holding your phone can see it. This needs no permission, is done on your phone, and nothing about it is sent to us. You can turn it off under Live Activities in your phone's settings for the app. Android has no Lock Screen display like this: while a run records there, Android shows a "Recording your run" notification instead, which it requires for an app that measures location with the screen off. It is made on your phone and nothing about it is sent to us.
 
@@ -85,12 +86,13 @@ We use it only to run the features you see: showing your history, estimating you
 - To record runs and show your routes, splits, records and running history, to speak your distance and pace during a run, and to count your steps
 - To keep your food diary: look up foods, add up calories and nutrients, estimate a calorie goal, and show your reports and weight trend
 - To run the friends feature you opt into, including the feed and reactions
+- To show a workout photo you add to the people who can see that workout, after checking it automatically
 - To answer your questions in the AI coach and write its workout notes and weekly check-ins, if you turn it on
 - To work out your XP, level and badges from the totals above
 - To review reports of abuse
 - To keep the service working and secure
 
-We do not use your information for advertising, and we make no automated decisions about you that have legal or similarly significant effects. The app does work things out from what you log, such as weight suggestions, a calorie goal, the coach's advice, your level and trophies, only to show them to you, and you are free to ignore them.
+We do not use your information for advertising, and we make no automated decisions about you that have legal or similarly significant effects. The app does work things out from what you log, such as weight suggestions, a calorie goal, the coach's advice, your level and trophies, only to show them to you, and you are free to ignore them. The automatic photo check decides only whether a photo is posted; if it refuses one, you can email us about it.
 
 ## 4. What other people can see
 
@@ -99,7 +101,7 @@ The social features are **opt-in**. Until you choose a username and add a friend
 - **Anyone signed in** can search usernames and display names — but only for accounts that have chosen their own handle. Nothing else is visible.
 - **Accepted friends** can see your username, display name, trophies, badges, level, streak, consistency, total workouts, total volume, total reps and sets, total time trained, activity totals, total distance run, how many friends you have, how many reactions your posts have received, the trophies you chose to show by your name, your daily step totals if you share them, your per-exercise personal bests (for bodyweight and assisted exercises, only your reps: they show as BW, never a weight), the dates you worked out, and whether you log in pounds or kilograms (so totals can be compared fairly).
 - **The leaderboard** ranks you and your accepted friends by current streak, total weight lifted, workout time, consistency, activity time, distance run and, for people who share them, daily steps. It uses only the figures listed above, and only you and your accepted friends appear on it.
-- **Accepted friends also see a summary of each session in the feed and on your profile** (see below).
+- **Accepted friends also see a summary of each session in the feed and on your profile** (see below), with its workout photo if you added one.
 - **Nobody** can see your email address, bodyweight, notes, planned sessions, rest days, privacy zones, saved routes, step counts (unless you share daily steps), the full route of any run, the individual sets inside a workout, or anything in your food diary. Rest days you mark do keep your streak going and count toward your consistency, so those two figures reflect them, but the days themselves are never shown to anyone.
 
 ### The friend feed
@@ -114,6 +116,7 @@ While sharing is on, a summary of each workout you finish or activity you log, i
 - which exercises you did, by name
 - how many personal records you set
 - for an activity, its distance if you recorded one, and for a run, its pace
+- for a workout, the photo you added to it, if any
 
 **The individual sets are never shared** — not the weight, reps or RPE of any single set, and not your notes.
 
@@ -125,6 +128,8 @@ Each run has its own sharing switches, and Running settings sets the default for
 - **Show the map to friends.** You choose this on the recording screen for every run, and it starts **off** unless you change the default in Running settings. Off, friends see your distance, time and pace, not where you ran. You always see the outline of your own runs. If you turn it on, friends see a simplified outline of the route with the first and last 200 metres always removed, and any part of the start or end inside one of your privacy zones removed too. The trimming happens on our server, so the full route never reaches anyone else's phone. A route that passes through a privacy zone in the middle is still shown there: zones hide where a run starts and ends, not where it goes.
 
 Friends can react to a post. You see how many of each reaction a post received, but **not who left them**.
+
+**Workout photos.** A photo you add to a workout is seen by exactly the people who can see that workout: you, and your accepted friends while you share your sessions, unless either of you has blocked the other. Under-18s you are friends with can see it too. If you stop sharing, remove a friend or block someone, they can no longer open it, though a link their phone already has can keep working for a short time, and their phone may keep a copy of what it has already shown. A friend can report a photo with the ••• button on the post: that hides the photo from them straight away and sends it to us to review, as the Terms describe.
 
 **You can switch this off.** In Profile, under "Sharing with friends", turn off "Show my sessions in the feed" and your sessions stop appearing for everyone immediately, in the feed and on your profile. The rest of the friends features keep working.
 
@@ -155,7 +160,7 @@ We use these service providers:
 | Google (Maps) | Shows the maps in the app on Android | Requests for the map of the area on screen, which like any connection include your IP address, and what Google's Maps SDK collects for itself: how you move and zoom the map, crash and diagnostic details such as your device model and Android version, and its own random identifier for counting users. Not your account, and not your routes, which are drawn on your phone |
 | Open Food Facts, a non-profit food database | Looks up packaged foods for the food diary | When you scan or type a barcode, or search for a packaged food: the barcode or the words you searched, sent straight from your phone. Like any connection this includes your IP address. The request names the app, not you. Not your account, your diary or anything else you have logged |
 | RevenueCat | Runs ${LEGAL.appName} Pro: shows the plans, checks purchases with Apple or Google Play, tells the app whether you have Pro, and provides the screen for managing your plan and getting help with a purchase | Your random account identifier, the purchase details described in Section 1, technical information about the app and your device needed to process purchases (such as the app version, operating system, and your App Store or Google Play country and currency), and anything you choose to answer in its purchase-help screen, such as why you cancelled. Not your training, runs or any other app data. The app connects your account to RevenueCat when you sign in, so it can tell whether you have Pro |
-| Anthropic | Writes the AI coach's answers, notes and check-ins, if you have ${LEGAL.appName} Pro and turn the coach on | The summary of your training, runs, food diary and weigh-ins described in Section 2, your message and your recent chat with the coach, and whether you said you are 18 or older. Not your email address, account name, username or anyone else's data |
+| Anthropic | Writes the AI coach's answers, notes and check-ins, if you have ${LEGAL.appName} Pro and turn the coach on. Checks each workout photo before friends see it, if you add photos | For the coach: the summary of your training, runs, food diary and weigh-ins described in Section 2, your message and your recent chat with the coach, and whether you said you are 18 or older. For the photo check: the photo, without your account details. Not your email address, account name, username or anyone else's data |
 
 Supabase, Google, RevenueCat and Anthropic process this on our behalf under their own security and privacy terms. ${anthropicRetentionSentence()} Apple handles map requests and payments on iPhone, and Sign in with Apple, under Apple's privacy policy; Google handles map requests and payments on Android, and Sign in with Google, under Google's privacy policy; Open Food Facts handles lookups under its own terms. We may also disclose information if legally required, or to investigate abuse or protect someone's safety.
 
@@ -173,15 +178,17 @@ We use **no** advertising, crash-reporting or tracking services, and no analytic
 
 ## 7. How long we keep it
 
-We keep your data while your account exists. When you delete your account, your data is deleted immediately and permanently — see Section 8. The offline copy on your phone is cleared at the same time, and deleting the app removes it too. Backups and server logs held by our provider may persist for a short period afterwards under that provider's retention schedule.
+We keep your data while your account exists. When you delete your account, your data is deleted immediately and permanently, except for workout photo files as described below — see Section 8. The offline copy on your phone is cleared at the same time, and deleting the app removes it too. Backups and server logs held by our provider may persist for a short period afterwards under that provider's retention schedule.
 
 Your chat with the AI coach, its notes and check-ins stay until you delete them, turn the coach off, or delete your account. The record of each coach answer, used for the message limits, stays while your account exists. ${anthropicRetentionSentence()}
+
+**Workout photos.** Removing a photo takes it off your workout. We normally delete the file within a few hours. Temporary uploads, interrupted checks and failed deletions can take longer. We may keep photos and related account or report information for review or legal preservation, including after account deletion. Previously issued links and cached copies may remain available for a time. We keep check records while the file is tracked. Once that record is removed, routine cleanup deletes checks that are more than 30 days old. When we've reviewed a reported or held photo, we delete our notes about it, including who posted and who reported it, within 180 days. A photo kept as evidence of a serious case is kept until the case is closed and the law allows its deletion. What Anthropic does with the photos it checks is described in Section 5.
 
 ## 8. Deleting your account and data
 
 You can delete your account from inside the app: **Profile → Privacy & legal → Delete account**.
 
-This permanently deletes your account, profile, workouts, sets, activities, runs and their routes, best efforts, privacy zones, saved routes, running settings, daily step totals, rest days, presets, planned sessions, gyms, machines, custom exercises, friendships, blocks, badges, reactions you left, reports you filed, your food diary (entries, foods, recipes, saved meals, day notes, water, weigh-ins, nutrition goals and settings), your AI coach chat, notes, check-ins and their usage record, and our record of your subscription. Deleting a workout or activity also removes the reactions other people left on it. We also ask RevenueCat to delete its record of you and, if you use Sign in with Apple, ask Apple to end the app's access to your Apple ID (Apple asks you to confirm once more first). Apple or Google keeps its own record of your purchases under its privacy policy. **It cannot be undone and we cannot restore it.**
+This permanently deletes your account, profile, workouts, sets, activities, runs and their routes, best efforts, privacy zones, saved routes, running settings, daily step totals, rest days, presets, planned sessions, gyms, machines, custom exercises, friendships, blocks, badges, reactions you left, reports you filed, your food diary (entries, foods, recipes, saved meals, day notes, water, weigh-ins, nutrition goals and settings), your AI coach chat, notes, check-ins and their usage record, your workout photos and their check records, and our record of your subscription. Workout photos come off at once and the files are normally deleted within a few hours; photos that were reported, held or kept as evidence are kept as described in Section 7. Deleting a workout or activity also removes the reactions other people left on it. We also ask RevenueCat to delete its record of you and, if you use Sign in with Apple, ask Apple to end the app's access to your Apple ID (Apple asks you to confirm once more first). Apple or Google keeps its own record of your purchases under its privacy policy. **It cannot be undone and we cannot restore it.**
 
 **Deleting your account does not cancel a ${LEGAL.appName} Pro subscription.** Cancel it first: on iPhone in Settings > your name > Subscriptions, or Apple will keep charging you; on Android in the Play Store app > your profile > Payments & subscriptions > Subscriptions, or Google Play will keep charging you.
 
@@ -202,6 +209,8 @@ The in-app export and delete tools satisfy access and deletion immediately. For 
 ${LEGAL.appName} is not intended for children under ${LEGAL.minimumAge}, under ${LEGAL.minimumAgeCanada} in Canada, or under ${LEGAL.minimumAgeEea} in the European Union, Iceland, Liechtenstein and Norway. You must confirm you are old enough to create an account or, if you sign in with Apple or Google, before you can use the app. The app asks for the higher age when your phone's region is set to one of those countries. We do not knowingly collect information from children below these ages. If you believe one has created an account, email ${LEGAL.contactEmail} and we will delete it. We follow the US Children's Online Privacy Protection Act (COPPA) and the child-privacy laws of the other countries where the app is offered by keeping children below these ages out of the app.
 
 **The AI coach and under-18s.** The coach asks whether you are 18 or older. If you say you are not, it runs in a limited mode: it helps with training, technique and eating well, but gives no calorie numbers, calorie-cutting or weight-loss advice. We keep that yes or no answer, not your date of birth. AI chatbots may not be right for everyone under 18, so we suggest a parent or guardian helps decide whether to use it.
+
+**Workout photos and under-18s.** You must say you're 18 or older to add a workout photo. People under 18 can see photos their friends post, but can't add photos. We keep that answer, not your date of birth.
 
 ## 11. Security
 
@@ -272,13 +281,14 @@ You can contact a representative instead of us about anything to do with your in
 | Create your account and run the features you use (Sections 1 and 3), including Pro if you buy it | It is needed to provide the app you signed up for (contract, Article 6(1)(b)) |
 | Use your health information (Section 2), including showing session summaries to friends if you turn sharing on | Your explicit consent (Article 9(2)(a)) |
 | Send a summary of your health information to Anthropic for the AI coach (Section 2) | Your explicit consent, given when you turn the coach on (Article 9(2)(a)). You can withdraw it by turning the coach off |
+| Store and show the workout photos you add, and check each one automatically before friends see it (Sections 1 and 5) | It is needed to provide the feature you chose to use (contract, Article 6(1)(b)), and our legitimate interest in keeping harmful images out of the app (Article 6(1)(f)) |
 | Keep the service secure, prevent abuse and review reports | Our legitimate interest in keeping the app and the people using it safe (Article 6(1)(f)) |
 | Keep records the law requires and answer lawful requests from authorities | Legal obligation (Article 6(1)(c)) |
 
 - **Your rights:** you can ask for a copy of your information, have it corrected or erased, restrict how we use it, receive it in a machine-readable format (**Download my data**), and object to what we do on the basis of our legitimate interests. You can withdraw consent at any time, as described in Section 2. We will respond within one month; if a request is complex we may take up to two more months, and we will tell you if so.
 - **Complaints:** contact us or our representative first if you can. You can also complain to a data protection authority: in the UK, the Information Commissioner's Office (https://ico.org.uk); in the EU, Iceland, Liechtenstein and Norway, the authority where you live (listed at https://www.edpb.europa.eu/about-edpb/about-edpb/members_en).
-- **Transfers to the United States:** Supabase's data processing agreement includes the European Commission's standard contractual clauses and the UK addendum to them, which set the protections your information keeps while it is held in the United States. Email us for a copy. Anthropic's data processing addendum, part of its Commercial Terms, includes the same clauses for what the AI coach sends it. The other providers in Section 5 receive much less, under their own terms.
-- **Automated decisions:** we make none that have legal or similarly significant effects on you. Weight suggestions and calorie goals are calculations you are free to ignore, and the coach's advice is a suggestion you are free to ignore too.
+- **Transfers to the United States:** Supabase's data processing agreement includes the European Commission's standard contractual clauses and the UK addendum to them, which set the protections your information keeps while it is held in the United States. Email us for a copy. Anthropic's data processing addendum, part of its Commercial Terms, includes the same clauses for what the AI coach and the photo check send it. The other providers in Section 5 receive much less, under their own terms.
+- **Automated decisions:** we make none that have legal or similarly significant effects on you. Weight suggestions and calorie goals are calculations you are free to ignore, and the coach's advice is a suggestion you are free to ignore too. The photo check decides only whether a photo is posted, and you can email us if it refuses one.
 - **What you must give us:** an email address, to create an account, and the health information the app records, since recording it is what the app does. Everything else is optional.
 - **Children:** you must be at least ${LEGAL.minimumAgeEea} in the EU, Iceland, Liechtenstein and Norway, and at least ${LEGAL.minimumAge} in the UK. New accounts start with sharing off.
 
