@@ -309,7 +309,7 @@ export const qk = {
   blockedUsers: ['blocked-users'] as const,
   workoutSummary: (workoutId: string) => ['workout-summary', workoutId] as const,
   feed: ['feed'] as const,
-  /** Migration 0054: the photo on one of your workouts. */
+  /** Migration 0055: the photo on one of your workouts. */
   workoutPhoto: (workoutId: string) => ['workout-photo', workoutId] as const,
   badges: (userId: string) => ['badges', userId] as const,
   runs: ['runs'] as const,

@@ -105,14 +105,14 @@ age answer, not just the app.
    information suggests a photo is abuse material, escalate it and report
    as soon as reasonably possible; the lawyer should confirm when the duty
    to report starts.
-2. **Apply migration 0054** to the live project (SQL editor), with Rhett's
+2. **Apply migration 0055** to the live project (SQL editor), with Rhett's
    OK. It creates the three buckets and their policies (the evidence bucket
    has none), `workout_photos`, `photo_hides`, `photo_files`,
    `photo_checks`, `photo_intents`, `photo_holds`, `photo_cases`, the
    profile columns `photo_check_agreed_at`, `photo_check_notice` and
    `photo_adult_at`, and the staff views `v_photo_holds`,
    `v_photo_checks_unresolved` and `v_photo_cases`. Nothing in 1.3 uses
-   it. It stops with "0054 stopped: ..." if an earlier draft left data it
+   it. It stops with "0055 stopped: ..." if an earlier draft left data it
    can't account for; tell Claude if that happens.
 3. **Deploy the functions:**
    - `supabase functions deploy photo-check` (JWT verification on). It uses

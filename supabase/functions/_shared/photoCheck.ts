@@ -1,5 +1,5 @@
 /**
- * The automatic check on a workout photo before friends can see it (0054,
+ * The automatic check on a workout photo before friends can see it (0055,
  * Rhett, December 4, 2026), for Apple guideline 1.2's "method for filtering
  * objectionable material". The pure parts: the model, its instructions, the
  * shape of its answer and how that's read. No I/O, so the app's jest tests
@@ -13,10 +13,10 @@
  */
 export const PHOTO_CHECK_MODEL = 'claude-haiku-5-5';
 
-/** As private.photo_checks_per_day() in 0054. */
+/** As private.photo_checks_per_day() in 0055. */
 export const PHOTO_CHECKS_PER_DAY = 30;
 
-/** The bucket's own limit (0054). */
+/** The bucket's own limit (0055). */
 export const PHOTO_CHECK_MAX_BYTES = 2 * 1024 * 1024;
 
 /** Why a photo was refused, as Claude names it. "ok" for an approved one. */

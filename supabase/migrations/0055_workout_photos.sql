@@ -1,4 +1,4 @@
--- 0054_workout_photos.sql
+-- 0055_workout_photos.sql
 --
 -- A photo on a finished workout, shown on the friends feed (Rhett, December
 -- 4, 2026: one photo per workout, added after the workout and changeable or
@@ -111,7 +111,7 @@ begin
     end if;
   end if;
   if problem is not null then
-    raise exception '0054 stopped: % . An earlier draft of this migration left data behind. This migration only upgrades empty test databases; clear that data first.', problem;
+    raise exception '0055 stopped: % . An earlier draft of this migration left data behind. This migration only upgrades empty test databases; clear that data first.', problem;
   end if;
 end $$;
 
@@ -1486,7 +1486,7 @@ begin
       'usage',    (select coalesce(jsonb_agg(to_jsonb(cu) order by cu.created_at), '[]'::jsonb)
                    from coach_usage cu where cu.user_id = uid)
     ),
-    -- Workout photos (0054): which photo is on which workout, and each
+    -- Workout photos (0055): which photo is on which workout, and each
     -- automatic check of a photo. The pictures themselves are in the app,
     -- on each workout.
     'workout_photos', (select coalesce(jsonb_agg(to_jsonb(wp) order by wp.created_at), '[]'::jsonb)

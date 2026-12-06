@@ -69,7 +69,7 @@ interface Props {
 
 /**
  * The photo on a finished workout: add one, change it or remove it. It shows
- * on the friends feed to whoever can see the workout there (0054).
+ * on the friends feed to whoever can see the workout there (0055).
  *
  * Where photos are held back (src/domain/photoRegions.ts) there's no card
  * once we know the workout has no photo. A photo from before can still be

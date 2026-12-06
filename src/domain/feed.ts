@@ -116,7 +116,7 @@ export interface FeedPost {
   /** "trophy:tier" keys the author shows by their name. */
   featuredTrophies: string[];
   /**
-   * A workout's photo (0054), when it has one you're allowed to see. Fetched
+   * A workout's photo (0055), when it has one you're allowed to see. Fetched
    * after the posts; a post cached by an older build has none.
    */
   photo?: FeedPhoto | null;

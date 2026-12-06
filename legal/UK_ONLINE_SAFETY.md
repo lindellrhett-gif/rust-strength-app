@@ -588,7 +588,7 @@ done and what it found, and of the measures taken.
 ## 11. Workout photos: reassessment (December 5, 2026)
 
 **Done in good faith by Bluestem Software; not reviewed by a lawyer.** It
-covers the update after 1.3 (migration `0054`, `store/WORKOUT_PHOTOS.md`) and
+covers the update after 1.3 (migration `0055`, `store/WORKOUT_PHOTOS.md`) and
 the legal documents at version 1.8.0, which added the photo wording and are
 now published.
 

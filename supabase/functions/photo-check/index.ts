@@ -1,6 +1,6 @@
 /**
  * Checks a workout photo with Claude and, if it passes, puts it on the
- * workout (0054). The only way a photo gets onto the friends feed. The app
+ * workout (0055). The only way a photo gets onto the friends feed. The app
  * uploads the file to its own folder of the workout-photo-uploads bucket,
  * then calls this with the workout and the upload.
  *

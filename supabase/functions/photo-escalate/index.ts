@@ -1,5 +1,5 @@
 /**
- * Escalates a serious workout photo (0054, legal/MODERATION.md): for staff
+ * Escalates a serious workout photo (0055, legal/MODERATION.md): for staff
  * only, when a photo may be child sexual abuse material or otherwise needs
  * keeping as evidence. In one run it:
  *

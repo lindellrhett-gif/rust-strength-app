@@ -10,7 +10,7 @@ import {
 } from '@/domain/workoutPhoto';
 
 const user = '11111111-1111-4111-8111-111111111111';
-// As the workout-photo-uploads insert policy in 0054.
+// As the workout-photo-uploads insert policy in 0055.
 const UPLOAD_PATTERN = new RegExp(`^${user}/[0-9a-z]{8,40}\\.jpg$`);
 
 describe('resizeTarget', () => {

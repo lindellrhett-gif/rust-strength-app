@@ -28,7 +28,7 @@ import { markPhotoReported } from '@/lib/reportedPhotos';
 import { settleQueuedWrites } from './workouts';
 
 /**
- * Workout photos (migration 0054). One per finished workout, in a private
+ * Workout photos (migration 0055). One per finished workout, in a private
  * bucket. Who can read a file is decided by the bucket's policy, which asks
  * the feed's own visibility question, so nothing here widens it: a photo you
  * can't see simply doesn't come back.
@@ -185,7 +185,7 @@ async function waitForOutcome(path: string): Promise<string | null | undefined> 
  *
  * The file is uploaded to the uploads bucket, then the photo-check function
  * has Claude look at it and, if it passes, publishes it and puts it on the
- * workout (0054). Nothing reaches the feed any other way. A refused photo
+ * workout (0055). Nothing reaches the feed any other way. A refused photo
  * never shows, and the workout keeps the photo it had. The server deletes
  * every file nothing needs, so nothing is deleted here.
  */

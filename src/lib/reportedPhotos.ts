@@ -5,7 +5,7 @@ import { useEffect, useSyncExternalStore } from 'react';
  * Workouts whose photo you reported, kept on the phone so a reported photo
  * never shows again here, whatever an older copy of the feed in the cache
  * says (a reaction rolled back after a failure, say). The server already
- * hides them from you (photo_hides, 0054); this is the phone's own backstop.
+ * hides them from you (photo_hides, 0055); this is the phone's own backstop.
  * Per account. Until the account's list has been read, `ready` is false and
  * feed photos stay hidden, so a cached photo can't flash up at launch.
  */

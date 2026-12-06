@@ -82,7 +82,7 @@ export function useFriendPosts(target: string | undefined) {
 }
 
 /**
- * The workouts' photos on their posts (0054). The server decides which
+ * The workouts' photos on their posts (0055). The server decides which
  * photos come back, by the same rule as the feed; a failure just leaves them off.
  * Where photos are held back (src/domain/photoRegions.ts) none are fetched.
  */

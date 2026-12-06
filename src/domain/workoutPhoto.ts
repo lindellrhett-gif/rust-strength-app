@@ -1,5 +1,5 @@
 /**
- * A photo on a finished workout (migration 0054): one per workout, shown on
+ * A photo on a finished workout (migration 0055): one per workout, shown on
  * the friends feed to exactly who sees the workout there. The rules about who
  * sees it live in SQL; this is the arithmetic around it.
  */
@@ -8,7 +8,7 @@
 export const PHOTO_MAX_SIDE = 1600;
 /** JPEG quality it's sent at. About 300 to 500 KB for a phone photo at 1600 px. */
 export const PHOTO_QUALITY = 0.8;
-/** The bucket's own limit (0054). A photo over it isn't sent at all. */
+/** The bucket's own limit (0055). A photo over it isn't sent at all. */
 export const PHOTO_MAX_BYTES = 2 * 1024 * 1024;
 /** How long a link to a photo lasts. The feed refetches long before. */
 export const PHOTO_LINK_SECONDS = 60 * 60;
@@ -57,7 +57,7 @@ export function photoAspect(width: number, height: number): number {
 /**
  * The name for an upload: in your own folder of the uploads bucket, with a
  * random part so no two uploads share a name. The server picks the name the
- * photo is published under. Must match the upload policy in 0054.
+ * photo is published under. Must match the upload policy in 0055.
  */
 export function uploadPath(userId: string, random: string): string {
   const name = random.toLowerCase().replace(/[^0-9a-z]/g, '').slice(0, 40);
@@ -96,5 +96,5 @@ export function base64ToBytes(base64: string): Uint8Array {
   return bytes;
 }
 
-/** The photo-check notice's version. Raise it, with the server's private.photo_check_notice() (0054), whenever PHOTO_CHECK_NOTICE's words change, so everyone agrees again. */
+/** The photo-check notice's version. Raise it, with the server's private.photo_check_notice() (0055), whenever PHOTO_CHECK_NOTICE's words change, so everyone agrees again. */
 export const PHOTO_CHECK_NOTICE_VERSION = 1;

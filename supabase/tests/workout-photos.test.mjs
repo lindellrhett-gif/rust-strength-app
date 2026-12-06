@@ -1,4 +1,4 @@
-// Migration 0054: a photo on a finished workout. Saying you're 18 or older
+// Migration 0055: a photo on a finished workout. Saying you're 18 or older
 // and agreeing to the check, uploading, the check that publishes it
 // (photo_checks, photo_files, photo_intents), who can read it, replacing and
 // removing it, Report photo and its holds, deleting files (and the race with
@@ -802,21 +802,21 @@ check(
 );
 
 // --- Over a draft that left data -----------------------------------------------------------------
-const sql0054 = readFileSync(join(MIGRATIONS, '0054_workout_photos.sql'), 'utf8');
-const draftDb = await freshDb({ upTo: 53 });
+const sql0055 = readFileSync(join(MIGRATIONS, '0055_workout_photos.sql'), 'utf8');
+const draftDb = await freshDb({ upTo: 54 });
 await draftDb.exec(`create table photo_evidence (object_path text); insert into photo_evidence values ('x')`);
 check(
   'the migration refuses to run over a draft that left evidence behind',
-  /0054 stopped: photo_evidence has rows/.test(await errorOf(() => draftDb.exec(sql0054))),
+  /0055 stopped: photo_evidence has rows/.test(await errorOf(() => draftDb.exec(sql0055))),
 );
-const draftDb2 = await freshDb({ upTo: 53 });
+const draftDb2 = await freshDb({ upTo: 54 });
 await draftDb2.exec(`
   insert into storage.buckets (id, name) values ('workout-photos', 'workout-photos');
   insert into storage.objects (bucket_id, name) values ('workout-photos', 'someone/old.jpg');
 `);
 check(
   'or files in the bucket nothing tracks',
-  /files from a draft/.test(await errorOf(() => draftDb2.exec(sql0054))),
+  /files from a draft/.test(await errorOf(() => draftDb2.exec(sql0055))),
 );
 
 done();

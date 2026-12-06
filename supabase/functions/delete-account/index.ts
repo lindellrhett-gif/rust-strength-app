@@ -12,7 +12,7 @@
  *     deleted, so the account and its purchase records stay together.
  *     Their workout photos come off their workouts with it, and the
  *     photo-cleanup function deletes the files within a couple of hours,
- *     except any held for staff (0054). Nothing here deletes files itself,
+ *     except any held for staff (0055). Nothing here deletes files itself,
  *     so a held photo can't be lost this way.
  *  3. Their RevenueCat customer, once subscriptions are on, so its purchase
  *     records don't outlive the account. This runs only after the account is

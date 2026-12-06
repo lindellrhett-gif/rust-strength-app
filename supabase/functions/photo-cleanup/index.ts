@@ -1,5 +1,5 @@
 /**
- * Deletes workout photo files nothing needs any more (migration 0054):
+ * Deletes workout photo files nothing needs any more (migration 0055):
  *
  *  - Published files (workout-photos) retired an hour or more ago: replaced,
  *    removed, refused, or their workout or account deleted. Never one with

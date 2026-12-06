@@ -141,7 +141,7 @@ the moderation burden completely.
 
 ## Workout photos
 
-Migration 0054. One photo per finished workout, seen only by friends who can
+Migration 0055. One photo per finished workout, seen only by friends who can
 see that workout. Only people who say they're 18 or older can add photos
 (Rhett, December 4, 2026); friends of any age see them. Three Storage
 buckets:

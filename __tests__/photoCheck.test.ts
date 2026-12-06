@@ -1,7 +1,7 @@
 /**
  * The automatic photo check's pure parts (supabase/functions/_shared/photoCheck.ts):
  * reading Claude's verdict, the request the app sends, and the limits that
- * must match migration 0054.
+ * must match migration 0055.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -203,7 +203,7 @@ describe('bytes', () => {
 });
 
 describe('limits and schema', () => {
-  const sql = readFileSync(join(__dirname, '../supabase/migrations/0054_workout_photos.sql'), 'utf8');
+  const sql = readFileSync(join(__dirname, '../supabase/migrations/0055_workout_photos.sql'), 'utf8');
 
   it('caps checks a day as the migration does', () => {
     expect(sql).toMatch(new RegExp(`photo_checks_per_day\\(\\)\\s+returns int language sql immutable as \\$\\$ select ${PHOTO_CHECKS_PER_DAY} \\$\\$`));
