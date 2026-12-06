@@ -159,7 +159,10 @@ messages pay to write it to the five-minute cache. Shorter answers (median
 version 3 (December 1, 2026) notes and check-ins aren't cached, which saves
 about 1¢ each (check-ins about $0.04); a chat question asked within five
 minutes of the last one reads the cached summary for about 0.2¢ instead of
-3¢. Trimming the summary would save more. The first estimate was about $0.025 a chat message with caching. A typical user (about 55 calls a
+3¢. Trimming the summary would save more. Migration 0054 (December 5, 2026)
+adds every set of the two newest workouts: about 200 tokens for a typical
+account (Rhett's 24 sets), at most about 1,500 at the 60-set cap, so
+about 0.1¢ more a message at typical size. The first estimate was about $0.025 a chat message with caching. A typical user (about 55 calls a
 month) costs about $1.40. At the 150-message cap the most a user can cost is
 about $3.75 plus notes and check-ins. That assumes typical answers. The worst
 case, with the December 2 caps, is about $0.20 a chat message (a 2,000-token

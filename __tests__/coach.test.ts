@@ -147,6 +147,98 @@ describe('formatContext', () => {
     expect(out).toContain('Protein goal reached on 4 of 10 logged days.');
   });
 
+  test('names the heaviest set when it isn\'t the one with the best estimate', () => {
+    // Dec 4, 2026: 280 x 1 at RPE 9.5 (e1RM 294) then 290 x 1 at RPE 10 (e1RM 290).
+    const bench = {
+      name: 'Barbell Bench Press',
+      muscle: 'chest',
+      sets: 4,
+      top_weight: 280,
+      top_reps: 1,
+      top_rpe: 9.5,
+      e1rm: 294,
+      bodyweight: false,
+    };
+    const day = (heaviest: object) =>
+      context({ workouts: [{ date: '2026-12-04', name: 'Push', minutes: 86, exercises: [{ ...bench, ...heaviest }] }] });
+
+    const out = formatContext(day({ heaviest_weight: 290, heaviest_reps: 1, heaviest_rpe: 10 }));
+    expect(out).toContain('Barbell Bench Press 4 sets, heaviest 290 x 1 at RPE 10, best e1RM 294 from 280 x 1 at RPE 9.5');
+    expect(out).not.toContain('top 280');
+
+    // Same set, or a summary from before migration 0054: as before.
+    const same = 'Barbell Bench Press 4 sets, top 280 x 1 at RPE 9.5 (e1RM 294)';
+    expect(formatContext(day({ heaviest_weight: 280, heaviest_reps: 1, heaviest_rpe: 9.5 }))).toContain(same);
+    expect(formatContext(day({}))).toContain(same);
+    expect(formatContext(day({ heaviest_weight: 290, heaviest_reps: 1, heaviest_rpe: null }))).toContain(
+      'heaviest 290 x 1, best e1RM 294',
+    );
+    // Same weight, more reps, lower estimate: still named.
+    expect(
+      formatContext(day({ top_reps: 3, top_rpe: 7, e1rm: 336, heaviest_weight: 280, heaviest_reps: 4, heaviest_rpe: 10 })),
+    ).toContain('heaviest 280 x 4 at RPE 10, best e1RM 336 from 280 x 3 at RPE 7');
+    // Body-weight reps: the set with the most reps is the top set.
+    const pullUps = { name: 'Pull-up', muscle: 'back', sets: 3, top_weight: 0, top_reps: 8, top_rpe: null, e1rm: 0, bodyweight: true };
+    const pull = context({
+      workouts: [{ date: '2026-12-04', name: 'Pull', minutes: 40, exercises: [{ ...pullUps, heaviest_weight: 0, heaviest_reps: 12, heaviest_rpe: 9 }] }],
+    });
+    expect(formatContext(pull)).toContain('Pull-up 3 sets, top 12 reps at RPE 9');
+  });
+
+  test('lists every set of the newest workouts, warm-ups marked', () => {
+    const set = (exercise: string, weight: number, reps: number, rpe: number | null, more: object = {}) => ({
+      exercise,
+      weight,
+      reps,
+      rpe,
+      warmup: false,
+      bodyweight: false,
+      seconds: null,
+      ...more,
+    });
+    const out = formatContext(
+      context({
+        recent_workouts: [
+          {
+            date: '2026-12-04',
+            name: 'Push',
+            total_sets: 11,
+            sets: [
+              set('Barbell Bench Press', 45, 10, null, { warmup: true }),
+              set('Barbell Bench Press', 135, 10, null, { warmup: true }),
+              set('Barbell Bench Press', 280, 1, 9.5),
+              set('Barbell Bench Press', 290, 1, 10),
+              set('Dip', 0, 12, 8, { bodyweight: true }),
+              set('Dip', 205, 8, 9, { bodyweight: true, added: 25 }),
+              set('Assisted Pull-up', 130, 6, null, { assist: 50 }),
+              set('Plank', 0, 1, null, { seconds: 60 }),
+              set('Plank', 25, 3, null, { seconds: 45 }),
+              set('Barbell Bench Press', 225, 6, 8),
+            ],
+          },
+          { date: '2026-12-02', name: null, total_sets: 0, sets: [] },
+        ],
+      }),
+    );
+    expect(out).toContain('Every set of their last 2 workouts, in order, newest first:');
+    expect(out).toContain(
+      '- 2026-12-04 Push: Barbell Bench Press 45 x 10 (warm-up), 135 x 10 (warm-up), 280 x 1 RPE 9.5, 290 x 1 RPE 10; ' +
+        'Dip 12 reps RPE 8, 8 reps with 25 lb added RPE 9; Assisted Pull-up 6 reps with 50 lb assistance; ' +
+        'Plank 60 s, 3 x 45 s with 25 lb; Barbell Bench Press 225 x 6 RPE 8; 1 more set left out.',
+    );
+    expect(out).toContain('- 2026-12-02 Workout: no sets.');
+    // In a note, they're the workouts before the one the note is about.
+    const noteOut = formatContext(
+      context({
+        recent_workouts: [{ date: '2026-12-03', name: 'Legs', total_sets: 1, sets: [set('Squat', 315, 5, 8)] }],
+        focus_workout: { date: '2026-12-04', name: 'Push', minutes: 86, sets: [], previous_best_e1rm: {} },
+      }),
+    );
+    expect(noteOut).toContain('Every set of the workout before focus_workout, in order, newest first:');
+    // A summary from before migration 0054 has no such section.
+    expect(formatContext(context())).not.toContain('Every set of their last');
+  });
+
   test('shows weigh-ins in pounds for a pounds account, kilograms otherwise', () => {
     expect(formatContext(context())).toContain('Weigh-ins: 2026-11-27 180.8 lb.');
     expect(formatContext(context({ unit: 'kg' }))).toContain('Weigh-ins: 2026-11-27 82 kg.');
@@ -657,8 +749,23 @@ describe('outside review: answers the checks used to miss', () => {
         best_ever_e1rm: 150,
         best_ever_on: '2021-03-04',
       })),
+      recent_workouts: Array.from({ length: 2 }, (_, w) => ({
+        date: `2026-11-${28 - w}`,
+        name: `Session ${w}`,
+        total_sets: 80,
+        sets: Array.from({ length: 60 }, (_, i) => ({
+          exercise: `Exercise number ${i}`,
+          weight: 100 + i,
+          reps: 8,
+          rpe: 8,
+          warmup: false,
+          bodyweight: false,
+          seconds: null,
+        })),
+      })),
     });
     const text = formatContext(big);
+    expect(text).toContain('Every set of their last 2 workouts');
     expect(text.length).toBeLessThanOrEqual(MAX_SUMMARY_CHARS);
     expect(text.startsWith('<training_data>')).toBe(true);
     expect(text.endsWith('</training_data>')).toBe(true);
