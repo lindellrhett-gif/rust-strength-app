@@ -1,8 +1,15 @@
+import { onlineManager } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, AppState, Platform } from 'react-native';
 
-import { PHOTO_CHECK_NOTICE, usePhotoCheckConsent, useSetWorkoutPhoto } from '@/data/workoutPhotos';
+import {
+  PHOTO_CHECK_NOTICE,
+  PHOTO_OFFLINE,
+  PHOTO_UPLOAD_FAILED,
+  usePhotoCheckConsent,
+  useSetWorkoutPhoto,
+} from '@/data/workoutPhotos';
 import { forgetPendingPick, keepRecoveredPhoto, peekPendingPick, type PendingPick } from '@/lib/pendingPhotoPick';
 import { photosOfferedHere } from '@/lib/photosHere';
 import { useAuth } from '@/providers/AuthProvider';
@@ -15,10 +22,12 @@ import { useConsentGate } from '@/providers/ConsentGateProvider';
  * the consent screen. The recovered photo is kept with the note until the
  * person decides: Not now forgets it, and so do saying they're under 18,
  * cancelling the consent, and handing it to the check. Anything else (the
- * app closing, reading the Privacy Policy, no connection) offers it again
+ * app closing, reading the Privacy Policy, being offline) offers it again
  * when the app next comes to the front, while the note is under an hour
  * old. Renders nothing.
  */
+const OFFLINE_LATER = 'The photo wasn’t sent. We’ll offer it again next time you open the app with a connection.';
+
 export function PendingPhotoRecovery() {
   const { userId } = useAuth();
   const { gate } = useConsentGate();
@@ -104,12 +113,27 @@ export function PendingPhotoRecovery() {
           return;
         }
         if (answer !== 'agreed' || !stillHere()) return;
+        // Offline: keep the photo and offer it again when the app next comes
+        // to the front, instead of losing it to a send that can't start.
+        if (!onlineManager.isOnline()) {
+          Alert.alert('You’re offline', OFFLINE_LATER);
+          return;
+        }
+        // Forgotten once it's handed to the check, so it's never sent twice;
+        // kept again if it never got as far as the server.
         await forgetPendingPick();
         mutate(
           { workoutId: pick.workoutId, photo },
           {
             onSuccess: () => Alert.alert('Photo added', 'It’s on your workout now.'),
-            onError: (e) => Alert.alert('Couldn’t add the photo', e instanceof Error ? e.message : 'Please try again.'),
+            onError: (e) => {
+              const notSent = e instanceof Error && (e.message === PHOTO_OFFLINE || e.message === PHOTO_UPLOAD_FAILED);
+              if (notSent) void keepRecoveredPhoto(pick, photo);
+              Alert.alert(
+                'Couldn’t add the photo',
+                notSent ? OFFLINE_LATER : e instanceof Error ? e.message : 'Please try again.',
+              );
+            },
           },
         );
       } finally {

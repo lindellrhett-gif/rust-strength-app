@@ -267,10 +267,12 @@ create table if not exists photo_cases (
   id            bigint generated always as identity primary key,
   object_path   text not null,
   evidence_path text not null unique,
-  owner_id      uuid not null,
-  workout_id    uuid not null,
+  -- Emptied, with the paths and notes, once the evidence copy is deleted
+  -- after release.
+  owner_id      uuid,
+  workout_id    uuid,
   -- The owner, the check, every report on the photo and every hold's note,
-  -- as they were when the case was opened.
+  -- as they were when the case was opened, and again when it was secured.
   context       jsonb not null default '{}'::jsonb,
   opened_note   text check (opened_note is null or length(opened_note) <= 2000),
   opened_at     timestamptz not null default now(),
@@ -289,6 +291,9 @@ create table if not exists photo_cases (
 );
 create unique index if not exists photo_cases_one_open
   on photo_cases (object_path) where released_at is null;
+-- A database that ran an earlier draft of this migration had them required.
+alter table photo_cases alter column owner_id drop not null;
+alter table photo_cases alter column workout_id drop not null;
 
 -- When the person agreed to photos going to Anthropic for the check, which
 -- version of the notice they saw, and when they said they're 18 or older.
@@ -942,8 +947,9 @@ $$;
 
 /**
  * After Storage deleted them: note released cases' evidence as deleted and
- * empty what they kept about people. The case's dates and report number
- * stay as the record.
+ * empty what they kept about people: the snapshot, both accounts' ids (also
+ * in the paths) and the notes. The case number, its dates, the CyberTipline
+ * report number and who authorised the release stay as the record.
  */
 create or replace function rpc_photo_case_cleanup_done(p_names text[])
 returns int
@@ -955,7 +961,14 @@ declare
   n int;
 begin
   update photo_cases c
-  set evidence_deleted_at = now(), context = '{}'::jsonb
+  set evidence_deleted_at = now(),
+      context = '{}'::jsonb,
+      owner_id = null,
+      workout_id = null,
+      object_path = 'deleted',
+      evidence_path = 'deleted:case' || c.id::text,
+      opened_note = null,
+      release_note = null
   where c.evidence_path = any (coalesce(p_names, '{}'))
     and c.released_at is not null
     and c.evidence_deleted_at is null
@@ -1215,8 +1228,26 @@ begin
   ) then
     raise exception 'evidence copy not found' using errcode = 'P0002';
   end if;
+  -- The same lock a report takes, so a report filed since the case opened
+  -- (a friend with the card still on screen) is in what the case keeps
+  -- before its hold is released.
   perform 1 from photo_files where object_path = v_case.object_path for update;
-  update photo_cases set secured_at = coalesce(secured_at, now()) where id = p_case_id;
+  update photo_cases
+  set secured_at = coalesce(secured_at, now()),
+      -- Taken once: a repeat call doesn't replace it with a list that has
+      -- lost reports deleted since.
+      context = case when secured_at is not null then context else context || jsonb_build_object(
+        'reports_when_secured',
+        (select coalesce(jsonb_agg(jsonb_build_object(
+           'id', r.id, 'created_at', r.created_at, 'status', r.status, 'details', r.details,
+           'reporter', private.photo_owner_context(r.reporter_id)) order by r.created_at), '[]'::jsonb)
+         from user_reports r where r.photo_path = v_case.object_path),
+        'holds_when_secured',
+        (select coalesce(jsonb_agg(jsonb_build_object(
+           'id', h.id, 'reason', h.reason, 'created_at', h.created_at, 'released_at', h.released_at,
+           'context', h.context) order by h.created_at), '[]'::jsonb)
+         from photo_holds h where h.object_path = v_case.object_path)) end
+  where id = p_case_id;
   update photo_holds
   set released_at = now(), release_note = 'moved to case ' || p_case_id::text
   where object_path = v_case.object_path and released_at is null;

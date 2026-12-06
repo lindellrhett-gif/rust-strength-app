@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { Alert, Linking, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from './Button';
 import { Card } from './Card';
@@ -14,7 +14,7 @@ import {
 } from '@/data/workoutPhotos';
 import { photoAspect } from '@/domain/workoutPhoto';
 import { forgetPendingPick, rememberPendingPick } from '@/lib/pendingPhotoPick';
-import { photosOfferedHere } from '@/lib/photosHere';
+import { usePhotosOfferedHere } from '@/lib/photosHere';
 import { useAuth } from '@/providers/AuthProvider';
 import { colors } from '@/theme/colors';
 import { radius, spacing, text } from '@/theme/typography';
@@ -86,7 +86,7 @@ export function WorkoutPhotoCard({ workoutId }: Props) {
   const sharing = profile.data?.share_workouts ?? true;
   const busy = setPhoto.isPending || removePhoto.isPending;
   const current = photo.data ?? null;
-  const offered = photosOfferedHere();
+  const offered = usePhotosOfferedHere();
 
   const choose = async (source: Source) => {
     try {
@@ -164,7 +164,9 @@ export function WorkoutPhotoCard({ workoutId }: Props) {
       )}
       {!offered && current ? (
         <Text style={[text.bodyMuted, styles.note]}>
-          {sharing
+          {Platform.OS === 'web'
+            ? 'Add, change or remove workout photos in the phone app.'
+            : sharing
             ? 'Photos aren’t available where you are yet. Friends elsewhere who can see this workout still see this one, and you can remove it.'
             : 'Photos aren’t available where you are yet. Only you see this one while workout sharing is off, and you can remove it.'}
         </Text>

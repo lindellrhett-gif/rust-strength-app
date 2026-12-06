@@ -618,6 +618,11 @@ check(
     await errorOf(() => asService(() => db.query(`select rpc_photo_case_secured($1)`, [opened.case_id]))),
   ),
 );
+// A friend with the card still open reports it while the copy is made.
+const hana = await createUser(db, 'hana@example.com');
+await db.query(`update profiles set share_workouts = true where user_id = $1`, [hana]);
+await db.query(`insert into friendships (requester_id, addressee_id, status) values ($1, $2, 'accepted')`, [alice, hana]);
+await report(hana, done6, serious.path, 'reported during the copy');
 await asService(() =>
   db.query(`insert into storage.objects (bucket_id, name) values ('workout-photo-evidence', $1)`, [opened.evidence_path]),
 );
@@ -629,6 +634,14 @@ check(
 await asService(() => db.query(`delete from storage.objects where bucket_id = 'workout-photos' and name = $1`, [serious.path]));
 await asService(() => db.query(`select rpc_photo_cleanup_done($1)`, [[serious.path]]));
 check('the original then goes', (await fileState(serious.path)) === null);
+const securedContext = (await db.query(`select context from photo_cases where id = $1`, [opened.case_id])).rows[0].context;
+check(
+  'the case keeps a report filed while the copy was made, with its reporter',
+  securedContext.reports_when_secured?.some(
+    (r) => r.details === 'reported during the copy' && r.reporter?.email === 'hana@example.com',
+  ) && securedContext.holds_when_secured?.some((h) => h.context?.reporter?.email === 'hana@example.com'),
+  securedContext,
+);
 await db.query(`update user_reports set status = 'actioned' where photo_path = $1`, [serious.path]);
 check(
   'closing the report leaves the case open',
@@ -656,11 +669,21 @@ const toDelete = (await asService(() => db.query(`select name from rpc_photo_cas
 check('once released, cleanup is given its evidence copy', toDelete.includes(opened.evidence_path), toDelete);
 await asService(() => db.query(`delete from storage.objects where bucket_id = 'workout-photo-evidence' and name = $1`, [opened.evidence_path]));
 await asService(() => db.query(`select rpc_photo_case_cleanup_done($1)`, [[opened.evidence_path]]));
-const closedCase = (await db.query(`select context, evidence_deleted_at, cybertip_report from photo_cases where id = $1`, [opened.case_id]))
-  .rows[0];
+const closedCase = (await db.query(`select * from photo_cases where id = $1`, [opened.case_id])).rows[0];
+const leftover = JSON.stringify(closedCase);
 check(
-  'and then the case keeps only its dates and report number',
-  JSON.stringify(closedCase.context) === '{}' && !!closedCase.evidence_deleted_at && closedCase.cybertip_report === 'TEST-1',
+  'and then the case keeps only its number, dates, report number and who released it',
+  JSON.stringify(closedCase.context) === '{}' &&
+    !!closedCase.evidence_deleted_at &&
+    closedCase.cybertip_report === 'TEST-1' &&
+    closedCase.release_authorized_by === 'Rhett' &&
+    closedCase.owner_id === null &&
+    closedCase.workout_id === null &&
+    closedCase.opened_note === null &&
+    closedCase.release_note === null &&
+    !leftover.includes(alice) &&
+    !leftover.includes(done6),
+  closedCase,
 );
 check(
   "a released case can't be reopened",

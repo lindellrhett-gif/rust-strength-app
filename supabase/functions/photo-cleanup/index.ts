@@ -14,7 +14,8 @@
  *    next time.
  *  - Evidence copies (workout-photo-evidence) of cases staff have released
  *    (rpc_photo_case_cleanup_batch), after which the case keeps only its
- *    dates and report number.
+ *    number, dates, CyberTipline report number and who authorised the
+ *    release: no snapshot, account ids, paths or notes.
  *
  * Run on a schedule (Supabase dashboard > Integrations > Cron, hourly), as a
  * POST with the header `x-cleanup-secret: <PHOTO_CLEANUP_SECRET>`. Says how

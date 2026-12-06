@@ -15,7 +15,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useProfile } from './profile';
 import { fetchPhotosQuietly } from './workoutPhotos';
 import { attachPhotos } from '@/domain/workoutPhoto';
-import { photosOfferedHere } from '@/lib/photosHere';
+import { photosOfferedHere, usePhotosOfferedHere } from '@/lib/photosHere';
 
 const PAGE_SIZE = 30;
 
@@ -31,11 +31,13 @@ export function useFriendFeed() {
   const { userId } = useAuth();
   const profile = useProfile();
   const unit = profile.data?.unit ?? 'lb';
+  // In the key, so moving to where photos are offered fetches them.
+  const photosHere = usePhotosOfferedHere();
 
   return useQuery({
     // 'posts' because the shape changed in 1.2: a post saved on the phone by an
     // older version, with no poster, must never be read as a new one.
-    queryKey: [...qk.feed, 'posts', unit],
+    queryKey: [...qk.feed, 'posts', unit, photosHere],
     enabled: !!userId,
     // A feed that never refreshes feels dead; a feed that refreshes constantly
     // burns the user's data plan for very little.
@@ -62,9 +64,10 @@ const FEED_MAX = 100;
 export function useFriendPosts(target: string | undefined) {
   const profile = useProfile();
   const unit = profile.data?.unit ?? 'lb';
+  const photosHere = usePhotosOfferedHere();
 
   return useQuery({
-    queryKey: [...qk.feed, 'author', target ?? 'none', unit],
+    queryKey: [...qk.feed, 'author', target ?? 'none', unit, photosHere],
     enabled: !!target,
     staleTime: 60_000,
     queryFn: async (): Promise<FeedPost[]> => {

@@ -11,7 +11,7 @@ import { GlyphIcon } from './TrophyIcon';
 import { evaluateBadges } from '@/domain/badges';
 import { REACTIONS, relativeTime, type FeedPost, type ReactionId } from '@/domain/feed';
 import { photoAspect } from '@/domain/workoutPhoto';
-import { photosOfferedHere } from '@/lib/photosHere';
+import { usePhotosOfferedHere } from '@/lib/photosHere';
 import { useReportedPhotos } from '@/lib/reportedPhotos';
 import { useAuth } from '@/providers/AuthProvider';
 import { colors } from '@/theme/colors';
@@ -57,7 +57,8 @@ export const FeedCard = memo(function FeedCard({
   // Hidden until this account's list is read, so a cached one can't flash up.
   const hidePhoto = post.subjectType === 'workout' && (!reported.ready || reported.ids.has(post.subjectId));
   // Where photos are held back, none show, even one from a feed saved before.
-  const photo = hidePhoto || !photosOfferedHere() ? null : (post.photo ?? null);
+  const offeredHere = usePhotosOfferedHere();
+  const photo = hidePhoto || !offeredHere ? null : (post.photo ?? null);
   const canReport = !isMine && !!photo && !!onReportPhoto;
 
   return (

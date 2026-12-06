@@ -22,6 +22,7 @@ import {
 import type { FeedPost } from '@/domain/feed';
 import type { Profile } from '@/lib/database.types';
 import { qk } from '@/lib/queryClient';
+import { photosOfferedHere } from '@/lib/photosHere';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
 import { markPhotoReported } from '@/lib/reportedPhotos';
@@ -102,6 +103,8 @@ function refreshPhoto(client: ReturnType<typeof useQueryClient>, workoutId: stri
   void client.invalidateQueries({ queryKey: qk.feed });
 }
 
+export const PHOTO_OFFLINE = 'You’re offline. Add the photo once you have a connection.';
+
 /**
  * Photo changes need a connection. They aren't queued like sets: the photo
  * isn't kept on the phone, so a change made offline couldn't be finished
@@ -111,9 +114,7 @@ function refreshPhoto(client: ReturnType<typeof useQueryClient>, workoutId: stri
  * check.
  */
 function requireOnline(): void {
-  if (!onlineManager.isOnline()) {
-    throw new Error('You’re offline. Add the photo once you have a connection.');
-  }
+  if (!onlineManager.isOnline()) throw new Error(PHOTO_OFFLINE);
 }
 
 /** What the photo-check function answers (supabase/functions/photo-check). */
@@ -140,6 +141,7 @@ const CLEAR_ANSWERS: ReadonlySet<CheckStatus> = new Set([
 /** For when the answer was lost and the server's record of the check says how it went. */
 const REFUSED_FALLBACK =
   'This photo can’t be posted. Our automatic check found it may break the photo rules in our Terms. If you think it got this wrong, email support@bluestemsoftware.com.';
+const PHOTOS_NOT_HERE = 'Workout photos aren’t available here yet.';
 const SAVE_FAILED = 'Couldn’t save the photo. Please try again.';
 const CHECK_FAILED = 'Couldn’t check the photo just now. Try again in a minute.';
 const WORKOUT_GONE = 'That workout isn’t there any more, so the photo wasn’t added.';
@@ -149,7 +151,7 @@ const CLOSED = 'This photo wasn’t added. If you have a question, email support
 /** The uploads bucket turned it away: too many waiting, or consent the server no longer accepts. */
 const UPLOAD_REFUSED =
   'Couldn’t upload the photo. If several of your photos are still being checked, try again in a little while. If this keeps happening, update the app.';
-const UPLOAD_FAILED = 'Couldn’t upload the photo. Check your connection and try again.';
+export const PHOTO_UPLOAD_FAILED = 'Couldn’t upload the photo. Check your connection and try again.';
 const APP_OUTDATED = 'This version of the app is out of date for photos. Update it, then add the photo again.';
 
 /** Storage's answer when a policy turned the upload away (403, row-level security). */
@@ -195,6 +197,8 @@ export async function setWorkoutPhoto(
   workoutId: string,
   photo: PickedPhoto,
 ): Promise<void> {
+  // Checked again here: the phone's region can change while a card is open.
+  if (!photosOfferedHere()) throw new Error(PHOTOS_NOT_HERE);
   requireOnline();
   await settleQueuedWrites(client);
 
@@ -214,7 +218,7 @@ export async function setWorkoutPhoto(
     .from(PHOTO_UPLOAD_BUCKET)
     .upload(path, bytes, { contentType: 'image/jpeg', upsert: false });
   if (upload.error) {
-    if (!uploadRefused(upload.error)) throw new Error(UPLOAD_FAILED);
+    if (!uploadRefused(upload.error)) throw new Error(PHOTO_UPLOAD_FAILED);
     // The server may hold newer consent rules than this phone knows.
     void client.invalidateQueries({ queryKey: qk.profile });
     throw new Error(UPLOAD_REFUSED);

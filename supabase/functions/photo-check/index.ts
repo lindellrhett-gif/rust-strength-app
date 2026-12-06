@@ -192,9 +192,17 @@ Deno.serve(async (req) => {
 
   try {
     // 2. The bytes that will be checked and, if they pass, shown.
-    const { data: blob, error: downloadError } = await admin.storage.from(UPLOADS).download(request.uploadPath);
-    if (downloadError || !blob) throw new Error(`download failed: ${downloadError?.message}`);
-    const raw = new Uint8Array(await blob.arrayBuffer());
+    let raw: Uint8Array;
+    try {
+      const { data: blob, error: downloadError } = await admin.storage.from(UPLOADS).download(request.uploadPath);
+      if (downloadError || !blob) throw new Error(downloadError?.message ?? 'no file');
+      raw = new Uint8Array(await blob.arrayBuffer());
+    } catch (e) {
+      // The check has started, so it gets an outcome: failed, not checking.
+      console.error(`photo-check: couldn't read ${request.uploadPath}: ${e instanceof Error ? e.message : String(e)}`);
+      await finish('failed', null, null);
+      return reply(500, { status: 'error', message: CHECK_MESSAGES.failed });
+    }
     const clean = raw.byteLength <= PHOTO_CHECK_MAX_BYTES ? normalizeJpeg(raw, jpeg as unknown as JpegCodec) : null;
     if (!clean) {
       await finish('refused', 'other', null);
