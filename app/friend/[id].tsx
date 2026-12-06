@@ -28,6 +28,7 @@ import { useFriendPosts, useReact } from '@/data/feed';
 import { useFriendPRs, useFriendStats } from '@/data/friends';
 import { useProfile } from '@/data/profile';
 import { useBlockUser, useReportUser } from '@/data/privacy';
+import { useReportPhotoPrompt } from '@/data/workoutPhotos';
 import { evaluateAchievements, totalTiersEarned } from '@/domain/achievements';
 import { evaluateBadges } from '@/domain/badges';
 import { formatDurationShort } from '@/domain/duration';
@@ -50,6 +51,7 @@ export default function FriendProfile() {
   const badgeIds = useGrantedBadges(id);
   const me = useProfile();
   const react = useReact();
+  const reportPhoto = useReportPhotoPrompt();
 
   const unit = me.data?.unit ?? 'lb';
   const theirUnit = friendDataUnit(stats.data?.unit, unit);
@@ -267,7 +269,13 @@ export default function FriendProfile() {
         onClose={() => setPostSheetOpen(false)}
       >
         {shownPost && openPost ? (
-          <FeedCard post={shownPost} nowMs={openPost.openedAt} isMine={false} onReact={onReact} />
+          <FeedCard
+            post={shownPost}
+            nowMs={openPost.openedAt}
+            isMine={false}
+            onReact={onReact}
+            onReportPhoto={() => reportPhoto(shownPost)}
+          />
         ) : null}
       </SettingsSheet>
 

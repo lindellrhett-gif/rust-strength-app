@@ -10,6 +10,10 @@
  *  2. Everything here, through rpc_delete_my_account, called as them so it
  *     runs exactly as it does from the app. If this fails, nothing else is
  *     deleted, so the account and its purchase records stay together.
+ *     Their workout photos come off their workouts with it, and the
+ *     photo-cleanup function deletes the files within a couple of hours,
+ *     except any held for staff (0055). Nothing here deletes files itself,
+ *     so a held photo can't be lost this way.
  *  3. Their RevenueCat customer, once subscriptions are on, so its purchase
  *     records don't outlive the account. This runs only after the account is
  *     gone. If RevenueCat fails then, the account stays deleted and the
