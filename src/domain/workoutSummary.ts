@@ -51,6 +51,13 @@ export interface SummaryTotals {
   totalSets: number;
 }
 
+/** Which record a row reports, if any: the weight one wins (see extractRecords). */
+export function recordKind(r: SummaryExerciseRow): PersonalRecord['kind'] | null {
+  if (r.bestWeight > 0 && r.isWeightPr) return 'weight';
+  if (r.bestE1rm > 0 && r.isE1rmPr) return 'e1rm';
+  return null;
+}
+
 /**
  * A weight PR is the headline; an e1RM PR is only reported when the weight
  * itself was not a record, so one good set does not produce two near-identical
@@ -60,7 +67,8 @@ export function extractRecords(rows: SummaryExerciseRow[]): PersonalRecord[] {
   const records: PersonalRecord[] = [];
 
   for (const r of rows) {
-    if (r.bestWeight > 0 && r.isWeightPr) {
+    const kind = recordKind(r);
+    if (kind === 'weight') {
       records.push({
         exerciseId: r.exerciseId,
         exerciseName: r.exerciseName,
@@ -72,7 +80,7 @@ export function extractRecords(rows: SummaryExerciseRow[]): PersonalRecord[] {
             ? Math.round((r.bestWeight - r.prevBestWeight) * 10) / 10
             : null,
       });
-    } else if (r.bestE1rm > 0 && r.isE1rmPr) {
+    } else if (kind === 'e1rm') {
       records.push({
         exerciseId: r.exerciseId,
         exerciseName: r.exerciseName,
@@ -118,6 +126,8 @@ export interface SessionSet {
   is_warmup: boolean;
   weight: number;
   reps: number;
+  /** Estimated 1RM, stored with the set. */
+  e1rm?: number;
   duration_seconds: number | null;
 }
 
@@ -155,6 +165,59 @@ export function longestHolds(sets: readonly SessionSet[]): Record<string, number
     out[s.exercise_id] = Math.max(out[s.exercise_id] ?? 0, s.duration_seconds);
   }
   return out;
+}
+
+/** The weight and reps of one logged set. */
+export interface TopSet {
+  weight: number;
+  reps: number;
+}
+
+/** Per exercise: the heaviest working set, and the one with the best e1RM. */
+export interface ExerciseTopSets {
+  heaviest: TopSet;
+  bestE1rm: TopSet;
+}
+
+/**
+ * The top working sets per exercise. Weight and reps always come from the
+ * same set, so 290 × 1 after 245 × 6 reads "290 × 1", not "290 × 6" (the
+ * server's bests are per column). Heaviest ties go to more reps; e1RM ties to
+ * more weight. Holds are skipped (longestHolds).
+ */
+export function topSets(sets: readonly SessionSet[]): Record<string, ExerciseTopSets> {
+  const out: Record<string, ExerciseTopSets> = {};
+  const bestE1rm: Record<string, number> = {};
+  for (const s of sets) {
+    if (s.is_warmup || s.duration_seconds != null) continue;
+    const set = { weight: s.weight, reps: s.reps };
+    const e1rm = s.e1rm ?? 0;
+    const best = out[s.exercise_id];
+    if (!best) {
+      out[s.exercise_id] = { heaviest: set, bestE1rm: set };
+      bestE1rm[s.exercise_id] = e1rm;
+      continue;
+    }
+    if (s.weight > best.heaviest.weight || (s.weight === best.heaviest.weight && s.reps > best.heaviest.reps)) {
+      best.heaviest = set;
+    }
+    const top = bestE1rm[s.exercise_id];
+    if (e1rm > top || (e1rm === top && s.weight > best.bestE1rm.weight)) {
+      best.bestE1rm = set;
+      bestE1rm[s.exercise_id] = e1rm;
+    }
+  }
+  return out;
+}
+
+/**
+ * The set a row's line shows: the one behind its record when the record is an
+ * e1RM, else the heaviest. Falls back to the server's bests without the sets.
+ */
+export function topSetOf(top: Record<string, ExerciseTopSets>, row: SummaryExerciseRow): TopSet {
+  const sets = top[row.exerciseId];
+  if (!sets) return { weight: row.bestWeight, reps: row.bestReps };
+  return recordKind(row) === 'e1rm' ? sets.bestE1rm : sets.heaviest;
 }
 
 /** Working sets per muscle group, for the body figure. Unknown exercises are skipped. */

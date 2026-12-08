@@ -16,7 +16,7 @@ import type { RunSplit } from './running/detail';
 import { haversine, type LatLon } from './running/geo';
 import { formatElevation, formatPaceValue, METERS_PER, paceSeconds, toUnit, type RunDistanceUnit } from './running/units';
 import type { MuscleGroup } from './stats';
-import type { WorkoutSummary } from './workoutSummary';
+import { topSetOf, type ExerciseTopSets, type WorkoutSummary } from './workoutSummary';
 
 /** Pixel size the cards are exported at: an Instagram story, 9:16. */
 export const CARD_EXPORT = { width: 1080, height: 1920 } as const;
@@ -100,6 +100,8 @@ export interface WorkoutCardInput {
   setsByGroup: Partial<Record<MuscleGroup, number>>;
   /** Longest hold per exercise id, for timed exercises. */
   holds: Record<string, number>;
+  /** Top working sets per exercise id (topSets), so weight and reps match. */
+  topSets: Record<string, ExerciseTopSets>;
   /** How many records and exercises fit; the rest are counted. */
   maxRecords?: number;
   maxExercises?: number;
@@ -143,12 +145,13 @@ export function buildWorkoutCard(input: WorkoutCardInput): WorkoutCard {
 
   const exercises = summary.exercises.map<CardExercise>((e) => {
     const hold = input.holds[e.exerciseId];
+    const set = topSetOf(input.topSets, e);
     const top =
       hold != null
         ? `${formatHold(hold)} hold`
-        : e.bestWeight > 0
-          ? `${trim1(e.bestWeight)} × ${e.bestReps}`
-          : `${e.bestReps} reps`;
+        : set.weight > 0
+          ? `${trim1(set.weight)} × ${set.reps}`
+          : `${set.reps} reps`;
     return {
       name: e.exerciseName,
       detail: `${e.workingSets} set${e.workingSets === 1 ? '' : 's'} · ${top}`,

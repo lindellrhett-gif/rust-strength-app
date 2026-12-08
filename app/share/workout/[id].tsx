@@ -10,7 +10,7 @@ import { useSetsForWorkout } from '@/data/sets';
 import { useWorkout, useWorkoutSummary } from '@/data/workouts';
 import { buildWorkoutCard } from '@/domain/shareCard';
 import type { MuscleGroup } from '@/domain/stats';
-import { longestHolds, setsByMuscle, summarizeSession } from '@/domain/workoutSummary';
+import { longestHolds, setsByMuscle, summarizeSession, topSets } from '@/domain/workoutSummary';
 
 /** The shareable card for one finished workout. */
 export default function ShareWorkout() {
@@ -37,6 +37,7 @@ export default function ShareWorkout() {
       unit: profile.data?.unit ?? 'lb',
       setsByGroup: setsByMuscle(sets.data, (exerciseId) => groupOf.get(exerciseId)),
       holds: longestHolds(sets.data),
+      topSets: topSets(sets.data),
       // Records take room; the exercise list gives it up.
       maxRecords: 2,
       maxExercises: hasRecords ? 4 : 6,

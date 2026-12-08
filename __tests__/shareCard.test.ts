@@ -58,7 +58,8 @@ function row(over: Partial<SummaryExerciseRow> & { exerciseId: string }): Summar
 
 describe('buildWorkoutCard', () => {
   const rows = [
-    row({ exerciseId: 'Bench Press', isWeightPr: true, bestWeight: 225, prevBestWeight: 215 }),
+    // The server's bests come from different sets: 225 x 1, then 6 reps lighter.
+    row({ exerciseId: 'Bench Press', isWeightPr: true, bestWeight: 225, bestReps: 6, prevBestWeight: 215 }),
     row({ exerciseId: 'Squat', isWeightPr: true, prevBestWeight: null }),
     row({ exerciseId: 'Plank', bestWeight: 0, bestReps: 1, volume: 0 }),
     row({ exerciseId: 'Push-Up', bestWeight: 0, bestReps: 20, volume: 0 }),
@@ -74,6 +75,10 @@ describe('buildWorkoutCard', () => {
     unit: 'lb',
     setsByGroup: { chest: 9, quads: 4, core: 3 },
     holds: { Plank: 90 },
+    topSets: {
+      'Bench Press': { heaviest: { weight: 225, reps: 1 }, bestE1rm: { weight: 205, reps: 6 } },
+      Squat: { heaviest: { weight: 200, reps: 3 }, bestE1rm: { weight: 200, reps: 3 } },
+    },
     maxRecords: 1,
     maxExercises: 5,
   });
@@ -96,9 +101,13 @@ describe('buildWorkoutCard', () => {
   it('shows each exercise its own way, and marks records', () => {
     expect(card.exercises).toHaveLength(5);
     expect(card.moreExercises).toBe(2);
-    expect(card.exercises[0]).toEqual({ name: 'Bench Press', detail: '3 sets · 225 × 5', isRecord: true });
+    // Weight and reps of the same set, not the heaviest weight with the most reps.
+    expect(card.exercises[0]).toEqual({ name: 'Bench Press', detail: '3 sets · 225 × 1', isRecord: true });
+    expect(card.exercises[1].detail).toBe('3 sets · 200 × 3');
     expect(card.exercises[2].detail).toBe('3 sets · 1:30 hold');
     expect(card.exercises[3].detail).toBe('3 sets · 20 reps');
+    // Without its sets, an exercise falls back to the server's bests.
+    expect(card.exercises[4].detail).toBe('3 sets · 200 × 5');
   });
 
   it('names the most-worked muscles', () => {
