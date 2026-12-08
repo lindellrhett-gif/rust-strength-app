@@ -9,6 +9,7 @@ import { ProPromo } from '@/components/ProPromo';
 import { SaveTemplateModal } from '@/components/SaveTemplateModal';
 import { SharePrompt } from '@/components/SharePrompt';
 import { TrophyIcon } from '@/components/TrophyIcon';
+import { WorkoutPhotoCard } from '@/components/WorkoutPhotoCard';
 import { useMyLevel } from '@/data/level';
 import { useAllTimeTotals } from '@/data/stats';
 import { useProfile, useUpdateProfile } from '@/data/profile';
@@ -137,6 +138,9 @@ export default function WorkoutSummaryScreen() {
 
         <WorkoutCoachNote workoutId={id} empty={summary.empty} />
         {summary.empty ? null : <ProPromo place="summary" />}
+
+        {/* A photo for the friends feed, while the session's still fresh. */}
+        {id ? <WorkoutPhotoCard workoutId={id} /> : null}
 
         {/* The one-time sharing question, for someone with a friend who hasn't
             answered it on the Friends tab: right after a workout is when they

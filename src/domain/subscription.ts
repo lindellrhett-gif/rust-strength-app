@@ -43,6 +43,12 @@ export const PRO_FEATURE_LIST: readonly ProFeature[] = [
     detail: 'Plans and advice built from your own lifting and running.',
     available: true,
   },
+  {
+    feature: 'photos',
+    title: 'Workout photos',
+    detail: 'Add a photo to your workouts for your friends to see on the feed.',
+    available: true,
+  },
 ];
 
 /** Whether there is anything to sell yet. */

@@ -50,7 +50,7 @@ One account per person. Do not share, sell or transfer your account.
 
 ## 4. Acceptable use
 
-The App has a social layer where other users can see your username, display name and training stats. When you type anything visible to another person, or use the App at all, you agree not to:
+The App has a social layer where other users can see your username, display name and training stats. When you type or post anything visible to another person, or use the App at all, you agree not to:
 
 - Harass, threaten, bully, stalk or abuse anyone
 - Impersonate any person or organisation, or pick a username or display name suggesting you are someone you are not
@@ -66,9 +66,11 @@ The App has a social layer where other users can see your username, display name
 - Use the App to build a competing product
 - Try to make the AI coach produce harmful content, get around its limits or safety rules, or use it for anything other than your own training
 
+**Photos (in versions of the App that offer them).** You must be 18 or older to add photos. Only post photos you took or have the right to share. Don't post nudity or sexual content, anything sexualising someone under 18, violence or graphic injury, self-harm, hate symbols, illegal drug use, threatening weapons, or anyone's private documents. Photos are checked automatically before they're shown, and we remove photos and suspend accounts that break these rules. We report child sexual abuse material to the authorities.
+
 ## 5. Content you create
 
-You keep ownership of everything you enter — your training data, names, notes and preferences. You grant us only the permission needed to run the service for you: to store your content, display it back to you, and show the parts you have chosen to share with the friends you have accepted.
+You keep ownership of everything you enter — your training data, names, notes, photos and preferences. You grant us only the permission needed to run the service for you: to store your content, display it back to you, show the parts you have chosen to share with the friends you have accepted, and have workout photos checked automatically by our service provider before they are shown.
 
 We do not claim ownership of your content, and we do not use it for marketing.
 
@@ -76,11 +78,11 @@ You are responsible for your content and confirm you have the right to post it.
 
 ## 6. Reporting and enforcement
 
-If someone's username, display name or behaviour breaks these rules, report them from their profile in the App, or email ${LEGAL.contactEmail}. You can also block any user immediately, which removes any friendship and hides you from each other.
+If someone's username, display name or behaviour breaks these rules, report them from their profile in the App, or email ${LEGAL.contactEmail}. To report a workout photo, tap the ••• button on the post. You can also block any user immediately, which removes any friendship and hides you from each other.
 
 **Anyone can report illegal content**, with or without an account. Email ${LEGAL.contactEmail} saying where it is in the App and why you believe it is illegal.
 
-We review reports and may remove content, restrict features, or suspend or terminate accounts that break these Terms or the law. We aim to act on reports of abusive content within 24 hours. We may act without notice where someone's safety is at risk. A person reviews every report; we do not use automated tools to moderate content.
+We review reports and may remove content, restrict features, or suspend or terminate accounts that break these Terms or the law. We aim to act on reports of abusive content within 24 hours. We may act without notice where someone's safety is at risk. A person reviews every report. Where the App offers workout photos, they are also checked automatically before they're shown, and a photo that fails the check isn't posted.
 
 **When we act, we tell you why.** If we remove something you wrote, or restrict, suspend or end your account, we tell you what we did, what rule or law it was based on, and how to challenge it, unless the law or someone's safety prevents us. If you think we got it wrong, email ${LEGAL.contactEmail} and a person will review the decision. You can also email us to complain about how we handle reports or content, or about how we meet our duties under the UK Online Safety Act, and we will reply.
 
@@ -116,7 +118,7 @@ We may change, suspend or discontinue any part of the App at any time. We do not
 
 ## 11. Ending your account
 
-You may delete your account at any time from **Profile → Privacy & legal → Delete account**. This permanently deletes your data and cannot be undone.
+You may delete your account at any time from **Profile → Privacy & legal → Delete account**. This permanently deletes your data and cannot be undone. Workout photos that were reported or held for review may be kept for a time, as the Privacy Policy explains.
 
 We may suspend or terminate your account if you break these Terms, if required by law, or if we stop operating the App.
 

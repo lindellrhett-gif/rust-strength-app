@@ -98,6 +98,8 @@ These apply to every activity in 1.5. Each activity names the ones it uses.
 | **Zoho Mail** (Zoho Corporation) | Processor: the support inbox, support@bluestemsoftware.com: requests, reports, appeals, and replies to code emails | The account's data centre (**not checked**; normally US for zoho.com) | Every email people send us | Zoho's DPA, given on request from legal@zohocorp.com. **Requested, not yet on file** |
 | **Google, consumer Gmail** (ruststrengthsupport@gmail.com) | The old support address, still shown by app versions already out. Sent the codes until November 23, 2026 | USA (**not checked**) | Email people still send to the old address. Old code emails in the Sent folder until deleted | **None. Consumer Gmail has no data processing agreement.** Shrinking gap: only the old address |
 | **RevenueCat, Inc.** | Processor: Pro plans, purchase checks with Apple, Pro status, the manage-plan screen | USA | The random account id, purchase details, app and device details needed for purchases, App Store country and currency, answers given in its purchase-help screen | **Not checked:** whether RevenueCat's DPA is accepted and includes the SCCs and UK Addendum |
+| **Anthropic, PBC** | Processor: checks each workout photo before friends see it (P11), with the model claude-haiku-5-5, from the `photo-check` Edge Function. Also writes the AI coach's answers, which this record does not yet describe as an activity | USA | For the photo check: the re-encoded photo only, with no account id, email or username | Anthropic's data processing addendum, part of its Commercial Terms, with the EU SCCs and the UK Addendum (as the Privacy Policy, section 13, says). Anthropic deletes API inputs and outputs within 30 days, and keeps ones its safety systems flag for up to 2 years (privacy.claude.com, checked December 5, 2026) |
+| **NCMEC** (National Center for Missing & Exploited Children) | Not a processor. Receives CyberTipline reports that US law requires of us (18 U.S.C. 2258A), and passes them to law enforcement | USA | For apparent child sexual abuse material in a workout photo: the photo, the account's id, username and email, the upload address and times (`legal/MODERATION.md`) | A legal requirement in the US. **Uncertain** how the GDPR treats it for a UK or EEA user (see P11) |
 | **Apple** | Its own controller: Sign in with Apple, App Store payments, Apple Maps tiles | Apple's | Sign-in: email (or private relay) and account id. Payments: everything about the purchase. Maps: map-area requests and IP address from the phone, no routes | Apple's own terms. Not our processor |
 | **Google, Sign in with Google** | Its own controller | Google's | Google confirms the account and sends email, account id, name and picture link. We drop the name and picture before storage (migration 0029) | Google's own terms. Not our processor |
 | **Open Food Facts** (French non-profit) | Its own controller | Server location **not checked** | Barcode or search words, sent from the phone, with IP address and a User-Agent naming the app (`OFF_USER_AGENT`). No account data | The request goes from the phone, not from us |
@@ -300,6 +302,26 @@ screen, by a separate checkbox (`HEALTH_CONSENT_LABEL` in
 | Retention | The consent record is overwritten at each re-acceptance, so only the latest is kept, and it goes with the account. The request log is kept "at least two years" with no upper limit. Emails: no limit set |
 | Security | S1, S8. Identity is checked before acting (account's own email address, `legal/PRIVACY_REQUESTS.md`) |
 
+### P11. Workout photos (Rust Strength Pro, 18 and over, US only)
+
+From app version 1.4.0 (migration 0055). Offered only on phones whose region
+and time zone both say the United States (`src/domain/photoRegions.ts`); people
+anywhere else get the app without photos, posting or seeing. That check is on
+the phone and can be got round, so this record still covers UK and EEA users
+who manage to post or see one.
+
+| | |
+|---|---|
+| Purpose | Let an adult Pro member add one photo to a finished workout, shown to exactly the people who can see that workout. Check each photo automatically before it is shown. Handle reports on photos. Keep and report child sexual abuse material as US law requires (18 U.S.C. 2258A), and destroy it when law enforcement asks (2258B(c)) |
+| Legal basis | Art. 6(1)(b) for posting and showing the photo. Art. 6(1)(f) for the automatic check, holds, keeping the upload address and moderation: keeping harmful images out of an app teenagers use. Reporting to NCMEC and keeping evidence: a legal obligation in the US; a US law is not an Art. 6(1)(c) obligation for the GDPR, so for a UK or EEA user this rests on Art. 6(1)(f) and, for anything criminal, Art. 10 (**uncertain**; for a lawyer). A photo can show a body or reveal health; **uncertain** whether a given photo is Art. 9 data. Every account has given the Art. 9(2)(a) health consent |
+| Data subjects | Pro members who post (self-declared 18 or over); friends who see the photo, including 13 to 17 year olds; anyone who appears in a photo, who may not be a user; people who report a photo |
+| Personal data | **The photo:** taken with the camera or picked in the phone's own picker, uploaded to the `workout-photo-uploads` bucket, then re-encoded on the server as a new JPEG (at most 2,048 px) with no location or camera details, and published to `workout-photos`. **`workout_photos`:** which workout has which photo. **`photo_files`:** owner, workout, path, state, times, and `upload_ip`, the X-Forwarded-For list of the upload's check request (up to 300 characters; the last entries are the ones Supabase added). **`photo_checks`:** who, which upload, outcome, time (at most 30 a day). **`photo_intents`.** **`photo_hides`:** photos a person hid by reporting them. **`profiles`:** `photo_adult_at` (when they confirmed 18 or over), `photo_check_agreed_at` and `photo_check_notice` (agreement to the check, and which notice). **`user_reports`:** the reported workout and photo path. **`photo_holds`** (report, child safety, case): the photo, why, a note and a snapshot of the owner, workout, upload address and report. **`photo_cases`**, for serious photos staff escalate: an evidence copy in `workout-photo-evidence`, owner and workout ids, a snapshot (the owner, the check, every report and hold, the upload address, the owner's other photos), CyberTipline report number, `preserve_until`, who authorised release, and `destruction_requested_by` (the agency and its reference). Pro status (P7) decides who may post. **On the phone:** a picked photo waiting to upload (`src/lib/pendingPhotoPick.ts`) and the list of photos the person reported (`src/lib/reportedPhotos.ts`) |
+| Source | The person; the automatic check; reporters; staff review |
+| Recipients | Supabase. Anthropic: the photo only, for the check. The people who can see the workout (P6), through signed links that last an hour. NCMEC, for apparent child sexual abuse material; the UK National Crime Agency where its route applies (`legal/MODERATION.md`). Law enforcement, on legal process |
+| Transfers | Supabase and Anthropic: DPAs with SCCs and UK Addendum. NCMEC and authorities: as the law requires |
+| Retention | A removed or replaced photo leaves the workout at once; its file is deleted by the hourly `photo-cleanup` an hour after, so normally within a few hours. The `photo_files` row, with the upload address, goes with the file. Leftover uploads: after a day. Check records: while the file is tracked, then those older than 30 days. Released holds: 180 days after release. Cases: until staff release them, never before `preserve_until` unless law enforcement asks for destruction; cleanup then deletes the evidence copy and leaves only the case number, dates, CyberTipline report number and who authorised the release. Account deletion takes photos off at once; held files stay as above. Anthropic: see 1.3 |
+| Security | S1, S3, S5, S7 (`supabase/tests/workout-photos.test.mjs`). Uploads only with the age answer, the check agreement, Pro and fewer than 10 waiting (`private.photo_upload_allowed`). Only the server writes published photos. The evidence bucket has no policies, so only the service role reaches it. Staff and cleanup functions need their own secrets (`PHOTO_STAFF_SECRET`, `PHOTO_CLEANUP_SECRET`) |
+
 ---
 
 # Part 2: Data protection impact assessment
@@ -331,7 +353,7 @@ rows are protected by row-level security. Friends' data is served only by
 database functions that check friendship. The phone keeps a short-lived
 offline copy. Recipients are listed in 1.3.
 
-**Scope.** The ten activities in 1.5. Categories: account data, training,
+**Scope.** The eleven activities in 1.5. Categories: account data, training,
 activities, runs and routes, steps, the food diary and calculator inputs,
 social data, purchase status, reports, logs. Number of accounts at this
 review: ______ (owner to fill in). Kept while the account exists.
@@ -341,8 +363,9 @@ review: ______ (owner to fill in). Kept while the account exists.
 - People choose to use it to track their own training. Everything except the
   account and the health consent is optional.
 - The social layer is small: friends only, summaries only, no messages,
-  comments, photos, public profiles, follower counts, recommendations or
-  endless feed. From 1.2 it looks bigger: large posts, a grid of a friend's
+  comments, public profiles, follower counts, recommendations or endless
+  feed. From 1.4, adult Pro members in the US can add one photo to a
+  workout, which their friends see, teenagers included (P11). From 1.2 it looks bigger: large posts, a grid of a friend's
   sessions and a count of their accepted friends, with no new data.
 - Pro (the food diary) is paid.
 - One person runs the company and does all moderation, support and requests.
@@ -390,7 +413,8 @@ has known weak points; see risk R12.
 | Reactions show counts, not who reacted, enforced in the database | 0009 |
 | Rest days are never shown to anyone; only the streak and consistency figures reflect them | 0008, Privacy Policy section 4 |
 | No analytics, advertising, crash-reporting or tracking SDKs; no push tokens | `legal/LEGAL_AUDIT.md` |
-| Camera: only the barcode number is used. Photos: add-only | Privacy Policy section 1 |
+| Camera: only the barcode number is used. Photos: add-only. A workout photo is picked in the phone's own picker, which hands over only that photo | Privacy Policy section 1 |
+| A workout photo is saved again on the server as a new image, which drops its location and camera details. The check gets the photo, not the account | `supabase/functions/photo-check`, 0055 |
 | RevenueCat gets the random account id, not the email, and no health data | `src/lib/purchases.ts` |
 | Open Food Facts requests carry no account data. The USDA catalog is in our database, and searches are not saved | `src/domain/nutrition/openFoodFacts.ts`, 0027 |
 | A recipe import keeps the recipe, not the link | `legal/LEGAL_AUDIT.md` |
@@ -450,11 +474,11 @@ measures in place today. Actions are in 2.9.
 
 | # | Risk | Likelihood | Severity | Measures in place | Residual |
 |---|---|---|---|---|---|
-| R1 | **Breach of the Supabase project**: a leaked `service_role` key, an RLS mistake on a new table, a taken-over Supabase or GitHub login, or an incident at Supabase. Exposes emails, health data, food diaries, routes that show homes, and children's data | Possible | Severe | S1 to S10. No payment data, real names, photos or dates of birth to lose. RLS and a policy in the same migration as every new table (incident plan checklist). Database tests | Medium |
+| R1 | **Breach of the Supabase project**: a leaked `service_role` key, an RLS mistake on a new table, a taken-over Supabase or GitHub login, or an incident at Supabase. Exposes emails, health data, food diaries, routes that show homes, and children's data | Possible | Severe | S1 to S10. No payment data, real names or dates of birth to lose. Workout photos from 1.4 (P11) are in buckets that only the server writes, and evidence copies in one with no policies. RLS and a policy in the same migration as every new table (incident plan checklist). Database tests | Medium |
 | R2 | **The whole profile row is readable through the API by friends and by anyone with a pending friend request, in either direction**, including `body_weight` (the latest weigh-in), equipment, unit, consent and age times and sharing settings. A stranger can create a pending request by sending one to any chosen username. The Privacy Policy says nobody can see your bodyweight. The app's screens read only the username and display name | Possible | Significant | None in the database. The app does not show it | **High until fixed** |
 | R3 | **A friend can work out someone's bodyweight from their personal bests.** For bodyweight exercises the stored weight is bodyweight plus added weight, and for assisted ones bodyweight minus assistance (0011). `rpc_friend_prs` returns each exercise's best weight to friends | Possible | Minimal to Significant | Accepted friends only | Medium |
 | R4 | **A friend sees more than the person meant**: session summaries, training dates, personal bests, totals, run stats; or a friend turns out to be someone else | Possible | Significant | Sharing off by default from 1.2, asked once. Summaries only, never sets or notes. Food diary and rest days never shown. Per-run feed switch; maps off by default. Remove or block at any time; turning sharing off works at once | Low |
-| R5 | **A child sees or posts harmful text**: usernames, display names (shown in search to anyone signed in, once the account has chosen a handle), or names of exercises, gyms, machines, presets, workouts and activities, including contact details meant to move a conversation elsewhere | Possible | Significant | No messages, comments, photos or public profiles. Requests must be accepted. Report from a profile; block. A person reviews reports daily and can reset a name, ban or delete. Anyone can report illegal content by email. No automated filter | Low to Medium |
+| R5 | **A child sees or posts harmful text**: usernames, display names (shown in search to anyone signed in, once the account has chosen a handle), or names of exercises, gyms, machines, presets, workouts and activities, including contact details meant to move a conversation elsewhere | Possible | Significant | No messages, comments or public profiles. Requests must be accepted. Report from a profile; block. A person reviews reports daily and can reset a name, ban or delete. Anyone can report illegal content by email. No automated filter on text. Workout photos (1.4, P11): adults only to post, friends only, each checked automatically before it is shown, report hides it at once, serious cases preserved and reported (`legal/MODERATION.md`) | Low to Medium |
 | R6 | **Eating-disorder harm from calorie tracking, especially for teenagers** | Possible | Severe | See below | Medium |
 | R7 | **Location exposure from run routes**: home, school, routine | Possible | Severe | Location only while recording, "While Using" only. Full route visible only to its owner. Maps off by default. Shared outline trimmed on the server (first and last 200 m, and any start or end inside up to 10 privacy zones of 200 to 1,000 m), then simplified. Share-card routes trimmed on the phone. Zones and saved routes private. The Lock Screen shows time, distance and pace, not the map. Gaps: a route through a zone in the middle shows there; 200 m alone may not hide a home without a zone; a regular route still shows a routine; a "friends" map default persists; a share card is out of our hands once sent | Low to Medium |
 | R8 | **Age self-declaration is easy to get round**: a child under 13 (under 16 in the EEA) can tick the box | Probable | Significant | Box at sign-up and on every re-consent; Terms; accounts deleted when reported; the same private defaults for everyone; little data; no ads | Medium |
@@ -466,6 +490,7 @@ measures in place today. Actions are in 2.9.
 | R14 | **Someone holding the phone sees data**: the offline copy, a run in progress, Live Activities on the Lock Screen | Possible | Minimal to Significant | App sandbox and iOS Data Protection; cleared on sign-out; Live Activities can be turned off | Low |
 | R15 | **An abuser deletes their account and starts again, and the reports about them disappear** (cascade on `reported_id`) | Possible | Significant | Block; report again; daily review | Medium |
 | R16 | **US authorities' access to data held in the US** | Remote | Significant | SCCs and UK Addendum in Supabase's DPA; little data beyond what the features need; no sale | Low to Medium (**uncertain**, no transfer impact assessment) |
+| R17 | **A harmful or illegal workout photo** (from 1.4, P11): nudity, a photo of someone who did not agree, a photo that shows where someone lives, or child sexual abuse material, seen by friends who may be 13 to 17 | Possible | Severe | Adults only to post (self-declared) and Pro only, so each poster has paid through Apple or Google. Friends only, never public. Each photo checked automatically before it is shown, at most 30 checks a day. Location and camera details removed. A report hides it from the reporter at once and holds it for review. Serious cases: an evidence copy, a CyberTipline report, the owner's other photos held, no tip-off (`legal/MODERATION.md`). US only at launch | Low to Medium |
 
 ### R6 in detail: calorie tracking and teenagers
 
@@ -615,15 +640,17 @@ This conclusion has not been reviewed by a lawyer.
 | A21 | Consider keeping a history of consent acceptances rather than only the latest | R12 |
 | A22 | Add a step to `legal/MODERATION.md` for telling the person what was decided and why, without naming the reporter | Finding 8 |
 | A23 | Revisit the DPO question as the user count grows | 1.2 |
+| A24 | Workout photos (P11): lawyer review of the child-safety procedure; NCMEC ESP registration (requested December 7, 2026); register on the NCA's CSEA portal for UK reports; an Australian lawyer's view before photos are offered there | R17 |
 
 ## 2.10 Review
 
 Review this DPIA at least once a year, and before shipping any of these:
 
-- the **AI coach**, listed as a Pro feature but not built
-  (`src/domain/subscription.ts`). It would likely send training data to a new
-  processor, so it needs this assessment and the Privacy Policy updated first;
-- public profiles, comments, direct messages, photos or video;
+- the **AI coach**, which shipped in 1.3 (December 7, 2026) and sends a
+  training summary to Anthropic. It is in the Privacy Policy but not yet
+  written up here as an activity, so the next review should add it;
+- public profiles, comments, direct messages or video, or workout photos for
+  anyone beyond adult Pro members in the US (P11);
 - recommendations of people or posts;
 - new sensors or data sources, such as Apple Health;
 - an Android app;
@@ -636,6 +663,7 @@ the guidance this relies on.
 | Review | Date | By | What changed |
 |---|---|---|---|
 | First version | November 7, 2026 | | Written for 1.2 and legal 1.6.0 |
+| Workout photos | December 8, 2026 | | P11, Anthropic and NCMEC in 1.3, R17, A24, for 1.4.0 and legal 1.8.1. Not yet read by the owner |
 | | | | |
 
 ## 2.11 Sign-off

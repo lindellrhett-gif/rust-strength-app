@@ -132,11 +132,15 @@ export function useShowPaywall() {
       await identify(userId!);
       const outcome = await showPaywall();
       // Before the diary unlocks, so the first entry isn't refused.
-      if (outcome === 'purchased' || outcome === 'restored') await syncServerPro().catch(() => undefined);
+      // 'not-needed': RevenueCat already has Pro for this account, though the
+      // cached status said otherwise (it was still loading, or offline).
+      if (outcome === 'purchased' || outcome === 'restored' || outcome === 'not-needed') {
+        await syncServerPro().catch(() => undefined);
+      }
       return outcome;
     },
     onSuccess: (outcome) => {
-      if (outcome === 'purchased' || outcome === 'restored') {
+      if (outcome === 'purchased' || outcome === 'restored' || outcome === 'not-needed') {
         void client.invalidateQueries({ queryKey: qk.proStatus });
       }
     },
