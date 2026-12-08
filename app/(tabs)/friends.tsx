@@ -21,6 +21,7 @@ import { SharePrompt } from '@/components/SharePrompt';
 import { useFriendFeed, useReact } from '@/data/feed';
 import { useFriendships } from '@/data/friends';
 import { useProfile } from '@/data/profile';
+import { useReportPhotoPrompt } from '@/data/workoutPhotos';
 import type { ReactionId } from '@/domain/feed';
 import { friendsRow, ringFor } from '@/domain/friendsRow';
 import { toLocalDateString } from '@/lib/dates';
@@ -85,6 +86,7 @@ export default function FriendsScreen() {
   const friendships = useFriendships();
   const feed = useFriendFeed();
   const react = useReact();
+  const reportPhoto = useReportPhotoPrompt();
 
   // Relative timestamps need the clock. It is read once in a lazy initialiser
   // and then only from the interval, so the cards themselves render purely and
@@ -167,6 +169,7 @@ export default function FriendsScreen() {
             isMine={item.userId === userId}
             onReact={(reaction) => onReact(item.key, reaction)}
             onOpenProfile={() => router.push(`/friend/${item.userId}`)}
+            onReportPhoto={() => reportPhoto(item)}
           />
         )}
         ListEmptyComponent={

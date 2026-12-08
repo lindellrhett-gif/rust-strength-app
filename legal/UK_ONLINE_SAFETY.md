@@ -46,6 +46,11 @@ below describes the code as first found. Since then:
   - whether to name the accountable person;
   - the other actions below not listed here.
 
+**Workout photos (December 5, 2026).** The update after 1.3 adds photos:
+adults post, friends 13 and up see them. Section 11 is the reassessment, and
+on its conditions every kind stays low. It needs Rhett's sign-off in section
+9. Sections 1 to 10 keep describing the live app until photos ship in the UK.
+
 **Reassess** at least once a year, before any of the changes in section 9, and
 after any serious incident.
 
@@ -538,6 +543,7 @@ done and what it found, and of the measures taken.
 |---|---|---|---|
 | November 7, 2026 | First assessment, before the UK launch | All three assessments written | Rhett Lindell |
 | November 8, 2026 | The 1.2 Friends redesign: a row of friends with a ring for training or a record today, large posts, a grid of a friend's sessions, a friend count, a podium, Report and Block moved behind a ... button | Sections 2.1, 2.3 and 2.5 and the measures table updated. No new data or audience, and no photos, comments or messages. Risk 5 (controlling behaviour): the grid and ring make someone's routine easier to watch, though nothing new is shared and sharing still starts off; stays Low, watched in reports. Over-training and comparison pressure: the podium and gold ring push the same way; stays Low with no notifications, kept under review. Report is one tap further away, so check in the first reports that people find it | Rhett Lindell |
+| December 5, 2026 | Workout photos (the update after 1.3): adults post, friends 13 and up see | Section 11. Every kind stays low, on the conditions in 11.3 and 11.9. New since November 7: the CSEA reporting duty to the NCA, Ofcom's November 2026 measures, and the planned under-16 restriction | Awaiting Rhett Lindell's approval |
 
 **Approved by the accountable person:** Rhett Lindell, ______________ (date).
 
@@ -575,9 +581,206 @@ done and what it found, and of the measures taken.
 - Whether Ofcom would expect any age assurance from a low-risk service whose
   Terms prohibit primary priority content (we think not).
 - Whether s 66 (reporting child sexual exploitation and abuse content to the
-  NCA) is in force; **not checked**.
+  NCA) is in force: **yes, since April 7, 2026.** See section 11.6.
 - Whether the US reporting duty to NCMEC applies to this app.
 - Whether body stigma and depression content have been designated by law.
+
+## 11. Workout photos: reassessment (December 5, 2026)
+
+**Done in good faith by Bluestem Software; not reviewed by a lawyer.** It
+covers the update after 1.3 (migration `0055`, `store/WORKOUT_PHOTOS.md`) and
+the legal documents at version 1.8.0, which added the photo wording and are
+now published.
+
+Sections 1 to 10 still describe the app as it is live, without photos, and
+they stay that way until photos ship in the UK. On that day:
+- the rows below replace the matching rows in sections 3, 5 and 6;
+- section 2.3 loses "uploaded photos" from "Not present";
+- section 2.5's "images or video" row becomes "Images: yes (adults post,
+  friends see)";
+- the row for this reassessment in section 9 gets signed.
+
+### 11.1 What changes
+
+- **Who posts:** adults who say they are 18 or older can add one photo to a
+  finished workout. The server refuses an upload or a check without the 18+
+  answer, so under-18s can't post.
+- **Who sees:** only accepted friends who can see that workout, and they can be
+  13 to 17 (Rhett, December 4: "Adults post, everyone sees").
+- **Before anyone sees it:** every photo is decoded and re-encoded, so no hidden
+  metadata or thumbnails survive. Claude then checks it, and one that fails is
+  never shown.
+- **Afterwards:** a Report photo action, and a staff escalation path that takes
+  a photo down at once and keeps an evidence copy. There is a CSAM procedure in
+  `legal/MODERATION.md`.
+- **Still none of:** messages, comments, public posts, recommendations, or
+  reach beyond accepted friends.
+
+### 11.2 What was re-checked on December 5, 2026
+
+- **Ofcom's statement "Online Safety: Additional Safety Measures"** (November
+  16, 2026), with the draft amendments No. 3 to the Illegal Content Codes for
+  user-to-user services that were laid before Parliament with it. We read
+  GOV.UK's copy. These amendments are **not in force yet**; commentators expect
+  early 2027.
+- **The duty to report child sexual exploitation and abuse (CSEA) content to the
+  National Crime Agency** (s 66), in force since April 7, 2026. Sources:
+  Ofcom's "know the rules" page, the NCA's portal page, and the explanatory
+  memorandum to the Reporting Regulations (SI 2025/368).
+- **The planned UK under-16 social media restriction:** new s 214A of the Act,
+  inserted by the Children's Wellbeing and Schools Act 2026, and the
+  government's July 2026 response to its consultation.
+- **What still couldn't be read.** Ofcom's PDFs (risk profiles, guidance, the
+  statement itself) still refuse automated downloads. Its web pages could be
+  read.
+
+### 11.3 Illegal content (section 3), the kinds photos change
+
+The other kinds are unchanged.
+
+| # | Kind | Was | Now | Why |
+|---|---|---|---|---|
+| 2a | CSEA: grooming | Low | Low | Still no messaging. Children can't post photos, so an adult can't collect images from a child here. An adult's photo could carry a handle or a message aimed at a child friend. The check and Report cover that, and the friendship still needs the child to accept. |
+| 2b | CSEA: abuse material | Low | **Low, with conditions** | Images can now be uploaded, but only by self-declared adults, and only accepted friends see them. They are checked before posting: anything sexualised with someone who may be under 18 is refused and held for staff. They can be reported and escalated with an evidence copy and reported to NCMEC (and, where needed, the NCA: 11.6). Conditions: NCMEC registration, the NCA point in 11.6, and legal review of the procedure, all before launch. |
+| 6 | Intimate image abuse | Negligible | Low | A photo of someone else could be posted to friends. The check refuses nudity and sexual content, and reported photos come down. |
+| 7 | Extreme pornography | Negligible | Low | Images exist now; the check refuses sexual content before posting. |
+| 14 | Weapons | Negligible | Low | The check refuses a threatening weapon photo. There is no marketplace and no messaging to arrange a sale. |
+| 17 | Animal cruelty | Negligible | Low | Images exist now; the check refuses violence and gore. |
+| 18 | Cyberflashing | Negligible | Low | A photo goes to friends' feeds, not to a chosen person, and the check refuses nudity before anyone sees it. |
+| - | Other | Low | Low | Flashing images: impossible, because the photo is a still JPEG. |
+
+**Result:** still **low** on every kind, if the conditions under 2b are met.
+
+**The honest alternative for 2b is medium.** Ofcom's risk profile, as we
+understand it, treats posting images, child users and user connections as risk
+factors for image-based CSAM, and the app now has all three. We keep the rating
+at low because:
+- children can't post;
+- adults post only to friends the viewer accepted;
+- every image is checked before anyone sees it;
+- there is no messaging.
+
+A reviewer could still reasonably say medium. **The measures come out the same
+either way:**
+- **Hash matching for known CSAM** (ICU C9, as amended in November 2026): only
+  for services at *high* risk of image-based CSAM that also have more than
+  700,000 monthly UK users, are file-storage or file-sharing services, or host
+  pornography.
+- **Proactive technology for unknown CSAM** (new in November 2026): only for
+  services with more than 7 million monthly UK users at medium risk, more than
+  700,000 at high risk, or file-sharing services at high risk.
+- **Multi-risk measures:** these need two or more kinds at medium or high.
+  With 2b at medium and everything else low, the service still isn't
+  multi-risk.
+
+Voluntary hash matching (for example Microsoft PhotoDNA, which is free for
+qualifying services) is worth considering if the app grows. No code applies it
+at this size.
+
+### 11.4 Children's access (section 4)
+
+Unchanged: the app is likely to be accessed by children. Adults-only posting
+doesn't change who can use the app or see the feed.
+
+### 11.5 Children's risk (section 5), the kinds photos change
+
+Children can now see images posted by adult friends.
+
+| Kind | Was | Now | Why |
+|---|---|---|---|
+| Pornography | Negligible | Low | Images exist now. The check refuses nudity and sexual content before anyone sees it, and it is told the viewers can be 13. |
+| Violent content | Low | Low | The check refuses violence, gore and serious injury. |
+| Self-harm, suicide | Low | Low | The check refuses self-harm and content encouraging extreme weight loss. |
+| Eating disorders | Low | Low, **watch** | Physique and progress shots in gym clothing are allowed by design, so a teen will see adult friends' bodies. Pro-anorexia and extreme weight-loss content is refused, but ordinary physique photos can still feed comparison. Review the first reports. |
+| Body stigma | Low | Low, **watch** | As eating disorders. The check refuses photos that mock someone's body as harassment, and they can be reported. |
+| Harmful substances | Low | Low | The check refuses drug use and injecting anything, steroids included. |
+| Bullying | Low | Low | An adult could post a photo of a teen to mock them. It is refused if demeaning, and Report and Block apply. Teens can't post, so classmates can't post photos of each other. |
+
+**Age assurance:** Ofcom's age assurance measures in the children's code are
+aimed at services that allow pornography, suicide, self-harm or eating disorder
+content, or other priority content. Terms 1.8.0 prohibit it, and the check
+refuses it before anyone sees it, so those measures don't apply. This is
+unchanged from section 10's view, now with images.
+
+**Optional, not required:** a setting to hide friends' photos would let a teen,
+or anyone, opt out of physique photos. It would answer the two **watch** rows.
+
+### 11.6 Duties that are new since November 7
+
+**Reporting CSEA content to the NCA (s 66, in force April 7, 2026).** This
+answers the s 66 question in section 10. It applies to the app without photos
+too, because grooming content can be text.
+- A non-UK provider must report detected, unreported CSEA content that is
+  UK-linked: uploaded in the UK, or with a UK offender or victim.
+- Content already reported to NCMEC isn't "unreported", so it isn't reported
+  twice.
+- Ofcom says plainly that anything which is a UK offence but which the NCMEC
+  report doesn't cover must go to the NCA. That includes material that may be
+  legal elsewhere, such as non-photographic or AI-made images of children.
+- Reports to the NCA need registration on its CSEA Industry Reporting Portal
+  first. The NCA says not to send it duplicates of NCMEC reports.
+- **Action:** register on the portal, which costs nothing, and add the NCA
+  route to the CSAM procedure in `legal/MODERATION.md`. Use it for UK-linked
+  content that NCMEC wouldn't take. Otherwise, write down why every UK-linked
+  case is fully covered by the NCMEC report.
+
+**New measures for every service, once the November 2026 codes are in force:**
+- **ICU H3: ban users who share CSEA content.** `legal/MODERATION.md` already
+  says to ban, not delete, for abuse material. When the code is in force,
+  check H3's text on how long a ban lasts and on stopping new accounts, and
+  bring the procedure in line.
+- **ICU C4A:** if we reverse our own decision that something was illegal,
+  outside an appeal, we take the same steps as for a successful appeal. Add
+  that to `legal/MODERATION.md` when the code is in force.
+
+### 11.7 The planned under-16 social media restriction
+
+This isn't in force, and regulations hadn't been laid on December 5, 2026.
+
+**What is planned:**
+- Regulations under new s 214A of the Act, which the government says it will
+  lay by the end of 2026, to take effect in early or spring 2027.
+- They would bar under-16s from "social media services": user-to-user
+  platforms whose purpose is social interaction, where users post material and
+  algorithms recommend it.
+- Press reports in November 2026 say the draft definitions turn on
+  recommenders and user content.
+- The only exemptions announced so far are narrow: education, e-commerce and
+  music streaming. **No health exemption has been announced.**
+- Covered services would need highly effective age assurance.
+- Separately, under-16s would be protected from livestreaming and from contact
+  by unknown users on a wider range of services, gaming included.
+
+**For Rust Strength:**
+- Its purpose is training, and nothing on the feed is picked by an algorithm.
+  On the criteria announced so far it is probably outside the ban.
+- **The risk:** the UK could copy Australia's broad reading of "recommender"
+  (any selection by contact list, see `legal/AU_SOCIAL_MEDIA_AGE.md`) without
+  Australia's health exclusion. A feed of friends' photos would then be much
+  harder to keep out.
+- **Stranger contact:** a friend request from someone you don't know is a
+  kind of contact by an unknown user. If the regulations reach that far, the
+  app might need to stop under-16s receiving requests from strangers. One way
+  is requests only by invite link or QR code. That would apply with or without
+  photos.
+- **Action:** reassess as soon as the regulations are laid.
+
+### 11.8 Product change needed for the UK
+
+**None is required by the codes.** The optional photo-hiding setting is in 11.5.
+
+### 11.9 Actions before the UK storefront shows photos
+
+1. NCMEC registration and legal review of the CSAM procedure
+   (`store/WORKOUT_PHOTOS.md`, step 1).
+2. The NCA point in 11.6: register on the portal and add the NCA route to
+   `legal/MODERATION.md`.
+3. Terms and Privacy: **done.** Version 1.8.0, with the photo wording in
+   English and French, is published.
+4. Update `legal/RECORDS_OF_PROCESSING.md` for photos.
+5. Reassess under 11.7 when the under-16 regulations are laid.
+6. Sign this reassessment's row in section 9. Then fold 11.3, 11.5 and 11.6
+   into sections 3, 5 and 6 as described at the top of this section.
 
 ## Sources
 
@@ -602,6 +805,37 @@ done and what it found, and of the measures taken.
   https://www.ofcom.org.uk/siteassets/resources/documents/consultations/category-1-10-weeks/statement-protecting-children-from-harms-online/main-document/childrens-register-of-risks.pdf
 - Ofcom, Record-Keeping and Review Guidance (not read):
   https://www.ofcom.org.uk/siteassets/resources/documents/online-safety/information-for-industry/illegal-harms/updates/record-keeping-and-review-guidance.pdf
+- Ofcom, Statement: Online Safety - Additional Safety Measures (November 16,
+  2026; the page was read, the PDF was blocked):
+  https://www.ofcom.org.uk/online-safety/illegal-and-harmful-content/online-safety-additional-safety-measures
+- Draft amendments No. 3 to the Illegal Content Codes of Practice for
+  user-to-user services (laid November 16, 2026; read on GOV.UK, including
+  the scope of ICU C9, C4A and H3):
+  https://www.gov.uk/government/publications/updates-to-the-illegal-content-and-protection-of-children-codes-of-practice/draft-amendments-no-3-to-the-illegal-content-codes-of-practice-for-user-to-user-services
+- Captain Compliance, summary of the scope of the proactive technology measure
+  (November 2026):
+  https://captaincompliance.com/education/ofcom-csam-proactive-technology-hash-matching-online-safety-act/
+- Ofcom, "Duty to report CSEA content: know the rules and how to comply" (read):
+  https://www.ofcom.org.uk/online-safety/illegal-and-harmful-content/duty-to-report-child-sexual-exploitation-and-abuse-csea-content-know-the-rules-and-how-to-comply
+- National Crime Agency, CSEA Industry Reporting Portal (read):
+  https://www.nationalcrimeagency.gov.uk/what-we-do/crime-threats/child-sexual-abuse-and-exploitation/the-child-sexual-exploitation-abuse-industry-reporting-portal
+- Explanatory memorandum to the Online Safety (CSEA Content Reporting by
+  Regulated User-to-User Service Providers) Regulations 2025 (read):
+  https://www.legislation.gov.uk/uksi/2025/368/pdfs/uksiem_20250368_en_001.pdf
+- Online Safety Act 2023 (Commencement No. 7) Regulations 2026:
+  https://www.legislation.gov.uk/uksi/2026/262/made
+- GOV.UK, Growing up in the online world: government response (July 2026;
+  read):
+  https://www.gov.uk/government/consultations/growing-up-in-the-online-world-a-national-consultation/outcome/growing-up-in-the-online-world-government-response-july-2026
+- Online Safety Network (Lorna Woods), "The UK social media ban and other
+  measures" (June 18, 2026):
+  https://www.onlinesafetynetwork.uk/analysis/the-uk-social-media-ban-and-other-measures/
+- Osborne Clarke, "UK under-16s social media ban brings comprehensive curbs on
+  a wide range of online services" (June 16, 2026):
+  https://www.osborneclarke.com/insights/uk-under-16s-social-media-ban-brings-comprehensive-curbs-wide-range-online-services
+- Captain Compliance, on the draft scope of the under-16 ban (November 11,
+  2026):
+  https://captaincompliance.com/education/uk-under-16-social-media-ban-recommender-scope-child-services/
 - In this repository: `src/legal/terms.ts`, `src/legal/privacy.ts`,
   `legal/MODERATION.md`, `legal/RECORDS_OF_PROCESSING.md`,
   `legal/LEGAL_AUDIT.md`, `supabase/migrations/`, `src/domain/`.

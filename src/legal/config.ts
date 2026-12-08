@@ -143,12 +143,21 @@ export const LEGAL = {
   // the bluestemsoftware.com address. Before it was published, 1.7.0 also
   // took in Android: payments, cancelling and refunds through Google Play,
   // Google Maps on Android, and no step counting there.
-  version: '1.7.0',
+  // 1.8.0: workout photos (the update after 1.3). Who can post (18+), what is
+  // stored, the automatic check by Anthropic before friends see a photo, who
+  // sees it, Report photo, how long photo files and their records are kept,
+  // and the photo rules in the Terms. Written so it stays true before photos
+  // ship: the photo parts apply "in versions of the app that offer them".
+  // A minor bump, so everyone accepts again before they can post a photo.
+  // 1.8.1: photos are US-only for now, and each photo keeps the internet
+  // address it was sent from (for abuse reports). A patch: it sharpens what
+  // 1.8.0 already described, before photos ship.
+  version: '1.8.1',
 
   /** Last substantive edit to the documents. */
-  lastUpdated: 'December 3, 2026',
+  lastUpdated: 'December 8, 2026',
   /** The same date, as the French translations write it. A test keeps the two in step. */
-  lastUpdatedFr: '3 décembre 2026',
+  lastUpdatedFr: '8 décembre 2026',
 
   /** Where the app is offered. Drives which privacy laws the documents address. */
   region: 'United States, New Zealand, Australia, Canada, the United Kingdom and the European Economic Area',

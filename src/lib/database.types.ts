@@ -124,6 +124,14 @@ export type Database = {
           coach_consented_at?: string | null;
           coach_adult?: boolean | null;
           /**
+           * Migration 0055: when they agreed to workout photos going to
+           * Anthropic for the automatic check. Optional like share_choice_at.
+           */
+          photo_check_agreed_at?: string | null;
+          /** Migration 0055: the photo-check notice version agreed to, and when they said they're 18 or older. Set only by rpc_agree_photo_check. */
+          photo_check_notice?: number | null;
+          photo_adult_at?: string | null;
+          /**
            * Migration 0051: the phone's time zone, so friends' streaks count a
            * session on the athlete's local day. Optional like share_choice_at.
            */
@@ -162,6 +170,10 @@ export type Database = {
           featured_trophies?: string[];
           coach_consented_at?: string | null;
           coach_adult?: boolean | null;
+          photo_check_agreed_at?: string | null;
+          /** Migration 0055: the photo-check notice version agreed to, and when they said they're 18 or older. Set only by rpc_agree_photo_check. */
+          photo_check_notice?: number | null;
+          photo_adult_at?: string | null;
           time_zone?: string | null;
           /**
            * Migration 0053: the unit a body weight in this change was typed
@@ -528,6 +540,20 @@ export type Database = {
             referencedColumns: ['user_id'];
           },
         ];
+      };
+      /** Migration 0055: the photo on a finished workout. Read only; written through the rpcs. */
+      workout_photos: {
+        Row: {
+          workout_id: string;
+          user_id: string;
+          object_path: string;
+          width: number;
+          height: number;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
       };
       user_reports: {
         Row: {
@@ -939,6 +965,20 @@ export type Database = {
         Args: { p_message: string; p_reason: 'unsafe' | 'wrong' | 'other' };
         Returns: undefined;
       };
+      /** Migration 0055: takes the photo off your workout; its file is deleted by the server. */
+      rpc_remove_workout_photo: { Args: { p_workout_id: string }; Returns: boolean };
+      /** Migration 0055: how the check of one of your uploads went, for an answer that was lost. */
+      rpc_photo_check_status: {
+        Args: { p_upload_path: string };
+        Returns: 'approved' | 'refused' | 'failed' | 'gone' | 'superseded' | 'closed' | 'checking' | null;
+      };
+      /** Migration 0055: you agree to workout photos going to Anthropic for the check. */
+      rpc_agree_photo_check: { Args: { p_notice: number; p_adult: boolean }; Returns: string | null };
+      /** Migration 0055: reports the photo you were shown on a friend's workout, by its file, and hides that workout's photos from you. Photos are put on a workout by the photo-check function, not the app. */
+      rpc_report_workout_photo: {
+        Args: { p_workout_id: string; p_object_path: string; p_details?: string | null };
+        Returns: undefined;
+      };
       /** Migration 0053: consent taken back and every coach message deleted, in one locked step. */
       rpc_coach_turn_off: { Args: Record<string, never>; Returns: undefined };
       /** Migration 0053: the coach chat deleted, so an answer still on its way isn't saved into it. */
@@ -1240,7 +1280,9 @@ export type Database = {
         | 'impersonation'
         | 'inappropriate_name'
         | 'spam'
-        | 'other';
+        | 'other'
+        /** Migration 0055: filed by rpc_report_workout_photo. */
+        | 'inappropriate_photo';
       activity_kind:
         | 'run'
         | 'walk'

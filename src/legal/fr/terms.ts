@@ -6,7 +6,7 @@ import { LEGAL, representative } from '../config';
  * TERMS_FR_SOURCE_VERSION must equal LEGAL.version, and a test checks that.
  * Translation not yet reviewed by a French-speaking lawyer.
  */
-export const TERMS_FR_SOURCE_VERSION = '1.7.0';
+export const TERMS_FR_SOURCE_VERSION = '1.8.1';
 
 export const TERMS_OF_SERVICE_FR = `# Conditions d’utilisation
 
@@ -48,7 +48,7 @@ Un seul compte par personne. Ne partagez pas, ne vendez pas et ne transférez pa
 
 ## 4. Utilisation acceptable
 
-L’Application comporte une dimension sociale : d’autres utilisateurs peuvent y voir votre nom d’utilisateur, votre nom affiché et vos statistiques d’entraînement. Lorsque vous saisissez quoi que ce soit qui est visible par une autre personne, ou que vous utilisez l’Application de quelque façon que ce soit, vous acceptez de ne pas :
+L’Application comporte une dimension sociale : d’autres utilisateurs peuvent y voir votre nom d’utilisateur, votre nom affiché et vos statistiques d’entraînement. Lorsque vous saisissez ou publiez quoi que ce soit qui est visible par une autre personne, ou que vous utilisez l’Application de quelque façon que ce soit, vous acceptez de ne pas :
 
 - Harceler, menacer, intimider, traquer ou maltraiter qui que ce soit
 - Usurper l’identité d’une personne ou d’une organisation, ou choisir un nom d’utilisateur ou un nom affiché qui laisse croire que vous êtes quelqu’un d’autre
@@ -64,9 +64,11 @@ L’Application comporte une dimension sociale : d’autres utilisateurs peuvent
 - Utiliser l’Application pour concevoir un produit concurrent
 - Tenter d’amener le coach IA à produire du contenu nuisible, de contourner ses limites ou ses règles de sécurité, ou de l’utiliser à toute autre fin que votre propre entraînement
 
+**Photos (dans les versions de l’Application qui les proposent).** Vous devez avoir 18 ans ou plus pour ajouter des photos. Ne publiez que des photos que vous avez prises ou que vous avez le droit de partager. Ne publiez ni nudité ni contenu sexuel, rien qui sexualise une personne de moins de 18 ans, ni violence ou blessures graphiques, ni automutilation, ni symboles haineux, ni consommation de drogues illégales, ni armes brandies de façon menaçante, ni documents privés de qui que ce soit. Les photos sont vérifiées automatiquement avant d’être montrées, et nous retirons les photos et suspendons les comptes qui enfreignent ces règles. Nous signalons tout contenu d’abus sexuel sur mineur aux autorités.
+
 ## 5. Contenu que vous créez
 
-Vous demeurez propriétaire de tout ce que vous entrez — vos données d’entraînement, les noms que vous saisissez, vos notes et vos préférences. Vous nous accordez uniquement l’autorisation nécessaire pour faire fonctionner le service pour vous : stocker votre contenu, vous le présenter et montrer aux amis que vous avez acceptés les parties que vous avez choisi de partager avec eux.
+Vous demeurez propriétaire de tout ce que vous entrez — vos données d’entraînement, les noms que vous saisissez, vos notes, vos photos et vos préférences. Vous nous accordez uniquement l’autorisation nécessaire pour faire fonctionner le service pour vous : stocker votre contenu, vous le présenter, montrer aux amis que vous avez acceptés les parties que vous avez choisi de partager avec eux, et faire vérifier automatiquement les photos d’entraînement par notre fournisseur de services avant qu’elles ne soient montrées.
 
 Nous ne revendiquons pas la propriété de votre contenu, et nous ne l’utilisons pas à des fins de marketing.
 
@@ -74,11 +76,11 @@ Vous êtes responsable de votre contenu et vous confirmez avoir le droit de le p
 
 ## 6. Signalements et application des règles
 
-Si le nom d’utilisateur, le nom affiché ou le comportement d’une personne enfreint ces règles, signalez cette personne à partir de son profil dans l’Application, ou écrivez à ${LEGAL.contactEmail}. Vous pouvez aussi bloquer immédiatement n’importe quel utilisateur, ce qui met fin à toute relation d’amitié entre vous et vous rend invisibles l’un pour l’autre.
+Si le nom d’utilisateur, le nom affiché ou le comportement d’une personne enfreint ces règles, signalez cette personne à partir de son profil dans l’Application, ou écrivez à ${LEGAL.contactEmail}. Pour signaler une photo d’entraînement, touchez le bouton ••• de la publication. Vous pouvez aussi bloquer immédiatement n’importe quel utilisateur, ce qui met fin à toute relation d’amitié entre vous et vous rend invisibles l’un pour l’autre.
 
 **Toute personne peut signaler un contenu illégal**, avec ou sans compte. Écrivez à ${LEGAL.contactEmail} en indiquant où il se trouve dans l’Application et pourquoi vous croyez qu’il est illégal.
 
-Nous examinons les signalements et pouvons retirer du contenu, restreindre des fonctionnalités, ou suspendre ou résilier les comptes qui enfreignent les présentes Conditions ou la loi. Nous visons à donner suite aux signalements de contenu abusif dans les 24 heures. Nous pouvons agir sans préavis lorsque la sécurité d’une personne est en danger. Une personne examine chaque signalement; nous n’utilisons pas d’outils automatisés pour modérer le contenu.
+Nous examinons les signalements et pouvons retirer du contenu, restreindre des fonctionnalités, ou suspendre ou résilier les comptes qui enfreignent les présentes Conditions ou la loi. Nous visons à donner suite aux signalements de contenu abusif dans les 24 heures. Nous pouvons agir sans préavis lorsque la sécurité d’une personne est en danger. Une personne examine chaque signalement. Lorsque l’Application propose les photos d’entraînement, celles-ci sont aussi vérifiées automatiquement avant d’être montrées, et une photo refusée n’est pas publiée.
 
 **Lorsque nous agissons, nous vous expliquons pourquoi.** Si nous retirons quelque chose que vous avez écrit, ou si nous restreignons, suspendons ou fermons votre compte, nous vous indiquons ce que nous avons fait, la règle ou la loi sur laquelle nous nous sommes fondés et comment contester la décision, à moins que la loi ou la sécurité d’une personne ne nous en empêche. Si vous croyez que nous nous sommes trompés, écrivez à ${LEGAL.contactEmail} et une personne réexaminera la décision. Vous pouvez aussi nous écrire pour vous plaindre de la façon dont nous traitons les signalements ou le contenu, ou dont nous nous acquittons de nos obligations en vertu de l’Online Safety Act du Royaume-Uni (loi britannique sur la sécurité en ligne), et nous vous répondrons.
 
@@ -114,7 +116,7 @@ Nous pouvons modifier, suspendre ou abandonner toute partie de l’Application �
 
 ## 11. Fermeture de votre compte
 
-Vous pouvez supprimer votre compte à tout moment à partir de **Profile → Privacy & legal → Delete account**. Vos données sont alors supprimées définitivement, et cette opération est irréversible.
+Vous pouvez supprimer votre compte à tout moment à partir de **Profile → Privacy & legal → Delete account**. Vos données sont alors supprimées définitivement, et cette opération est irréversible. Les photos d’entraînement signalées ou retenues pour examen peuvent être conservées pendant un certain temps, comme l’explique la Politique de confidentialité.
 
 Nous pouvons suspendre ou résilier votre compte si vous enfreignez les présentes Conditions, si la loi l’exige ou si nous cessons d’exploiter l’Application.
 
