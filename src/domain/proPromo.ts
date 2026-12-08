@@ -112,9 +112,13 @@ export function promoFinePrint(offer: TrialOffer | null): string | null {
   return `Pro Monthly is ${offer.price} a ${offer.per}.`;
 }
 
-/** What Pro unlocks in this build, for the banner's list. */
-export function promoFeatures(list: readonly ProFeature[]): ProFeature[] {
-  return list.filter((f) => f.available);
+/**
+ * What Pro unlocks in this build and on this phone, for the banner's list.
+ * Workout photos are left out where they aren't offered (photoRegions.ts),
+ * so the banner never sells something the buyer can't use.
+ */
+export function promoFeatures(list: readonly ProFeature[], photosHere: boolean): ProFeature[] {
+  return list.filter((f) => f.available && (photosHere || f.feature !== 'photos'));
 }
 
 /** How a feature reads inside a sentence. */

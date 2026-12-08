@@ -15,6 +15,7 @@ import {
   type PromoPlace,
 } from '@/domain/proPromo';
 import { PRO_FEATURE_LIST } from '@/domain/subscription';
+import { usePhotosOfferedHere } from '@/lib/photosHere';
 import { subscriptionsOn } from '@/lib/purchases';
 import { notePromoDismissed, notePromoShown, readPromoHistory } from '@/lib/promoHistory';
 import { colors } from '@/theme/colors';
@@ -35,6 +36,7 @@ export function ProPromo({ place }: { place: PromoPlace }) {
   const notPro = status.data != null && !status.data.active;
   const offer = useTrialOffer(notPro);
   const paywall = useShowPaywall();
+  const photosHere = usePhotosOfferedHere();
   const [visible, setVisible] = useState(false);
 
   // Decided once per mount, when Pro is known: a banner doesn't appear and
@@ -55,7 +57,7 @@ export function ProPromo({ place }: { place: PromoPlace }) {
   if (!visible || !notPro || offer.isLoading) return null;
 
   const trial = offer.data ?? null;
-  const features = promoFeatures(PRO_FEATURE_LIST);
+  const features = promoFeatures(PRO_FEATURE_LIST, photosHere);
   const finePrint = promoFinePrint(trial);
   const dismiss = () => {
     setVisible(false);

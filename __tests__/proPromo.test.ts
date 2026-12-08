@@ -79,10 +79,16 @@ describe('banner wording', () => {
   });
 
   it('lists only the Pro features this build has', () => {
-    const list = promoFeatures(PRO_FEATURE_LIST);
+    const list = promoFeatures(PRO_FEATURE_LIST, true);
     expect(list.length).toBeGreaterThan(0);
     expect(list.every((f) => f.available)).toBe(true);
-    expect(list.map((f) => f.feature)).toContain('coach');
+    expect(list.map((f) => f.feature)).toEqual(expect.arrayContaining(['coach', 'photos']));
+  });
+
+  it('leaves workout photos out where photos are not offered', () => {
+    const list = promoFeatures(PRO_FEATURE_LIST, false).map((f) => f.feature);
+    expect(list).not.toContain('photos');
+    expect(list).toEqual(expect.arrayContaining(['nutrition', 'coach']));
   });
 
   it('reads the list as a sentence', () => {
