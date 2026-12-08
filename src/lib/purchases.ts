@@ -143,7 +143,8 @@ export async function showPaywall(): Promise<PaywallOutcome> {
 export async function getTrialOffer(): Promise<TrialOffer | null> {
   const { default: Purchases } = await load();
   const offering = (await Purchases.getOfferings()).current;
-  const pkg = offering?.monthly ?? offering?.availablePackages.find((p) => p.product.subscriptionPeriod) ?? null;
+  // Only ever Pro Monthly: the banner's words ("Pro Monthly is …") describe it.
+  const pkg = offering?.monthly ?? offering?.availablePackages.find((p) => p.product.subscriptionPeriod === 'P1M') ?? null;
   if (!pkg) return null;
   let eligibility: TrialEligibility = 'unknown';
   if (Platform.OS === 'ios') {

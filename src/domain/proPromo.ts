@@ -25,7 +25,11 @@ export interface PromoPackageLike {
     /** iOS: the introductory offer, a free trial when its price is 0. */
     introPrice?: { price: number; periodUnit: string; periodNumberOfUnits: number; cycles: number } | null;
     /** Google Play: the offer RevenueCat would buy, with its free phase if any. */
-    defaultOption?: { freePhase?: { billingPeriod: { unit: string; value: number } } | null } | null;
+    defaultOption?: {
+      freePhase?: { billingPeriod: { unit: string; value: number } } | null;
+      /** A discounted paid phase (after any free one), which the banner can't describe. */
+      introPhase?: unknown;
+    } | null;
   };
 }
 
@@ -81,10 +85,16 @@ export function trialOffer(
   let free: string | null = null;
   if (platform === 'ios') {
     const intro = product.introPrice;
+    // A paid introductory price: the next charge isn't the regular price,
+    // which the banner's one line can't say, so it quotes nothing.
+    if (intro && intro.price > 0 && eligibility !== 'ineligible') return null;
     if (intro && intro.price === 0 && eligibility === 'eligible') {
       free = unitWord(intro.periodUnit, intro.periodNumberOfUnits * Math.max(1, intro.cycles));
     }
   } else if (platform === 'android') {
+    // As on iOS: a discounted phase means the price after the trial isn't
+    // the regular one.
+    if (product.defaultOption?.introPhase && eligibility !== 'ineligible') return null;
     const phase = product.defaultOption?.freePhase?.billingPeriod;
     if (phase && eligibility !== 'ineligible') free = unitWord(phase.unit, phase.value);
   }

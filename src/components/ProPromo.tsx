@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from './Button';
@@ -39,22 +40,32 @@ export function ProPromo({ place }: { place: PromoPlace }) {
   const photosHere = usePhotosOfferedHere();
   const [visible, setVisible] = useState(false);
 
-  // Decided once per mount, when Pro is known: a banner doesn't appear and
-  // vanish while the screen is open.
-  useEffect(() => {
-    if (!subscriptionsOn || !notPro) return;
-    let live = true;
-    void readPromoHistory().then((history) => {
-      if (!live || !shouldShowPromo(place, history, Date.now())) return;
-      setVisible(true);
-      void notePromoShown(place);
-    });
-    return () => {
-      live = false;
-    };
-  }, [place, notPro]);
+  // Decided each time the screen comes into view, once Pro is known: a
+  // banner doesn't appear and vanish while the screen is open, and a tab
+  // that stays mounted asks again on the next visit instead of showing the
+  // last visit's answer.
+  useFocusEffect(
+    useCallback(() => {
+      if (!subscriptionsOn || !notPro) return;
+      let live = true;
+      void readPromoHistory().then((history) => {
+        if (live && shouldShowPromo(place, history, Date.now())) setVisible(true);
+      });
+      return () => {
+        live = false;
+        setVisible(false);
+      };
+    }, [place, notPro]),
+  );
 
-  if (!visible || !notPro || offer.isLoading) return null;
+  // Counted as seen only once it is actually on screen (the store's offer
+  // has loaded), so leaving early doesn't use up the pace.
+  const onScreen = visible && notPro && !offer.isLoading;
+  useEffect(() => {
+    if (onScreen) void notePromoShown(place);
+  }, [onScreen, place]);
+
+  if (!onScreen) return null;
 
   const trial = offer.data ?? null;
   const features = promoFeatures(PRO_FEATURE_LIST, photosHere);

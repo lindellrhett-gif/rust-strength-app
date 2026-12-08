@@ -18,13 +18,20 @@ export async function readPromoHistory(): Promise<PromoHistory> {
   }
 }
 
-async function update(change: (h: PromoHistory) => PromoHistory): Promise<void> {
-  try {
-    const next = change(await readPromoHistory());
-    await AsyncStorage.setItem(KEY, JSON.stringify(next));
-  } catch {
-    // Not remembered: the banner may show again sooner, nothing worse.
-  }
+// Every change waits for the one before it, so two banners noting at once
+// can't each read the old history and the later write drop the other's note.
+let queue: Promise<void> = Promise.resolve();
+
+function update(change: (h: PromoHistory) => PromoHistory): Promise<void> {
+  queue = queue.then(async () => {
+    try {
+      const next = change(await readPromoHistory());
+      await AsyncStorage.setItem(KEY, JSON.stringify(next));
+    } catch {
+      // Not remembered: the banner may show again sooner, nothing worse.
+    }
+  });
+  return queue;
 }
 
 export function notePromoShown(place: PromoPlace, now: number = Date.now()): Promise<void> {

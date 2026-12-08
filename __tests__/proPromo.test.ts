@@ -34,8 +34,23 @@ describe('trialOffer', () => {
     expect(trialOffer(iosMonthly(MONTH_FREE), 'ios', 'unknown')?.free).toBeNull();
   });
 
-  it('treats a paid intro offer as no free trial', () => {
-    expect(trialOffer(iosMonthly({ ...MONTH_FREE, price: 0.99 }), 'ios', 'eligible')?.free).toBeNull();
+  it('quotes nothing for a paid intro offer, whose next charge is not the regular price', () => {
+    expect(trialOffer(iosMonthly({ ...MONTH_FREE, price: 0.99 }), 'ios', 'eligible')).toBeNull();
+    expect(trialOffer(iosMonthly({ ...MONTH_FREE, price: 0.99 }), 'ios', 'unknown')).toBeNull();
+    // Already used: they pay the regular price, so that is quoted.
+    expect(trialOffer(iosMonthly({ ...MONTH_FREE, price: 0.99 }), 'ios', 'ineligible')).toEqual({
+      free: null,
+      price: '$4.99',
+      per: 'month',
+    });
+    const discounted = {
+      product: {
+        priceString: '$4.99',
+        subscriptionPeriod: 'P1M',
+        defaultOption: { freePhase: { billingPeriod: { unit: 'WEEK', value: 1 } }, introPhase: { price: 1.99 } },
+      },
+    };
+    expect(trialOffer(discounted, 'android', 'unknown')).toBeNull();
   });
 
   it('counts every free cycle', () => {
