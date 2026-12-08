@@ -298,6 +298,7 @@ export const qk = {
   weeklyCoverage: (weekStart: string) => ['stats', 'coverage', weekStart] as const,
   planned: ['planned'] as const,
   friendships: ['friendships'] as const,
+  referrals: ['referrals'] as const,
   userSearch: ['user-search'] as const,
   friendStats: (userId: string) => ['friend-stats', userId] as const,
   friendPRs: (userId: string) => ['friend-prs', userId] as const,

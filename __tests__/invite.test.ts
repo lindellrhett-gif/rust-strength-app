@@ -30,6 +30,13 @@ describe('inviteMessage', () => {
     expect(PLAY_STORE_URL).toBe('https://play.google.com/store/apps/details?id=com.ruststrength.app');
   });
 
+  test('with referrals on, tells the friend to name you', () => {
+    expect(inviteMessage({ username: 'heavy_lifter', usernameChosen: true }, 'ios', { referrals: true })).toBe(
+      `I'm training with Rust Strength. Add me as a friend: @heavy_lifter\nWhen the app asks who invited you, enter @heavy_lifter.\n${APP_STORE_URL}`,
+    );
+    expect(inviteMessage({ username: 'user_8f3a2c', usernameChosen: false }, 'ios', { referrals: true })).not.toContain('invited');
+  });
+
   test('picks the store by platform', () => {
     expect(storeUrlFor('ios')).toBe(APP_STORE_URL);
     expect(storeUrlFor('android')).toBe(PLAY_STORE_URL);

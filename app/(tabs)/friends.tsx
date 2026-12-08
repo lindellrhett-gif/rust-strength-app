@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useQueryClient } from '@tanstack/react-query';
 import { Tabs, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -17,6 +18,7 @@ import { FeedCard } from '@/components/FeedCard';
 import { FriendsRow } from '@/components/FriendsRow';
 import { InviteFriendsButton, useInviteFriends } from '@/components/InviteFriendsButton';
 import { ProPromo } from '@/components/ProPromo';
+import { ReferralCard } from '@/components/ReferralCard';
 import { SharePrompt } from '@/components/SharePrompt';
 import { useFriendFeed, useReact } from '@/data/feed';
 import { useFriendships } from '@/data/friends';
@@ -25,6 +27,7 @@ import { useReportPhotoPrompt } from '@/data/workoutPhotos';
 import type { ReactionId } from '@/domain/feed';
 import { friendsRow, ringFor } from '@/domain/friendsRow';
 import { toLocalDateString } from '@/lib/dates';
+import { qk } from '@/lib/queryClient';
 import { settledOrAfter } from '@/lib/pullRefresh';
 import { useAuth } from '@/providers/AuthProvider';
 import { colors } from '@/theme/colors';
@@ -85,6 +88,7 @@ export default function FriendsScreen() {
   const profile = useProfile();
   const friendships = useFriendships();
   const feed = useFriendFeed();
+  const queryClient = useQueryClient();
   const react = useReact();
   const reportPhoto = useReportPhotoPrompt();
 
@@ -130,7 +134,7 @@ export default function FriendsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const refresh = async () => {
     setRefreshing(true);
-    await settledOrAfter(Promise.allSettled([feed.refetch(), friendships.refetch()]));
+    await settledOrAfter(Promise.allSettled([feed.refetch(), friendships.refetch(), queryClient.refetchQueries({ queryKey: qk.referrals, type: 'active' })]));
     setRefreshing(false);
   };
 
@@ -159,6 +163,7 @@ export default function FriendsScreen() {
               onOpenFriend={(id) => router.push(`/friend/${id}`)}
               onFindFriends={() => router.push('/find-friends')}
             />
+            <ReferralCard style={styles.referral} />
             {posts.length > 0 ? (
               <View style={styles.promo}>
                 <ProPromo place="feed" />
@@ -216,6 +221,7 @@ const styles = StyleSheet.create({
   badgeText: { color: colors.onPrimary, fontSize: 11, fontWeight: '800', textAlign: 'center' },
   list: { flexGrow: 1 },
   promo: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
+  referral: { marginHorizontal: spacing.lg, marginBottom: spacing.md },
   loading: { padding: spacing.lg },
   empty: {
     alignItems: 'center',

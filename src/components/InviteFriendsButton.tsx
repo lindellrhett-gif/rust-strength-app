@@ -3,6 +3,7 @@ import { Alert, Platform, Share } from 'react-native';
 import { Button } from './Button';
 import { useProfile } from '@/data/profile';
 import { inviteMessage } from '@/domain/invite';
+import { subscriptionsOn } from '@/lib/purchases';
 
 /**
  * Opens the share sheet with a link to Rust Strength on the App Store (Google
@@ -21,6 +22,8 @@ export function useInviteFriends(): () => void {
           usernameChosen: profile.data?.username_chosen,
         },
         Platform.OS,
+        // Referral rewards are Pro months, so they run only where Pro is sold.
+        { referrals: subscriptionsOn },
       ),
     }).catch(() => Alert.alert('Couldn’t open the share sheet', 'Please try again.'));
   };
