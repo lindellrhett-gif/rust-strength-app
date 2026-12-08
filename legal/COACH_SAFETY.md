@@ -1,6 +1,6 @@
 # How the AI coach handles self-harm and crisis messages
 
-**Last updated: December 5, 2026**
+**Last updated: December 8, 2026**
 
 Rust Strength Pro includes an AI coach that answers questions about your own training. It is an artificial intelligence, not a person, a therapist or a counsellor, and the app says so on the screen where you turn it on, under the chat, and on its notes and check-ins. It is built to help with training, not to be a companion: it does not ask about your feelings or your personal life beyond training.
 

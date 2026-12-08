@@ -8,10 +8,10 @@
  * switched on, the paid features are open to everyone too.
  */
 
-export type Feature = 'running' | 'nutrition' | 'coach';
+export type Feature = 'running' | 'nutrition' | 'coach' | 'photos';
 
 /** Features that need Rust Strength Pro once subscriptions are on. */
-export const PRO_FEATURES: readonly Feature[] = ['nutrition', 'coach'];
+export const PRO_FEATURES: readonly Feature[] = ['nutrition', 'coach', 'photos'];
 
 export interface Access {
   /** Subscriptions are live in this build (see src/lib/purchases.ts). */

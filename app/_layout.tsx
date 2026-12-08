@@ -9,6 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AndroidKeyboardRoom } from '@/components/AndroidKeyboardRoom';
 import { AppErrorBoundary } from '@/components/AppErrorBoundary';
 import { OfflineBanner } from '@/components/OfflineBanner';
+import { PendingPhotoRecovery } from '@/components/PendingPhotoRecovery';
 import { StartupSkeleton } from '@/components/StartupSkeleton';
 import { registerMutationDefaults } from '@/data/mutationDefaults';
 import { useProfile } from '@/data/profile';
@@ -76,6 +77,8 @@ function RootNavigator() {
   if (initializing) return <StartupSkeleton label="Loading" />;
   return (
     <ConsentGateProvider>
+      {/* Android: a workout photo picked just before the app was closed. */}
+      <PendingPhotoRecovery />
       <AppStack />
     </ConsentGateProvider>
   );

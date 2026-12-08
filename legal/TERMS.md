@@ -1,6 +1,6 @@
 # Terms of Service
 
-**Last updated: December 5, 2026**
+**Last updated: December 8, 2026**
 
 These Terms are an agreement between you and Bluestem Software LLC ("we", "us") covering your use of Rust Strength (the "App"). By creating an account you agree to them.
 
