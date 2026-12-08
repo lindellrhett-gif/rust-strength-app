@@ -2,11 +2,26 @@ import { Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native
 
 import { Button } from './Button';
 import { Card } from './Card';
-import { useCustomerCenter, useProStatus, useRestorePurchases, useShowPaywall } from '@/data/subscription';
-import { statusLine, storeWording } from '@/domain/subscription';
+import {
+  useCustomerCenter,
+  useProStatus,
+  useRedeemCode,
+  useRestorePurchases,
+  useShowPaywall,
+  useTrialOffer,
+} from '@/data/subscription';
+import { promoFinePrint } from '@/domain/proPromo';
+import { statusLine, storeWording, type PaywallOutcome } from '@/domain/subscription';
 import { formatDate } from '@/lib/dates';
 import { colors } from '@/theme/colors';
 import { spacing, text } from '@/theme/typography';
+
+/** What to tell someone once RevenueCat's paywall closes. */
+export function showPaywallResult(outcome: PaywallOutcome): void {
+  if (outcome === 'purchased') Alert.alert('Welcome to Pro', 'Thanks for supporting Rust Strength.');
+  if (outcome === 'restored') Alert.alert('Purchases restored', 'Rust Strength Pro is active.');
+  if (outcome === 'error') Alert.alert('Couldn’t show the plans', 'Check your connection and try again.');
+}
 
 /**
  * Rust Strength Pro on the Profile tab: the status, RevenueCat's paywall for
@@ -23,7 +38,10 @@ export function ProCard({ onOpenCustomerCenter }: { onOpenCustomerCenter?: () =>
   const paywall = useShowPaywall();
   const customerCenter = useCustomerCenter();
   const restore = useRestorePurchases();
+  const redeem = useRedeemCode();
   const pro = status.data;
+  const offer = useTrialOffer(pro != null && !pro.active);
+  const finePrint = pro && !pro.active ? promoFinePrint(offer.data ?? null) : null;
 
   const fail = (title: string) => (e: unknown) =>
     Alert.alert(title, e instanceof Error ? e.message : 'Please try again.');
@@ -31,6 +49,7 @@ export function ProCard({ onOpenCustomerCenter }: { onOpenCustomerCenter?: () =>
   return (
     <Card title="Rust Strength Pro">
       <Text style={text.body}>{pro ? statusLine(pro, formatDate) : 'Checking…'}</Text>
+      {finePrint ? <Text style={text.caption}>{finePrint}</Text> : null}
       {pro?.active ? (
         <Button
           label={pro.lifetime ? 'Purchase help' : 'Manage subscription'}
@@ -51,11 +70,7 @@ export function ProCard({ onOpenCustomerCenter }: { onOpenCustomerCenter?: () =>
           variant="secondary"
           onPress={() =>
             paywall.mutate(undefined, {
-              onSuccess: (outcome) => {
-                if (outcome === 'purchased') Alert.alert('Welcome to Pro', 'Thanks for supporting Rust Strength.');
-                if (outcome === 'restored') Alert.alert('Purchases restored', 'Rust Strength Pro is active.');
-                if (outcome === 'error') Alert.alert('Couldn’t show the plans', 'Check your connection and try again.');
-              },
+              onSuccess: showPaywallResult,
               onError: fail('Couldn’t show the plans'),
             })
           }
@@ -80,12 +95,22 @@ export function ProCard({ onOpenCustomerCenter }: { onOpenCustomerCenter?: () =>
         >
           <Text style={styles.link}>{restore.isPending ? 'Restoring…' : 'Restore purchases'}</Text>
         </Pressable>
+        {pro && !pro.active ? (
+          <Pressable
+            onPress={() => redeem.mutate(undefined, { onError: fail('Couldn’t open the code sheet') })}
+            disabled={redeem.isPending}
+            accessibilityRole="button"
+            hitSlop={8}
+          >
+            <Text style={styles.link}>Redeem code</Text>
+          </Pressable>
+        ) : null}
       </View>
     </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', paddingTop: spacing.xs },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg, paddingTop: spacing.xs },
   link: { color: colors.primary, fontWeight: '600' },
 });

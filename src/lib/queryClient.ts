@@ -203,7 +203,10 @@ export const persistOptions: Omit<PersistQueryClientOptions, 'queryClient'> = {
     shouldDehydrateQuery: (query) =>
       defaultShouldDehydrateQuery(query) &&
       Date.now() - query.state.dataUpdatedAt <= CACHE_MAX_AGE &&
-      !isTypedSearch(query.queryKey),
+      !isTypedSearch(query.queryKey) &&
+      // The store's trial quote: a stale copy could promise a free month the
+      // store no longer offers this person, so it is always asked afresh.
+      !(query.queryKey[0] === 'subscription' && query.queryKey[1] === 'trial-offer'),
   },
 };
 
@@ -323,6 +326,7 @@ export const qk = {
   // Under 'activities', so logging or deleting one refreshes it too.
   trophyTotals: ['activities', 'trophy-totals'] as const,
   proStatus: ['subscription', 'status'] as const,
+  trialOffer: ['subscription', 'trial-offer'] as const,
   // Nutrition. Everything a diary write touches sits under 'diary', so one
   // invalidation refreshes the day, the history and the reports.
   diaryEntries: (day: string) => ['diary', 'entries', day] as const,
