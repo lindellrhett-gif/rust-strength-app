@@ -1,4 +1,4 @@
-# Workout photos (next update after 1.3)
+# Workout photos (1.4.0)
 
 Decided December 4, 2026 (Rhett): one photo per finished workout, shown on
 the friends feed. You can add it on the summary screen after a workout or
@@ -10,6 +10,17 @@ Only people who say they are 18 or older can add a photo. Friends of any
 age the app allows (13 and up, older in some countries) still see photos on
 the feed (Rhett chose "Adults post, everyone sees"). The server enforces the
 age answer, not just the app.
+
+**Pro only to post, US only (Rhett, December 7 and 8).** Adding a photo
+needs Rust Strength Pro. The server checks it (`has_pro` in the upload
+policy and in `photo-check`), and the app offers Pro to free accounts when
+they tap Add a photo. Seeing friends' photos stays free, and a photo already
+posted stays up if Pro lapses. Photos are offered only where the phone's
+region and time zone both say the United States or its territories
+(`src/domain/photoRegions.ts`). Everywhere else the app has no Add photo and
+no photos on the feed, as before photos. The check runs on the phone, so it
+decides which version people get; it isn't proof of where they are. Other
+countries wait for their own legal review.
 
 ## What it does
 
@@ -101,7 +112,8 @@ age answer, not just the app.
 1. **Legal review of the child-safety procedure** (the "Child sexual abuse
    material" and "A serious case" sections of `legal/MODERATION.md`), and
    **register with NCMEC** as an electronic service provider, before photos
-   are turned on. A refusal by Claude alone is inconclusive. When credible
+   are turned on (Rhett emailed ESPteam@ncmec.org on December 7; the store
+   submission waits for it). A refusal by Claude alone is inconclusive. When credible
    information suggests a photo is abuse material, escalate it and report
    as soon as reasonably possible; the lawyer should confirm when the duty
    to report starts.
@@ -128,140 +140,16 @@ age answer, not just the app.
 4. **Smart CDN:** check whether the project has it on (Storage settings).
    With it on, a deleted file can stay in the CDN for a while for links
    already made; the wording below doesn't promise an exact time.
-5. **Privacy Policy** (bluestemsoftware.com by hand, then `PRIVACY.md`,
-   `PRIVACY_FR.md` and `npm run legal`). It currently says "We do not
-   collect your real name, phone number, photos, videos, … camera data",
-   that Photos is "add only … cannot see, read or upload any of your
-   photos", and that deleting your account deletes your data "immediately".
-   All three stop being fully true. Suggested wording below (6). Bump the
-   legal version. Publish both languages and rebuild the app's legal copy
-   before the update can collect consent.
-6. **Suggested Privacy wording.** English and French say the same thing;
-   have a French speaker check the French.
-   - Section 1, in what we collect:
-     - "**Workout photos**, if you're 18 or older and add one to a finished
-       workout: the photo you take or pick, shrunk and saved again as a new
-       image without its location or camera details. We store it with your
-       account and show it only to friends who can see that workout. Before
-       it's shown, it's checked automatically (see Section 5). We also note
-       when you confirmed you're 18 or older and agreed to the check."
-     - « **Photos d'entraînement**, si vous avez 18 ans ou plus et en
-       ajoutez une à un entraînement terminé : la photo que vous prenez ou
-       choisissez, réduite et enregistrée de nouveau comme une nouvelle
-       image, sans sa position ni les détails de l'appareil. Nous la
-       conservons avec votre compte et ne la montrons qu'aux amis qui
-       peuvent voir cet entraînement. Avant d'être montrée, elle est
-       vérifiée automatiquement (voir la section 5). Nous notons aussi
-       quand vous avez confirmé avoir 18 ans ou plus et accepté la
-       vérification. »
-     - Take "photos" and "camera data" out of the "We do not collect" list
-       in both languages, and say instead that the camera picture is used
-       only for a barcode or for a workout photo you choose to take.
-   - Section 5, the Anthropic row:
-     - "Checks each workout photo before friends see it, if you add photos.
-       We send the photo without adding your account details."
-     - « Vérifie chaque photo d'entraînement avant que vos amis ne la
-       voient, si vous ajoutez des photos. Nous envoyons la photo à
-       Anthropic sans y ajouter les renseignements de votre compte. »
-     - In the paragraph under the table, reuse the existing qualified
-       sentence so it covers both: "Anthropic does not use it to train its
-       models and deletes it within 30 days, unless it has to keep it longer
-       to enforce its usage policy (up to 2 years for content flagged as
-       breaking it) or the law requires it." Check the Anthropic DPA and
-       retention terms again before publishing, as for the coach. In the
-       EU/UK transfers paragraph, "for what the AI coach sends it" becomes
-       "for what the AI coach and the photo check send it" (« pour ce que
-       le coach IA et la vérification des photos lui envoient »).
-   - Section 7, how long we keep it (replaces the earlier draft, which
-     promised a fixed hour and a fixed 30 days):
-     - "Removing a photo takes it off your workout. We normally delete the
-       file within a few hours. Temporary uploads, interrupted checks and
-       failed deletions can take longer. We may keep photos and related
-       account or report information for review or legal preservation,
-       including after account deletion. Previously issued links and cached
-       copies may remain available for a time. We keep check records while
-       the file is tracked. Once that record is removed, routine cleanup
-       deletes checks that are more than 30 days old. When we've reviewed a
-       reported or held photo, we delete our notes about it, including who
-       posted and who reported it, within 180 days. A photo kept as
-       evidence of a serious case is kept until the case is closed and the
-       law allows its deletion."
-     - « Lorsque vous retirez une photo, elle disparaît de votre
-       entraînement. Nous supprimons généralement le fichier dans les
-       heures qui suivent. Ce délai peut être plus long pour les fichiers
-       temporaires, les vérifications interrompues ou les suppressions qui
-       ont échoué. Nous pouvons conserver la photo et les renseignements
-       liés au compte ou au signalement pour examiner un incident ou
-       respecter une obligation légale, même après la suppression du
-       compte. Les liens déjà créés et les copies en cache peuvent rester
-       accessibles pendant un certain temps. Nous conservons le résultat de
-       la vérification tant que le fichier figure dans notre registre. Une
-       fois le fichier retiré du registre, le nettoyage périodique supprime
-       les résultats de vérification datant de plus de 30 jours. Une fois
-       une photo signalée ou retenue examinée, nous supprimons nos notes à
-       son sujet, y compris l'identité de la personne qui l'a publiée et de
-       celle qui l'a signalée, dans un délai de 180 jours. Une photo
-       conservée comme preuve dans un cas grave est gardée jusqu'à la
-       clôture du dossier et tant que la loi l'exige. »
-     - In the account-deletion paragraph, change "your data is deleted
-       immediately" to say photo files normally go within a few hours, and
-       reported, held or escalated photos are kept as above (« les fichiers
-       photo sont généralement supprimés en quelques heures ; les photos
-       signalées, retenues ou conservées comme preuve sont gardées comme
-       indiqué ci-dessus »).
-   - Permissions:
-     - "**Camera**, to scan a food barcode or to take a workout photo when
-       you choose to." / « **Appareil photo**, pour lire le code-barres d'un
-       aliment ou prendre une photo d'entraînement quand vous le
-       choisissez. »
-     - "**Photos**: the app can add share cards to your library. When you
-       add a workout photo, you pick it in the system picker, which gives
-       the app only that photo." / « **Photos** : l'app peut ajouter des
-       cartes de partage à votre photothèque. Quand vous ajoutez une photo
-       d'entraînement, vous la choisissez dans le sélecteur du système, qui
-       ne donne à l'app que cette photo. »
-   - Section 10 (Children), a new paragraph after the coach one:
-     "**Workout photos and under-18s.** You must say you're 18 or older to
-     add a workout photo. People under 18 can see photos their friends post,
-     but can't add photos. We keep that answer, not your date of birth." /
-     « **Photos d'entraînement et moins de 18 ans.** Vous devez déclarer
-     avoir 18 ans ou plus pour ajouter une photo d'entraînement. Les
-     personnes de moins de 18 ans peuvent voir les photos publiées par leurs
-     amis, mais ne peuvent pas en ajouter. Nous conservons cette réponse, et
-     non votre date de naissance. »
-7. **Terms of Service** (same; `TERMS.md` and `TERMS_FR.md`).
-   - **Remove** the sentence in section 6 "A person reviews every report; we
-     do not use automated tools to moderate content." Replace it with: "A
-     person reviews every report. Workout photos are also checked
-     automatically before they're shown, and a photo that fails the check
-     isn't posted." (French: « Une personne examine chaque signalement. Les
-     photos d'entraînement sont aussi vérifiées automatiquement avant d'être
-     montrées, et une photo refusée n'est pas publiée. »)
-   - Section 4 (acceptable use) needs photos named, which Apple and Google
-     both expect before people can post. Violence has the same scope in
-     both languages ("violence or graphic injury" / « violence ou blessures
-     graphiques »):
-     - "**Photos.** You must be 18 or older to add photos. Only post photos
-       you took or have the right to share. Don't post nudity or sexual
-       content, anything sexualising someone under 18, violence or graphic
-       injury, self-harm, hate symbols, illegal drug use, threatening
-       weapons, or anyone's private documents. Photos are checked
-       automatically before they're shown, and we remove photos and suspend
-       accounts that break these rules. We report child sexual abuse
-       material to the authorities."
-     - « **Photos.** Vous devez avoir 18 ans ou plus pour ajouter des
-       photos. Ne publiez que des photos que vous avez prises ou que vous
-       avez le droit de partager. Ne publiez ni nudité ni contenu sexuel,
-       rien qui sexualise une personne de moins de 18 ans, ni violence ou
-       blessures graphiques, ni automutilation, ni symboles haineux, ni
-       consommation de drogues illégales, ni armes brandies de façon
-       menaçante, ni documents privés de qui que ce soit. Les photos sont
-       vérifiées automatiquement avant d'être montrées, et nous retirons les
-       photos et suspendons les comptes qui enfreignent ces règles. Nous
-       signalons tout contenu d'abus sexuel sur mineur aux autorités. »
-   - In section 6, mention Report photo next to reporting a profile. The
-     version bump makes everyone accept the new Terms before they can open
-     the app, so they've accepted them before they can post.
+5. **Privacy Policy and Terms:** legal 1.8.0 (December 5) is live and
+   covers photos. Draft **1.8.1** (December 8, in this branch) adds "for now
+   only in the United States", the upload address kept with each photo, and
+   that an account's other photos can be kept with a serious case. It needs
+   Rhett's OK to publish on bluestemsoftware.com, and the 1.4.0 build must
+   bundle it, so everyone accepts it before they can post.
+6. **Smart CDN** (above) and the staging test (13) before the store.
+7. **Runbook:** `legal/MODERATION.md` has the photo procedures, the
+   CyberTipline steps (abuse material, trafficking, enticement), no
+   tip-off, the UK NCA route, and the SQL for a police destruction request.
 8. **App Store privacy label:** add *Photos or Videos*: App Functionality,
    linked to the user, not used for tracking. The app's privacy manifest
    (app.json) already lists it. The age rating questionnaire may also ask
@@ -279,32 +167,73 @@ age answer, not just the app.
     If review asks, use the answer in that file's "What to tell App Review".
     Google's UGC policy asks for the same, plus accepted terms (step 7).
     Apple 5.1.2 is covered by the consent prompt before the first photo.
-11. **UK Online Safety Act:** `legal/UK_ONLINE_SAFETY.md` section 11 is the
-    reassessment for photos (December 5). Every kind stays low, on its
-    conditions. Before the UK storefront shows photos (its 11.9):
-    - NCMEC registration and legal review (step 1);
-    - register on the NCA's CSEA reporting portal and add the NCA route to
-      `legal/MODERATION.md`, for UK-linked content that NCMEC wouldn't take
-      (s 66, in force since April 7, 2026);
-    - update `legal/RECORDS_OF_PROCESSING.md` (risks R1 and R5 and the list
-      near the end still say there are no photos);
-    - reassess when the UK's under-16 social media regulations are laid
-      (expected by the end of 2026);
-    - Rhett signs the row in section 9.
-    No product change is required for the UK.
-12. **Australia (social media minimum age):** `legal/AU_SOCIAL_MEDIA_AGE.md`
-    has the reassessment (December 5). eSafety now reads a friends feed as a
-    recommender, so the app meets all four conditions. The answer rests on
-    the health exclusion, which on balance still applies, with less margin.
-    **Rhett chose to hold photos for phones in Australia at launch**
-    (`src/domain/photoRegions.ts`: Australian region code or time zone).
-    They get turned on there once an Australian lawyer agrees. Test on a
-    phone set to Australia: no Add photo, and no friends' photos.
-13. **Test on hosted staging and both phones** before submitting: the age
+11. **UK Online Safety Act:** `legal/UK_ONLINE_SAFETY.md` section 11 (all
+    kinds low). With photos US only, nothing here blocks 1.4.0. Before the
+    UK gets photos: Rhett signs the row in section 9, registers on the NCA's
+    CSEA portal (the route is already in `legal/MODERATION.md`), and the
+    assessment is redone once the UK's under-16 rules are laid.
+    `legal/RECORDS_OF_PROCESSING.md` now has photos (P11, R17).
+12. **Australia:** `legal/AU_SOCIAL_MEDIA_AGE.md`. The December 5 hold for
+    Australia is replaced by the US-only rule. Photos go on there only
+    after an Australian lawyer agrees.
+13. **Test on hosted staging and both phones** before submitting: a free
+    account (Pro offer, upload refused by the server), a Pro account, a
+    phone set to another country (no Add photo, no friends' photos), the age
     question both ways, an approved photo, a refused one, a replaced and
     removed one (including during a check), a report, an escalation with
     harmless test files, account deletion at each stage, the Android
     restart recovery, a cold start with saved reports, and a cleanup run.
+
+## Store text for 1.4.0 (drafts)
+
+**What's New, App Store (en-US) and Play release notes (en-US, under 500
+characters):**
+
+> Workout photos: add a photo to a finished workout, and friends who can
+> see that workout see it on the feed. Adding photos is part of Rust
+> Strength Pro and is for people 18 and over; seeing your friends' photos is
+> free. Each photo is checked automatically before friends see it, and you
+> can report any photo from the ••• on the post. Available in the United
+> States. Also: an updated Privacy Policy and Terms, and fixes.
+
+**Other storefronts and languages** (photos don't show there):
+
+> Updated Privacy Policy and Terms, and fixes and improvements.
+>
+> Mise à jour de la politique de confidentialité et des conditions, et
+> corrections.
+
+**App Review notes, add for 1.4** (keep the whole field under 4,000
+characters; condense the 1.3 block if needed):
+
+```
+NEW IN 1.4: WORKOUT PHOTOS (RUST STRENGTH PRO, 18+, US ONLY)
+- Open a finished workout (Progress > a session, or the summary after Finish). The Photo card has Add a photo. The demo account has Pro.
+- Photos are offered only on devices whose Region is United States and whose time zone is a US one. Elsewhere the card and friends' photos don't appear.
+- First time: an 18+ question, then a notice that the photo is sent to Anthropic for an automatic safety check. Under 18 cannot post; teens still see friends' photos.
+- Each photo is re-encoded on our server (location and camera data removed) and checked by an AI model before anyone else sees it. A refused photo is never shown.
+- Friends only: a photo is seen by exactly who can see that workout. Report from the ••• on a friend's post hides it for the reporter at once and sends it for review. Block is on the profile.
+- A person reviews reports daily. Abuse material is preserved and reported to NCMEC.
+```
+
+Before submitting, post a harmless photo on the demo account's friend, so
+the reviewer sees one on the feed, and confirm the demo account still has
+Pro on the server (it posts through the same check as everyone).
+
+**App Store Connect:**
+- App Privacy: add *Photos or Videos*: App Functionality, linked to the
+  user, not used for tracking.
+- Age rating: answer the user-generated content question yes (friends
+  only, posting 18+, automatic check, report and block). Expect 13+ to stay.
+
+**Play Console:**
+- Data safety: add *Photos and videos > Photos*: collected, not shared,
+  optional, App functionality, encrypted in transit, can be deleted. The
+  check goes to a service provider for us, which isn't sharing.
+- Content rating: redo the questionnaire, answering that users can share
+  images with each other (friends only).
+- The UGC policy: Terms accepted before posting, report and block, removal,
+  and the automatic check are all in place.
 
 ## Permission text (app.json)
 
