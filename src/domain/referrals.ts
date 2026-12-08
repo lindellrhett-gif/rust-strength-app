@@ -16,6 +16,8 @@ export interface ReferralStatus {
   months_granted: number;
   months_banked: number;
   months_pending: number;
+  /** A lifetime member: nothing to earn, since Pro never ends. */
+  lifetime?: boolean;
   /** You named who invited you. */
   invited_by_set: boolean;
   /** You can still name who invited you (a new account that hasn't). */
@@ -62,7 +64,7 @@ export function referralDetail(s: ReferralStatus): string {
 
 /** How a friend counts, in one sentence. */
 export const REFERRAL_RULES =
-  'A friend counts once they join, enter your @username when the app asks who invited you, add you as a friend and finish 3 workouts in their first 2 weeks. Free months go to the person who invited, up to 6 a year.';
+  'A friend counts once they join, enter your @username in their first week when the app asks who invited you, add you as a friend, and in their first 2 weeks finish 3 workouts with at least 3 working sets each, on at least 2 different days. Free months go to the person who invited, up to 6 a year.';
 
 /** What rpc_set_referrer answered, for the person who typed the name. */
 export function setReferrerMessage(result: string): { ok: boolean; message: string } {

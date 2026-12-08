@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { useQueryClient } from '@tanstack/react-query';
 import { Tabs, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -25,6 +26,7 @@ import { useReportPhotoPrompt } from '@/data/workoutPhotos';
 import type { ReactionId } from '@/domain/feed';
 import { friendsRow, ringFor } from '@/domain/friendsRow';
 import { toLocalDateString } from '@/lib/dates';
+import { qk } from '@/lib/queryClient';
 import { settledOrAfter } from '@/lib/pullRefresh';
 import { useAuth } from '@/providers/AuthProvider';
 import { colors } from '@/theme/colors';
@@ -85,6 +87,7 @@ export default function FriendsScreen() {
   const profile = useProfile();
   const friendships = useFriendships();
   const feed = useFriendFeed();
+  const queryClient = useQueryClient();
   const react = useReact();
   const reportPhoto = useReportPhotoPrompt();
 
@@ -130,7 +133,7 @@ export default function FriendsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const refresh = async () => {
     setRefreshing(true);
-    await settledOrAfter(Promise.allSettled([feed.refetch(), friendships.refetch()]));
+    await settledOrAfter(Promise.allSettled([feed.refetch(), friendships.refetch(), queryClient.refetchQueries({ queryKey: qk.referrals, type: 'active' })]));
     setRefreshing(false);
   };
 

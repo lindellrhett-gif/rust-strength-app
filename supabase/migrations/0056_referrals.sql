@@ -6,7 +6,7 @@
 --      (rpc_set_referrer; once, and never themselves or an older account),
 --   2. become your friend (an accepted friendship, no block either way), and
 --   3. finished 3 workouts with at least 3 working sets each, on at least 2
---      different days, within 14 days of joining.
+--      different days (UTC), started and ended within 14 days of joining.
 -- Counting training, not downloads, is deliberate: no store says who
 -- installed from whose link, a download is easy to fake, and Apple rejects
 -- apps that reward the invited person for downloading or signing up. Only
@@ -52,7 +52,10 @@ create table if not exists referral_rewards (
   rung          int not null check (rung >= 1),
   earned_at     timestamptz not null default now(),
   --   due       waiting for the Edge Function to grant it
-  --   granting  claimed by a run; stuck here only if a run died mid-grant
+  --   granting  claimed by a run. grant_ends_at is set to the end it is
+  --             about to grant before RevenueCat is asked, so a run that dies
+  --             mid-grant leaves enough for the next run to check
+  --             (rpc_referral_stale) and finish, never granting twice
   --   granted   the month is on the account (grant_ends_at)
   --   banked    already paying through a store; granted once that ends
   --   held      earned unusually fast; Rhett checks it (set to due or revoked)
@@ -120,7 +123,8 @@ begin
   end if;
   select p.user_id, u.created_at into them, them_created
   from profiles p join auth.users u on u.id = p.user_id
-  where lower(p.username) = handle;
+  where lower(p.username) = handle
+    and p.username_chosen;  -- like search: no one is found by a handle they never chose
   if them is null or private.blocked_either_way(uid, them) then
     return 'not_found';
   end if;
@@ -164,6 +168,7 @@ as $$
       and w.ended_at is not null
       and w.started_at >= j.created_at
       and w.started_at < j.created_at + interval '14 days'
+      and w.ended_at < j.created_at + interval '14 days'
       and (select count(*) from sets s where s.workout_id = w.id and not s.is_warmup) >= 3
   )
   select
@@ -185,9 +190,12 @@ revoke all on function private.referral_qualifies(uuid, uuid) from public, anon,
 -- ---------------------------------------------------------------------------
 -- Marks newly counted friends, adds the rungs they reach, banks or skips
 -- rewards for paying and lifetime members, frees banked ones whose plan has
--- ended, then claims every due reward and returns it with the date the new
--- month should start from (the end of any granted month still running).
-create or replace function rpc_referral_run()
+-- ended, then claims up to p_limit due rewards and returns them with the
+-- date the new month should start from (the end of any granted month still
+-- running). A claim that never got as far as naming its end
+-- (rpc_referral_intend) within 30 minutes goes back to due: nothing was sent.
+-- One that did is left for rpc_referral_stale.
+create or replace function rpc_referral_run(p_limit int default 20)
 returns table (reward_id uuid, user_id uuid, starts_from timestamptz)
 language plpgsql
 security definer
@@ -245,12 +253,28 @@ begin
         and coalesce(s.store, '') <> 'promotional'
     );
 
-  -- Claim every due reward, oldest first, for this run to grant.
+  -- Claims from a run that died before asking RevenueCat.
+  update referral_rewards rw set state = 'due', claimed_at = null
+  where rw.state = 'granting' and rw.grant_ends_at is null
+    and rw.claimed_at < now() - interval '30 minutes';
+
+  -- Claim a batch of due rewards, oldest first, for this run to grant.
   return query
-  with claimed as (
-    update referral_rewards rw set state = 'granting', claimed_at = now()
+  with picked as (
+    select rw.id from referral_rewards rw
     where rw.state = 'due'
-    returning rw.id, rw.user_id, rw.earned_at, rw.rung
+      -- Not while one of theirs is still in flight: the next month must
+      -- start where that one ends.
+      and not exists (select 1 from referral_rewards g
+                      where g.user_id = rw.user_id and g.state = 'granting')
+    order by rw.earned_at, rw.rung
+    limit greatest(coalesce(p_limit, 20), 1)
+    for update skip locked
+  ), claimed as (
+    update referral_rewards rw set state = 'granting', claimed_at = now(), grant_ends_at = null
+    from picked
+    where rw.id = picked.id
+    returning rw.id, rw.user_id, rw.rung
   )
   select c.id, c.user_id,
          greatest(now(), coalesce((
@@ -260,8 +284,43 @@ begin
   order by c.user_id, c.rung;
 end $$;
 
-revoke all on function rpc_referral_run() from public, anon, authenticated;
-grant execute on function rpc_referral_run() to service_role;
+revoke all on function rpc_referral_run(int) from public, anon, authenticated;
+grant execute on function rpc_referral_run(int) to service_role;
+
+-- Before asking RevenueCat: the end this claim is about to grant. False if
+-- the claim is no longer this run's.
+create or replace function rpc_referral_intend(p_reward uuid, p_ends_at timestamptz)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  update referral_rewards set grant_ends_at = p_ends_at, claimed_at = now()
+  where id = p_reward and state = 'granting';
+  return found;
+end $$;
+
+-- Claims whose run died after naming the end, maybe after RevenueCat granted
+-- it: the Edge Function checks RevenueCat, then marks them granted or grants
+-- the same end again (which can't add time twice).
+create or replace function rpc_referral_stale()
+returns table (reward_id uuid, user_id uuid, ends_at timestamptz)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select rw.id, rw.user_id, rw.grant_ends_at from referral_rewards rw
+  where rw.state = 'granting' and rw.grant_ends_at is not null
+    and rw.claimed_at < now() - interval '30 minutes'
+  order by rw.user_id, rw.rung;
+$$;
+
+revoke all on function rpc_referral_intend(uuid, timestamptz) from public, anon, authenticated;
+revoke all on function rpc_referral_stale() from public, anon, authenticated;
+grant execute on function rpc_referral_intend(uuid, timestamptz) to service_role;
+grant execute on function rpc_referral_stale() to service_role;
 
 -- After RevenueCat granted the month, or failed to.
 create or replace function rpc_referral_granted(p_reward uuid, p_ends_at timestamptz)
@@ -280,7 +339,8 @@ language sql
 security definer
 set search_path = public
 as $$
-  update referral_rewards set state = 'due', claimed_at = null where id = p_reward and state = 'granting';
+  update referral_rewards set state = 'due', claimed_at = null, grant_ends_at = null
+  where id = p_reward and state = 'granting';
 $$;
 
 revoke all on function rpc_referral_granted(uuid, timestamptz) from public, anon, authenticated;
@@ -310,7 +370,9 @@ begin
     raise exception 'not signed in';
   end if;
   select count(*) filter (where qualified_at is not null),
-         count(*) filter (where qualified_at is null and invitee_id is not null)
+         -- Still able to count: the run stops looking after 21 days.
+         count(*) filter (where qualified_at is null and invitee_id is not null
+                          and created_at > now() - interval '21 days')
     into counted, waiting
   from referrals where referrer_id = uid;
   select coalesce(max(rung), 0) into top from referral_rewards where user_id = uid;
@@ -323,6 +385,9 @@ begin
     'months_granted', (select count(*) from referral_rewards where user_id = uid and state = 'granted'),
     'months_banked', (select count(*) from referral_rewards where user_id = uid and state = 'banked'),
     'months_pending', (select count(*) from referral_rewards where user_id = uid and state in ('due', 'granting', 'held')),
+    -- Lifetime members don't earn months (the run skips them).
+    'lifetime', exists (select 1 from subscriptions s
+                        where s.user_id = uid and s.pro_active and s.expires_at is null),
     'invited_by_set', exists (select 1 from referrals where invitee_id = uid),
     'can_name_inviter', not exists (select 1 from referrals where invitee_id = uid)
       and (select created_at from auth.users where id = uid) > now() - interval '7 days'

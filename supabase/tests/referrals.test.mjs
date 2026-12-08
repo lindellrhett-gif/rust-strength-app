@@ -8,7 +8,7 @@ const bench = lib[0].id;
 const user = async (email, { daysOld = 0, username } = {}) => {
   const id = await createUser(db, email);
   await db.query(`update auth.users set created_at = now() - make_interval(days => $2) where id = $1`, [id, daysOld]);
-  if (username) await db.query(`update profiles set username = $2 where user_id = $1`, [id, username]);
+  if (username) await db.query(`update profiles set username = $2, username_chosen = true where user_id = $1`, [id, username]);
   return id;
 };
 const setReferrer = (who, handle) =>
@@ -62,6 +62,12 @@ const fresh = await user('fresh@example.com', { daysOld: 0, username: 'fresh' })
 check('nor name an account that joined after it', (await setReferrer(ann, 'fresh')) === 'already_set');
 const bea = await user('bea@example.com', { daysOld: 2 });
 check('an account that joined after you is not eligible', (await setReferrer(bea, 'fresh')) === 'not_eligible');
+{
+  // A handle nobody chose (the generated one) can't be found, as in search.
+  const hidden = await user('hidden@example.com', { daysOld: 30 });
+  const { rows } = await db.query(`select username from profiles where user_id = $1`, [hidden]);
+  check('a handle its owner never chose is not found', (await setReferrer(bea, rows[0].username)) === 'not_found');
+}
 await db.query(`insert into user_blocks (blocker_id, blocked_id) values ($1, $2)`, [rhett, bea]);
 check('a block either way reads as not found', (await setReferrer(bea, 'rhett')) === 'not_found');
 
@@ -118,6 +124,33 @@ for (const h of [1, 2, 3]) {
   await train(dee, (Date.now() - yesterday.getTime()) / 3600000);
 }
 check('three workouts on one day do not count', (await run()).length === 0);
+{
+  // Started on day 13, finished after day 14: too late.
+  const late = await user('late@example.com', { daysOld: 15 });
+  await db.query(`insert into referrals (invitee_id, referrer_id, created_at) values ($1, $2, now() - interval '14 days')`, [late, rhett]);
+  await befriend(late, rhett);
+  await train(late, 60);
+  await train(late, 40);
+  const { rows } = await db.query(
+    `insert into workouts (user_id, started_at, ended_at) values ($1, now() - interval '50 hours', now() - interval '20 hours') returning id`,
+    [late],
+  );
+  for (let i = 0; i < 3; i++) {
+    await db.query(`insert into sets (user_id, workout_id, exercise_id, weight, reps, e1rm) values ($1, $2, $3, 135, 5, 150)`, [late, rows[0].id, bench]);
+  }
+  const { rows: q } = await db.query(`select private.referral_qualifies($1, $2) as q`, [late, rhett]);
+  check('a workout finished after the 2 weeks does not count', q[0].q === false, q);
+  await db.query(`delete from referrals where invitee_id = $1`, [late]);
+}
+{
+  // An invitation the run no longer looks at isn't "on the way".
+  const before = (await status(rhett)).waiting;
+  const gone = await user('gone@example.com', { daysOld: 30 });
+  await db.query(`insert into referrals (invitee_id, referrer_id, created_at) values ($1, $2, now() - interval '25 days')`, [gone, rhett]);
+  const st = await status(rhett);
+  check('an invitation past 21 days is not counted as waiting', st.waiting === before, { before, st });
+  await db.query(`delete from referrals where invitee_id = $1`, [gone]);
+}
 
 // --- The ladder, the hold and banking -----------------------------------------
 // Three more friends reach rung 2 (4 counted).
@@ -135,9 +168,29 @@ check(
   claimed,
 );
 await db.query(`select rpc_referral_grant_failed($1)`, [claimed[0].reward_id]);
-const retry = await run();
+let retry = await run();
 check('a failed grant is claimed again next run', retry.length === 1 && retry[0].reward_id === claimed[0].reward_id, retry);
-await db.query(`select rpc_referral_granted($1, now() + interval '60 days')`, [retry[0].reward_id]);
+
+// A run that died before asking RevenueCat: back to due after 30 minutes.
+check('a claim in flight is not claimed again', (await run()).length === 0);
+await db.query(`update referral_rewards set claimed_at = now() - interval '31 minutes' where id = $1`, [retry[0].reward_id]);
+check('nor listed as stale before it named an end', (await db.query(`select * from rpc_referral_stale()`)).rows.length === 0);
+retry = await run();
+check('after 30 minutes it is claimed again', retry.length === 1 && retry[0].reward_id === claimed[0].reward_id, retry);
+
+// A run that died after naming the end: listed for the next run to check.
+const intended = (await db.query(`select rpc_referral_intend($1, now() + interval '60 days') as ok`, [retry[0].reward_id])).rows[0].ok;
+check('the end is recorded before granting', intended === true);
+await db.query(`update referral_rewards set claimed_at = now() - interval '31 minutes' where id = $1`, [retry[0].reward_id]);
+check('and not handed back to due', (await run()).length === 0);
+const stale = (await db.query(`select * from rpc_referral_stale()`)).rows;
+check('it is listed as stale with its end', stale.length === 1 && stale[0].reward_id === retry[0].reward_id && stale[0].ends_at != null, stale);
+await db.query(`select rpc_referral_granted($1, $2)`, [retry[0].reward_id, stale[0].ends_at]);
+check('until it is finished', (await db.query(`select * from rpc_referral_stale()`)).rows.length === 0);
+{
+  const ok = (await db.query(`select rpc_referral_intend($1, now()) as ok`, [retry[0].reward_id])).rows[0].ok;
+  check('a claim no longer in flight cannot be re-aimed', ok === false);
+}
 
 // Five more reach rung 3 inside the same week: held for Rhett.
 for (const name of ['f1', 'f2', 'f3', 'f4', 'f5']) {
@@ -177,9 +230,30 @@ await setReferrer(h, 'life');
 await befriend(h, life);
 await trainEnough(h);
 check('a lifetime member gets no month', (await run()).length === 0);
+s = await status(life);
+check('and the app is told they are lifetime', s.lifetime === true, s);
+check('others are not', (await status(rhett)).lifetime === false);
 {
   const { rows } = await db.query(`select state from referral_rewards where user_id = $1`, [life]);
   check('it is skipped', rows.length === 1 && rows[0].state === 'skipped', rows);
+}
+
+// Big batches are claimed a few at a time.
+{
+  const many = [];
+  for (let i = 0; i < 3; i++) {
+    const inviter = await user(`batch${i}@example.com`, { daysOld: 60, username: `batch${i}` });
+    const f = await user(`batchf${i}@example.com`, { daysOld: 2 });
+    await setReferrer(f, `batch${i}`);
+    await befriend(f, inviter);
+    await trainEnough(f);
+    many.push(inviter);
+  }
+  const first = (await db.query(`select * from rpc_referral_run(2)`)).rows;
+  check('a run claims at most its limit', first.length === 2, first);
+  const second = (await db.query(`select * from rpc_referral_run(2)`)).rows;
+  check('and the next run the rest', second.length === 1 && !first.some((c) => c.reward_id === second[0].reward_id), second);
+  for (const c of [...first, ...second]) await db.query(`select rpc_referral_granted($1, now() + interval '30 days')`, [c.reward_id]);
 }
 
 // A counted friend who deletes their account still counts.

@@ -20,7 +20,8 @@ import { radius, spacing, text } from '@/theme/typography';
 /**
  * Invite friends, earn free Pro (migration 0056), on the Friends tab: your
  * progress to the next free month and an Invite button, and for a new
- * account, "Who invited you?". Shows nothing until the counts load, or where
+ * account, "Who invited you?". Lifetime members see only that question, as
+ * they don't earn months. Shows nothing until the counts load, or where
  * Pro isn't sold (the web, a build without subscriptions), since the rewards
  * are Pro months.
  */
@@ -30,6 +31,15 @@ export function ReferralCard({ style }: { style?: StyleProp<ViewStyle> } = {}) {
   const invite = useInviteFriends();
   const s = status.data;
   if (!s) return null;
+  // Lifetime members have nothing to earn; a new one can still say who
+  // invited them, since that is what counts for the friend.
+  if (s.lifetime) {
+    return s.can_name_inviter ? (
+      <Card style={style}>
+        <WhoInvitedYou />
+      </Card>
+    ) : null;
+  }
 
   const progress = rungProgress(s);
   const detail = referralDetail(s);

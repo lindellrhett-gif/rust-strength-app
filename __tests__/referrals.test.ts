@@ -8,7 +8,14 @@ import {
   type ReferralStatus,
 } from '@/domain/referrals';
 
-import { REWARD_DAYS, grantUrl, rewardEndMs } from '../supabase/functions/_shared/referral';
+import {
+  REWARD_DAYS,
+  entitlementEndMs,
+  grantCovers,
+  grantUrl,
+  rewardEndMs,
+  subscriberUrl,
+} from '../supabase/functions/_shared/referral';
 
 const status = (over: Partial<ReferralStatus> = {}): ReferralStatus => ({
   counted: 0,
@@ -59,6 +66,13 @@ describe('what the card says', () => {
     expect(REFERRAL_RULES).toMatch(/go to the person who invited/);
   });
 
+  it('states every condition the server checks', () => {
+    expect(REFERRAL_RULES).toMatch(/first week/);
+    expect(REFERRAL_RULES).toMatch(/3 workouts with at least 3 working sets each/);
+    expect(REFERRAL_RULES).toMatch(/at least 2 different days/);
+    expect(REFERRAL_RULES).toMatch(/first 2 weeks/);
+  });
+
   it('explains every answer to "who invited you"', () => {
     expect(setReferrerMessage('ok').ok).toBe(true);
     expect(setReferrerMessage('already_set').ok).toBe(true);
@@ -87,7 +101,40 @@ describe('granting a month', () => {
     expect(rewardEndMs('soon', now)).toBe(now.getTime() + 30 * day);
   });
 
-  it('builds RevenueCat’s grant URL, escaping the ids', () => {
+  it('starts after Pro RevenueCat already has, such as a month granted by hand', () => {
+    const handGranted = Date.parse('2026-12-25T00:00:00Z');
+    expect(rewardEndMs(null, now, handGranted)).toBe(handGranted + 30 * day);
+    expect(rewardEndMs('2027-01-10T00:00:00Z', now, handGranted)).toBe(Date.parse('2027-01-10T00:00:00Z') + 30 * day);
+    expect(rewardEndMs(null, now, Date.parse('2026-11-01T00:00:00Z'))).toBe(now.getTime() + 30 * day);
+  });
+
+  it('reads when RevenueCat’s Pro ends', () => {
+    const sub = (ent: object | undefined) => ({ subscriber: { entitlements: { rust_strength_pro: ent } } }) as never;
+    expect(entitlementEndMs(null, 'rust_strength_pro')).toBeNull();
+    expect(entitlementEndMs(sub(undefined), 'rust_strength_pro')).toBeNull();
+    expect(entitlementEndMs(sub({ expires_date: '2027-01-01T00:00:00Z' }), 'rust_strength_pro')).toBe(
+      Date.parse('2027-01-01T00:00:00Z'),
+    );
+    expect(
+      entitlementEndMs(
+        sub({ expires_date: '2027-01-01T00:00:00Z', grace_period_expires_date: '2027-01-05T00:00:00Z' }),
+        'rust_strength_pro',
+      ),
+    ).toBe(Date.parse('2027-01-05T00:00:00Z'));
+    expect(entitlementEndMs(sub({ expires_date: null }), 'rust_strength_pro')).toBe(Infinity);
+  });
+
+  it('counts a grant as there when Pro runs to within 2 hours of its end', () => {
+    const end = Date.parse('2027-01-01T00:00:00Z');
+    const sub = (iso: string) => ({ subscriber: { entitlements: { rust_strength_pro: { expires_date: iso } } } }) as never;
+    expect(grantCovers(sub('2027-01-01T00:00:00Z'), 'rust_strength_pro', end)).toBe(true);
+    expect(grantCovers(sub('2026-12-31T23:00:00Z'), 'rust_strength_pro', end)).toBe(true);
+    expect(grantCovers(sub('2026-12-31T21:00:00Z'), 'rust_strength_pro', end)).toBe(false);
+    expect(grantCovers(null, 'rust_strength_pro', end)).toBe(false);
+  });
+
+  it('builds RevenueCat’s URLs, escaping the ids', () => {
+    expect(subscriberUrl('a b')).toBe('https://api.revenuecat.com/v1/subscribers/a%20b');
     expect(grantUrl('a b', 'rust_strength_pro')).toBe(
       'https://api.revenuecat.com/v1/subscribers/a%20b/entitlements/rust_strength_pro/promotional',
     );
