@@ -6,9 +6,11 @@ import { NO_PRO, type ProStatus } from '@/domain/subscription';
 import {
   forget,
   getProStatus,
+  getTrialOffer,
   identify,
   onProStatusChange,
   openCustomerCenter,
+  redeemCode,
   restore,
   showPaywall,
   subscriptionsOn,
@@ -78,6 +80,37 @@ export function useProStatus() {
       return status;
     },
     initialData: subscriptionsOn ? undefined : NO_PRO,
+  });
+}
+
+/**
+ * The free trial this account can still get, and the price after it, for the
+ * Pro banners. Only asked for people without Pro. Kept for an hour: the
+ * answer changes only when they subscribe, which refreshes Pro anyway.
+ */
+export function useTrialOffer(enabled = true) {
+  const { userId } = useAuth();
+  return useQuery({
+    queryKey: qk.trialOffer,
+    enabled: enabled && subscriptionsOn && !!userId,
+    queryFn: async () => {
+      await identify(userId!);
+      return getTrialOffer();
+    },
+    staleTime: 60 * 60 * 1000,
+  });
+}
+
+/** Apple's offer-code sheet on iOS; on Android, where Google Play takes codes. */
+export function useRedeemCode() {
+  const { userId } = useAuth();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      await identify(userId!);
+      await redeemCode();
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: ['subscription'] }),
   });
 }
 

@@ -16,6 +16,7 @@ import { Button } from '@/components';
 import { FeedCard } from '@/components/FeedCard';
 import { FriendsRow } from '@/components/FriendsRow';
 import { InviteFriendsButton, useInviteFriends } from '@/components/InviteFriendsButton';
+import { ProPromo } from '@/components/ProPromo';
 import { SharePrompt } from '@/components/SharePrompt';
 import { useFriendFeed, useReact } from '@/data/feed';
 import { useFriendships } from '@/data/friends';
@@ -158,6 +159,11 @@ export default function FriendsScreen() {
               onOpenFriend={(id) => router.push(`/friend/${id}`)}
               onFindFriends={() => router.push('/find-friends')}
             />
+            {posts.length > 0 ? (
+              <View style={styles.promo}>
+                <ProPromo place="feed" />
+              </View>
+            ) : null}
           </>
         }
         renderItem={({ item }) => (
@@ -209,6 +215,7 @@ const styles = StyleSheet.create({
   },
   badgeText: { color: colors.onPrimary, fontSize: 11, fontWeight: '800', textAlign: 'center' },
   list: { flexGrow: 1 },
+  promo: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
   loading: { padding: spacing.lg },
   empty: {
     alignItems: 'center',

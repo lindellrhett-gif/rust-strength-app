@@ -6,6 +6,7 @@ import { Button, Card } from '@/components';
 import { TodaySkeleton } from '@/components/StartupSkeleton';
 import { WorkoutTimer } from '@/components/WorkoutTimer';
 import { BodyChart } from '@/components/BodyChart';
+import { ProPromo } from '@/components/ProPromo';
 import { TodayCoach } from '@/components/coach/CoachCards';
 import { TodayTiles } from '@/components/TodayTiles';
 import { usePlannedSessions } from '@/data/planned';
@@ -123,6 +124,8 @@ export default function Today() {
         </Card>
 
         <TodayCoach />
+
+        <ProPromo place="today" />
 
         {/* Takes the rest of the screen, so Today fits without scrolling. */}
         <Card style={styles.chartCard}>

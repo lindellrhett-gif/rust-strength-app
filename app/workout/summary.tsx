@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Card, LoadingView, StatTile } from '@/components';
 import { LevelCard, levelTint } from '@/components/LevelCard';
+import { ProPromo } from '@/components/ProPromo';
 import { SaveTemplateModal } from '@/components/SaveTemplateModal';
 import { SharePrompt } from '@/components/SharePrompt';
 import { TrophyIcon } from '@/components/TrophyIcon';
@@ -136,6 +137,7 @@ export default function WorkoutSummaryScreen() {
         </View>
 
         <WorkoutCoachNote workoutId={id} empty={summary.empty} />
+        {summary.empty ? null : <ProPromo place="summary" />}
 
         {/* A photo for the friends feed, while the session's still fresh. */}
         {id ? <WorkoutPhotoCard workoutId={id} /> : null}
