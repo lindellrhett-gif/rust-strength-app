@@ -5,6 +5,9 @@
  */
 import type { V1Subscriber } from './subscriber.ts';
 
+/** The entitlement Pro buys (PRO_ENTITLEMENT in subscriber.ts, which jest can't import from here by value). */
+const PRO = 'rust_strength_pro';
+
 /** One reward: 30 days of Pro. */
 export const REWARD_DAYS = 30;
 
@@ -43,10 +46,34 @@ export function entitlementEndMs(data: V1Subscriber | null | undefined, entitlem
   return Number.isFinite(end) ? end : null;
 }
 
-/** Whether RevenueCat's Pro already runs to (about) endMs. */
-export function grantCovers(data: V1Subscriber | null | undefined, entitlement: string, endMs: number): boolean {
-  const end = entitlementEndMs(data, entitlement);
-  return end != null && end >= endMs - SAME_END_SLACK_MS;
+/**
+ * Whether a promotional grant (not a purchase) already runs to (about)
+ * endMs: proof that the referral month itself landed, which a paid plan
+ * running past that date is not.
+ */
+export function grantCovers(data: V1Subscriber | null | undefined, endMs: number): boolean {
+  const subs = data?.subscriber?.subscriptions ?? {};
+  return Object.values(subs).some((sub) => {
+    if (sub?.store !== 'promotional' || !sub.expires_date) return false;
+    const end = Date.parse(sub.expires_date);
+    return Number.isFinite(end) && end >= endMs - SAME_END_SLACK_MS;
+  });
+}
+
+/**
+ * Whether RevenueCat says this person has Pro through a store purchase right
+ * now (a plan, or Lifetime): their month is banked rather than granted, even
+ * if the database hasn't heard of the purchase yet.
+ */
+export function paidProNow(data: V1Subscriber | null | undefined, now: Date): boolean {
+  const ent = data?.subscriber?.entitlements?.[PRO];
+  if (!ent) return false;
+  const end = entitlementEndMs(data, PRO);
+  if (end == null || end <= now.getTime()) return false;
+  const product = ent.product_identifier ?? '';
+  const store =
+    data?.subscriber?.subscriptions?.[product]?.store ?? data?.subscriber?.non_subscriptions?.[product]?.at(-1)?.store;
+  return store !== 'promotional';
 }
 
 /** RevenueCat's v1 subscriber endpoint. */

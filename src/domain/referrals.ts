@@ -71,6 +71,13 @@ export function setReferrerMessage(result: string): { ok: boolean; message: stri
   switch (result) {
     case 'ok':
       return { ok: true, message: 'Thanks! We sent them a friend request from you.' };
+    case 'ok_friends':
+      return { ok: true, message: 'Thanks! You’re already friends, so you’re all set.' };
+    case 'ok_accept':
+      return {
+        ok: true,
+        message: 'Thanks! They’ve already sent you a friend request. Accept it in Friend requests so you count for them.',
+      };
     case 'already_set':
       return { ok: true, message: 'You’ve already told us who invited you.' };
     case 'too_late':

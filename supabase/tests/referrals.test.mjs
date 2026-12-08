@@ -68,6 +68,16 @@ check('an account that joined after you is not eligible', (await setReferrer(bea
   const { rows } = await db.query(`select username from profiles where user_id = $1`, [hidden]);
   check('a handle its owner never chose is not found', (await setReferrer(bea, rows[0].username)) === 'not_found');
 }
+{
+  // Already connected: the answer says what is left to do.
+  const inv = await user('inv@example.com', { daysOld: 30, username: 'inv' });
+  const j1 = await user('j1@example.com', { daysOld: 1 });
+  await db.query(`insert into friendships (requester_id, addressee_id, status) values ($1, $2, 'pending')`, [inv, j1]);
+  check('a request already sent to you: accept it', (await setReferrer(j1, 'inv')) === 'ok_accept');
+  const j2 = await user('j2@example.com', { daysOld: 1 });
+  await befriend(j2, inv);
+  check('already friends: all set', (await setReferrer(j2, 'inv')) === 'ok_friends');
+}
 await db.query(`insert into user_blocks (blocker_id, blocked_id) values ($1, $2)`, [rhett, bea]);
 check('a block either way reads as not found', (await setReferrer(bea, 'rhett')) === 'not_found');
 
@@ -78,6 +88,10 @@ await asUser(db, ann, async () => {
   check('the invited person sees only their own row', rows.length === 1 && rows[0].referrer_id === rhett, rows);
   const rw = await errorOf(() => db.query(`insert into referral_rewards (user_id, rung) values ($1, 1)`, [ann]));
   check('nor rewards', rw != null, rw);
+  for (const t of ['referrals', 'referral_rewards']) {
+    const tr = await errorOf(() => db.query(`truncate ${t}`));
+    check(`nobody can empty ${t}`, tr != null && /permission denied/.test(tr), tr);
+  }
   const runErr = await errorOf(() => db.query(`select * from rpc_referral_run()`));
   check('and only the server runs the rewards', runErr != null && /permission denied/.test(runErr), runErr);
 });
@@ -140,6 +154,11 @@ check('three workouts on one day do not count', (await run()).length === 0);
   }
   const { rows: q } = await db.query(`select private.referral_qualifies($1, $2) as q`, [late, rhett]);
   check('a workout finished after the 2 weeks does not count', q[0].q === false, q);
+  // Nor one that "ends" in the future (a phone clock set ahead).
+  await db.query(`update workouts set ended_at = now() + interval '1 day' where id = $1`, [rows[0].id]);
+  await db.query(`update auth.users set created_at = now() - interval '5 days' where id = $1`, [late]);
+  const { rows: q2 } = await db.query(`select private.referral_qualifies($1, $2) as q`, [late, rhett]);
+  check('nor one that ends in the future', q2[0].q === false, q2);
   await db.query(`delete from referrals where invitee_id = $1`, [late]);
 }
 {
@@ -168,8 +187,14 @@ check(
   claimed,
 );
 await db.query(`select rpc_referral_grant_failed($1)`, [claimed[0].reward_id]);
+check('a failed grant waits before it is tried again', (await run()).length === 0);
+{
+  const { rows } = await db.query(`select attempts, retry_at > now() + interval '50 minutes' as later from referral_rewards where id = $1`, [claimed[0].reward_id]);
+  check('an hour, the first time', rows[0].attempts === 1 && rows[0].later === true, rows);
+}
+await db.query(`update referral_rewards set retry_at = now() - interval '1 minute' where id = $1`, [claimed[0].reward_id]);
 let retry = await run();
-check('a failed grant is claimed again next run', retry.length === 1 && retry[0].reward_id === claimed[0].reward_id, retry);
+check('then it is claimed again', retry.length === 1 && retry[0].reward_id === claimed[0].reward_id, retry);
 
 // A run that died before asking RevenueCat: back to due after 30 minutes.
 check('a claim in flight is not claimed again', (await run()).length === 0);

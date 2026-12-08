@@ -43,7 +43,10 @@ alter table referrals enable row level security;
 drop policy if exists referrals_select_invitee on referrals;
 create policy referrals_select_invitee on referrals
   for select using (invitee_id = auth.uid());
-revoke insert, update, delete on referrals from anon, authenticated;
+-- Read your own row only; no writes, and no table-wide rights such as
+-- TRUNCATE from the project's default grants.
+revoke all on referrals from anon, authenticated;
+grant select on referrals to authenticated;
 
 create table if not exists referral_rewards (
   id            uuid primary key default gen_random_uuid(),
@@ -64,6 +67,9 @@ create table if not exists referral_rewards (
   state         text not null default 'due'
                 check (state in ('due', 'granting', 'granted', 'banked', 'held', 'skipped', 'revoked')),
   claimed_at    timestamptz,
+  -- After a failed grant: tried again from retry_at, later each time.
+  attempts      int not null default 0,
+  retry_at      timestamptz,
   granted_at    timestamptz,
   grant_ends_at timestamptz,
   unique (user_id, rung)
@@ -74,7 +80,8 @@ alter table referral_rewards enable row level security;
 drop policy if exists referral_rewards_select_own on referral_rewards;
 create policy referral_rewards_select_own on referral_rewards
   for select using (user_id = auth.uid());
-revoke insert, update, delete on referral_rewards from anon, authenticated;
+revoke all on referral_rewards from anon, authenticated;
+grant select on referral_rewards to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- 2. The ladder
@@ -91,10 +98,12 @@ $$;
 -- ---------------------------------------------------------------------------
 -- 3. Naming who invited you
 -- ---------------------------------------------------------------------------
--- Answers 'ok', 'already_set', 'too_late' (account over 7 days old),
--- 'not_found' (no such username, or a block either way), 'self', or
--- 'not_eligible' (the named account joined after you). Saying who invited
--- you also sends them a friend request, unless you are already connected.
+-- Answers 'ok' (saved, and a friend request sent to them), 'ok_friends'
+-- (saved; you're already friends), 'ok_accept' (saved; they already sent
+-- you a request, which you need to accept), 'already_set', 'too_late'
+-- (account over 7 days old), 'not_found' (no such username, or a block
+-- either way), 'self', or 'not_eligible' (the named account joined after
+-- you).
 create or replace function rpc_set_referrer(p_username text)
 returns text
 language plpgsql
@@ -144,7 +153,19 @@ begin
   insert into friendships (requester_id, addressee_id, status)
   values (uid, them, 'pending')
   on conflict do nothing;
-  return 'ok';
+  if found then
+    return 'ok';
+  end if;
+  -- Already connected one way or another: say which, so the app can tell
+  -- them what's left to do.
+  return coalesce((
+    select case when f.status = 'accepted' then 'ok_friends'
+                when f.requester_id = them then 'ok_accept'
+                else 'ok' end
+    from friendships f
+    where least(f.requester_id, f.addressee_id) = least(uid, them)
+      and greatest(f.requester_id, f.addressee_id) = greatest(uid, them)
+    limit 1), 'ok');
 end $$;
 
 revoke all on function rpc_set_referrer(text) from public, anon;
@@ -166,6 +187,8 @@ as $$
     from workouts w, joined j
     where w.user_id = p_invitee
       and w.ended_at is not null
+      and w.ended_at >= w.started_at
+      and w.ended_at <= now()  -- a phone clock set ahead can't count tomorrow today
       and w.started_at >= j.created_at
       and w.started_at < j.created_at + interval '14 days'
       and w.ended_at < j.created_at + interval '14 days'
@@ -209,6 +232,10 @@ declare
   recent int;
   fast int;
 begin
+  -- One run at a time: a second one waits here, then sees what the first
+  -- claimed, so nobody's months are claimed by two runs at once.
+  perform pg_advisory_xact_lock(hashtext('rpc_referral_run'));
+
   -- Friends who now count. Only invitations young enough to still qualify.
   update referrals rf set qualified_at = now()
   where rf.qualified_at is null
@@ -263,6 +290,7 @@ begin
   with picked as (
     select rw.id from referral_rewards rw
     where rw.state = 'due'
+      and (rw.retry_at is null or rw.retry_at <= now())
       -- Not while one of theirs is still in flight: the next month must
       -- start where that one ends.
       and not exists (select 1 from referral_rewards g
@@ -339,7 +367,12 @@ language sql
 security definer
 set search_path = public
 as $$
-  update referral_rewards set state = 'due', claimed_at = null, grant_ends_at = null
+  -- Back to due, tried again after 1, 2, 4… hours (at most a day), so a
+  -- month that keeps failing doesn't hold up everyone else's.
+  update referral_rewards
+  set state = 'due', claimed_at = null, grant_ends_at = null,
+      attempts = attempts + 1,
+      retry_at = now() + least(interval '1 hour' * power(2, least(attempts, 5)), interval '24 hours')
   where id = p_reward and state = 'granting';
 $$;
 
@@ -438,7 +471,7 @@ begin
                                                                'counted_at', rf.qualified_at)
                                             order by rf.created_at), '[]'::jsonb)
                   from referrals rf where rf.referrer_id = uid),
-      'rewards', (select coalesce(jsonb_agg(to_jsonb(rw) - 'user_id' - 'claimed_at' order by rw.rung), '[]'::jsonb)
+      'rewards', (select coalesce(jsonb_agg(to_jsonb(rw) - 'user_id' - 'claimed_at' - 'attempts' - 'retry_at' order by rw.rung), '[]'::jsonb)
                   from referral_rewards rw where rw.user_id = uid)
     )
   );

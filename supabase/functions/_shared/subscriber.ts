@@ -39,6 +39,7 @@ interface V1Entitlement {
 interface V1Subscription {
   period_type?: string;
   store?: string;
+  expires_date?: string | null;
   unsubscribe_detected_at?: string | null;
   billing_issues_detected_at?: string | null;
 }

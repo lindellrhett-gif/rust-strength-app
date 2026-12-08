@@ -7,7 +7,8 @@
  * database (rpc_referral_run) to count friends who now qualify, add the rungs
  * they reach, bank or skip months for paying and lifetime members, and claim
  * a batch of due months. For each claimed month it reads the person's Pro
- * from RevenueCat, records the end it is about to grant (rpc_referral_intend)
+ * from RevenueCat (handing the month back to be banked if they turn out to
+ * be paying already), records the end it is about to grant (rpc_referral_intend)
  * and grants 30 days of rust_strength_pro starting after any Pro already
  * running, then checks RevenueCat's answer covers it before marking it
  * granted, and saves that answer to public.subscriptions (as the webhook
@@ -25,7 +26,7 @@
  */
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-import { entitlementEndMs, grantCovers, grantUrl, rewardEndMs, subscriberUrl } from '../_shared/referral.ts';
+import { entitlementEndMs, grantCovers, grantUrl, paidProNow, rewardEndMs, subscriberUrl } from '../_shared/referral.ts';
 import { PRO_ENTITLEMENT, rowFromSubscriber, sameSecret, type V1Subscriber } from '../_shared/subscriber.ts';
 
 const CRON_SECRET = Deno.env.get('REFERRAL_CRON_SECRET');
@@ -113,8 +114,16 @@ Deno.serve(async (req) => {
       continue;
     }
     let after: V1Subscriber | 'refused' | 'unknown' = now;
-    if (!grantCovers(now, PRO_ENTITLEMENT, endMs)) {
-      // Never landed: grant the same end, which can't add time twice.
+    if (!grantCovers(now, endMs)) {
+      // Never landed. If they've bought Pro since, back to due, where the
+      // next run banks it; otherwise grant the same end, which can't add
+      // time twice.
+      if (paidProNow(now, new Date())) {
+        await mirror(c.user_id, now);
+        await admin.rpc('rpc_referral_grant_failed', { p_reward: c.reward_id });
+        failed += 1;
+        continue;
+      }
       after = endMs > Date.now() ? await grant(c.user_id, endMs) : 'refused';
       if (after === 'refused') {
         // Not on the account: back to due, with a fresh start next run.
@@ -123,7 +132,7 @@ Deno.serve(async (req) => {
         continue;
       }
     }
-    if (after === 'unknown' || !grantCovers(after, PRO_ENTITLEMENT, endMs)) {
+    if (after === 'unknown' || !grantCovers(after, endMs)) {
       stuck += 1;
       continue;
     }
@@ -149,14 +158,15 @@ Deno.serve(async (req) => {
       await back();
       continue;
     }
-    let currentEnd = entitlementEndMs(current, PRO_ENTITLEMENT);
-    if (currentEnd === Infinity) {
-      // Lifetime, though the mirror didn't know yet: fix the mirror, and the
-      // next run skips these.
+    if (paidProNow(current, new Date())) {
+      // Paying (or Lifetime), though the database didn't know yet: a
+      // granted month wouldn't pause their billing. Fix the mirror and hand
+      // these back; the next run banks or skips them.
       await mirror(userId, current);
       await back();
       continue;
     }
+    let currentEnd = entitlementEndMs(current, PRO_ENTITLEMENT);
     let latest = current;
     let from: string | null = claims[0].starts_from;
     for (const [i, c] of claims.entries()) {
@@ -174,7 +184,7 @@ Deno.serve(async (req) => {
         await admin.rpc('rpc_referral_grant_failed', { p_reward: c.reward_id });
         continue;
       }
-      if (after === 'unknown' || !grantCovers(after, PRO_ENTITLEMENT, endMs)) {
+      if (after === 'unknown' || !grantCovers(after, endMs)) {
         // Maybe granted: left 'granting' with its end, for step 1 of a later
         // run. This person's later months wait, so none overlaps it.
         stuck += 1;

@@ -13,6 +13,7 @@ import {
   entitlementEndMs,
   grantCovers,
   grantUrl,
+  paidProNow,
   rewardEndMs,
   subscriberUrl,
 } from '../supabase/functions/_shared/referral';
@@ -75,6 +76,9 @@ describe('what the card says', () => {
 
   it('explains every answer to "who invited you"', () => {
     expect(setReferrerMessage('ok').ok).toBe(true);
+    expect(setReferrerMessage('ok_friends').message).toMatch(/already friends/);
+    expect(setReferrerMessage('ok_accept').message).toMatch(/Accept it/);
+    expect(setReferrerMessage('ok_accept').message).not.toMatch(/We sent/);
     expect(setReferrerMessage('already_set').ok).toBe(true);
     for (const r of ['too_late', 'self', 'not_eligible', 'not_found', 'anything']) {
       expect(setReferrerMessage(r).ok).toBe(false);
@@ -124,13 +128,33 @@ describe('granting a month', () => {
     expect(entitlementEndMs(sub({ expires_date: null }), 'rust_strength_pro')).toBe(Infinity);
   });
 
-  it('counts a grant as there when Pro runs to within 2 hours of its end', () => {
+  it('counts a grant as there only when a promotional grant runs to within 2 hours of its end', () => {
     const end = Date.parse('2027-01-01T00:00:00Z');
-    const sub = (iso: string) => ({ subscriber: { entitlements: { rust_strength_pro: { expires_date: iso } } } }) as never;
-    expect(grantCovers(sub('2027-01-01T00:00:00Z'), 'rust_strength_pro', end)).toBe(true);
-    expect(grantCovers(sub('2026-12-31T23:00:00Z'), 'rust_strength_pro', end)).toBe(true);
-    expect(grantCovers(sub('2026-12-31T21:00:00Z'), 'rust_strength_pro', end)).toBe(false);
-    expect(grantCovers(null, 'rust_strength_pro', end)).toBe(false);
+    const sub = (store: string, iso: string) =>
+      ({ subscriber: { subscriptions: { p: { store, expires_date: iso } } } }) as never;
+    expect(grantCovers(sub('promotional', '2027-01-01T00:00:00Z'), end)).toBe(true);
+    expect(grantCovers(sub('promotional', '2026-12-31T23:00:00Z'), end)).toBe(true);
+    expect(grantCovers(sub('promotional', '2026-12-31T21:00:00Z'), end)).toBe(false);
+    // A yearly plan bought meanwhile runs past it, but isn't the month.
+    expect(grantCovers(sub('app_store', '2027-12-01T00:00:00Z'), end)).toBe(false);
+    expect(grantCovers(null, end)).toBe(false);
+  });
+
+  it('knows when RevenueCat has a paid plan the database may not have heard of', () => {
+    const now = new Date('2026-12-08T12:00:00Z');
+    const pro = (store: string, expires: string | null) =>
+      ({
+        subscriber: {
+          entitlements: { rust_strength_pro: { expires_date: expires, product_identifier: 'p' } },
+          subscriptions: { p: { store, expires_date: expires } },
+        },
+      }) as never;
+    expect(paidProNow(pro('app_store', '2027-01-08T12:00:00Z'), now)).toBe(true);
+    expect(paidProNow(pro('play_store', '2027-01-08T12:00:00Z'), now)).toBe(true);
+    expect(paidProNow(pro('promotional', '2027-01-08T12:00:00Z'), now)).toBe(false);
+    expect(paidProNow(pro('app_store', '2026-11-08T12:00:00Z'), now)).toBe(false);
+    expect(paidProNow({ subscriber: {} } as never, now)).toBe(false);
+    expect(paidProNow(null, now)).toBe(false);
   });
 
   it('builds RevenueCat’s URLs, escaping the ids', () => {
