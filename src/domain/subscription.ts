@@ -41,7 +41,7 @@ export const PRO_FEATURE_LIST: readonly ProFeature[] = [
     feature: 'coach',
     title: 'AI coach',
     detail: 'Plans and advice built from your own lifting and running.',
-    available: false,
+    available: true,
   },
 ];
 

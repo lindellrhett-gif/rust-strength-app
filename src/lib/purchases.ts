@@ -36,6 +36,7 @@ import {
   type PaywallOutcome,
   type ProStatus,
 } from '@/domain/subscription';
+import { trialOffer, type TrialEligibility, type TrialOffer } from '@/domain/proPromo';
 import { LEGAL } from '@/legal/config';
 
 import { env } from './env';
@@ -132,6 +133,50 @@ export async function showPaywall(): Promise<PaywallOutcome> {
     displayCloseButton: true,
   });
   return paywallOutcome(String(result));
+}
+
+/**
+ * What the Pro banners can promise: the free trial this account can still
+ * get on Pro Monthly, and the price after it. Null when the store has no
+ * offering to quote (offline, nothing set up); the banner then quotes nothing.
+ */
+export async function getTrialOffer(): Promise<TrialOffer | null> {
+  const { default: Purchases } = await load();
+  const offering = (await Purchases.getOfferings()).current;
+  const pkg = offering?.monthly ?? offering?.availablePackages.find((p) => p.product.subscriptionPeriod) ?? null;
+  if (!pkg) return null;
+  let eligibility: TrialEligibility = 'unknown';
+  if (Platform.OS === 'ios') {
+    try {
+      const status = (await Purchases.checkTrialOrIntroductoryPriceEligibility([pkg.product.identifier]))[
+        pkg.product.identifier
+      ]?.status;
+      if (status === Purchases.INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_ELIGIBLE) eligibility = 'eligible';
+      else if (status === Purchases.INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_INELIGIBLE) eligibility = 'ineligible';
+    } catch {
+      // Unknown: no trial is promised.
+    }
+  }
+  return trialOffer(pkg, Platform.OS, eligibility);
+}
+
+/** Where a promo code goes on Android: Google Play takes it in its own purchase sheet. */
+export const ANDROID_REDEEM_HELP =
+  'Tap See plans and pick a plan. In the Google Play sheet, tap the payment method, then Redeem code, and enter it there.';
+
+/**
+ * Redeems an App Store offer code (a Christmas code, a code from a gym) in
+ * Apple's own sheet. RevenueCat hears of the purchase and updates Pro. On
+ * Android, Google Play takes codes in its purchase sheet, so this explains
+ * where instead.
+ */
+export async function redeemCode(): Promise<void> {
+  if (Platform.OS !== 'ios') {
+    Alert.alert('Redeem a code', ANDROID_REDEEM_HELP);
+    return;
+  }
+  const { default: Purchases } = await load();
+  await Purchases.presentCodeRedemptionSheet();
 }
 
 /** Where openCustomerCenter ended up, so a caller knows whether to wait for it. */

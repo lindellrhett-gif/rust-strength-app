@@ -1,0 +1,142 @@
+import {
+  NO_PROMO_HISTORY,
+  parsePromoHistory,
+  promoButtonLabel,
+  promoFeatureLine,
+  promoFeatures,
+  promoFinePrint,
+  promoHeadline,
+  shouldShowPromo,
+  trialOffer,
+  type PromoPackageLike,
+} from '../src/domain/proPromo';
+import { PRO_FEATURE_LIST } from '../src/domain/subscription';
+
+const DAY = 24 * 60 * 60 * 1000;
+
+const iosMonthly = (intro: PromoPackageLike['product']['introPrice']): PromoPackageLike => ({
+  product: { priceString: '$4.99', subscriptionPeriod: 'P1M', introPrice: intro },
+});
+const androidMonthly = (free: { unit: string; value: number } | null): PromoPackageLike => ({
+  product: {
+    priceString: '$4.99',
+    subscriptionPeriod: 'P1M',
+    introPrice: null,
+    defaultOption: { freePhase: free ? { billingPeriod: free } : null },
+  },
+});
+const MONTH_FREE = { price: 0, periodUnit: 'MONTH', periodNumberOfUnits: 1, cycles: 1 };
+
+describe('trialOffer', () => {
+  it('promises the free month on iOS only when Apple says this account is eligible', () => {
+    expect(trialOffer(iosMonthly(MONTH_FREE), 'ios', 'eligible')).toEqual({ free: '1 month', price: '$4.99', per: 'month' });
+    expect(trialOffer(iosMonthly(MONTH_FREE), 'ios', 'ineligible')?.free).toBeNull();
+    expect(trialOffer(iosMonthly(MONTH_FREE), 'ios', 'unknown')?.free).toBeNull();
+  });
+
+  it('treats a paid intro offer as no free trial', () => {
+    expect(trialOffer(iosMonthly({ ...MONTH_FREE, price: 0.99 }), 'ios', 'eligible')?.free).toBeNull();
+  });
+
+  it('counts every free cycle', () => {
+    expect(trialOffer(iosMonthly({ price: 0, periodUnit: 'WEEK', periodNumberOfUnits: 1, cycles: 2 }), 'ios', 'eligible')?.free).toBe(
+      '2 weeks',
+    );
+  });
+
+  it('reads the free phase Google Play offers on Android', () => {
+    expect(trialOffer(androidMonthly({ unit: 'MONTH', value: 1 }), 'android', 'unknown')?.free).toBe('1 month');
+    expect(trialOffer(androidMonthly({ unit: 'DAY', value: 7 }), 'android', 'unknown')?.free).toBe('7 days');
+    expect(trialOffer(androidMonthly(null), 'android', 'unknown')).toEqual({ free: null, price: '$4.99', per: 'month' });
+  });
+
+  it('quotes nothing without a subscription period or a package', () => {
+    expect(trialOffer(null, 'ios', 'eligible')).toBeNull();
+    expect(trialOffer({ product: { priceString: '$59.99', subscriptionPeriod: null } }, 'ios', 'eligible')).toBeNull();
+    expect(trialOffer(iosMonthly(MONTH_FREE), 'web', 'eligible')?.free).toBeNull();
+  });
+
+  it('names a yearly period', () => {
+    expect(trialOffer({ product: { priceString: '$39.99', subscriptionPeriod: 'P1Y' } }, 'ios', 'unknown')?.per).toBe('year');
+  });
+});
+
+describe('banner wording', () => {
+  const free = { free: '1 month', price: '$4.99', per: 'month' };
+  const paid = { free: null, price: '$4.99', per: 'month' };
+
+  it('leads with the trial when there is one', () => {
+    expect(promoHeadline(free)).toBe('Try Pro free for 1 month');
+    expect(promoButtonLabel(free)).toBe('Start free trial');
+    expect(promoHeadline(paid)).toBe('Get Rust Strength Pro');
+    expect(promoButtonLabel(null)).toBe('See plans');
+  });
+
+  it('always says the price after the trial', () => {
+    expect(promoFinePrint(free)).toBe('Free for 1 month, then $4.99 a month. Cancel any time.');
+    expect(promoFinePrint(paid)).toBe('Pro Monthly is $4.99 a month.');
+    expect(promoFinePrint(null)).toBeNull();
+  });
+
+  it('lists only the Pro features this build has', () => {
+    const list = promoFeatures(PRO_FEATURE_LIST);
+    expect(list.length).toBeGreaterThan(0);
+    expect(list.every((f) => f.available)).toBe(true);
+    expect(list.map((f) => f.feature)).toContain('coach');
+  });
+
+  it('reads the list as a sentence', () => {
+    const f = (feature: string, title: string) => ({ feature, title, detail: '', available: true }) as never;
+    expect(promoFeatureLine([f('nutrition', 'Food diary')])).toBe('the food diary');
+    expect(promoFeatureLine([f('nutrition', 'Food diary'), f('coach', 'AI coach')])).toBe('the food diary and the AI coach');
+    expect(promoFeatureLine([f('nutrition', 'Food diary'), f('coach', 'AI coach'), f('photos', 'Workout photos')])).toBe(
+      'the food diary, the AI coach and workout photos',
+    );
+    expect(promoFeatureLine([])).toBe('');
+  });
+});
+
+describe('shouldShowPromo', () => {
+  const now = 100 * DAY;
+
+  it('shows each place the first time', () => {
+    for (const place of ['today', 'summary', 'feed'] as const) expect(shouldShowPromo(place, NO_PROMO_HISTORY, now)).toBe(true);
+  });
+
+  it('keeps Today until dismissed, then quiet for 14 days', () => {
+    expect(shouldShowPromo('today', { shown: { today: now - 1000 }, dismissed: {} }, now)).toBe(true);
+    expect(shouldShowPromo('today', { shown: {}, dismissed: { today: now - 13 * DAY } }, now)).toBe(false);
+    expect(shouldShowPromo('today', { shown: {}, dismissed: { today: now - 14 * DAY } }, now)).toBe(true);
+  });
+
+  it('shows after a workout at most once a week', () => {
+    expect(shouldShowPromo('summary', { shown: { summary: now - 6 * DAY }, dismissed: {} }, now)).toBe(false);
+    expect(shouldShowPromo('summary', { shown: { summary: now - 7 * DAY }, dismissed: {} }, now)).toBe(true);
+    expect(shouldShowPromo('summary', { shown: {}, dismissed: { summary: now - 20 * DAY } }, now)).toBe(false);
+  });
+
+  it('shows on the feed at most once a day', () => {
+    expect(shouldShowPromo('feed', { shown: { feed: now - DAY / 2 }, dismissed: {} }, now)).toBe(false);
+    expect(shouldShowPromo('feed', { shown: { feed: now - DAY }, dismissed: {} }, now)).toBe(true);
+  });
+
+  it('counts a time in the future as just now', () => {
+    expect(shouldShowPromo('today', { shown: {}, dismissed: { today: now + 5 * DAY } }, now)).toBe(false);
+  });
+
+  it('keeps places apart', () => {
+    expect(shouldShowPromo('feed', { shown: {}, dismissed: { today: now } }, now)).toBe(true);
+  });
+});
+
+describe('parsePromoHistory', () => {
+  it('reads what it wrote and drops anything malformed', () => {
+    expect(parsePromoHistory(JSON.stringify({ shown: { today: 5, feed: 'x', other: 3 }, dismissed: { summary: 7 } }))).toEqual({
+      shown: { today: 5 },
+      dismissed: { summary: 7 },
+    });
+    expect(parsePromoHistory('not json')).toEqual(NO_PROMO_HISTORY);
+    expect(parsePromoHistory(null)).toEqual(NO_PROMO_HISTORY);
+    expect(parsePromoHistory('null')).toEqual(NO_PROMO_HISTORY);
+  });
+});

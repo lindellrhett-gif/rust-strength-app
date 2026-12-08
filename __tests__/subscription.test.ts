@@ -42,9 +42,9 @@ describe('hasSellableFeatures', () => {
     expect(hasSellableFeatures([{ ...PRO_FEATURE_LIST[0], available: true }])).toBe(true);
   });
 
-  it('has the food diary to sell from 1.2, and not the coach yet', () => {
+  it('has the food diary to sell from 1.2, and the coach from 1.3', () => {
     expect(PRO_FEATURE_LIST.find((f) => f.feature === 'nutrition')?.available).toBe(true);
-    expect(PRO_FEATURE_LIST.find((f) => f.feature === 'coach')?.available).toBe(false);
+    expect(PRO_FEATURE_LIST.find((f) => f.feature === 'coach')?.available).toBe(true);
     expect(hasSellableFeatures()).toBe(true);
   });
 });
