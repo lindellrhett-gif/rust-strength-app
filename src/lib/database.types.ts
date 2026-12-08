@@ -1013,6 +1013,14 @@ export type Database = {
         Args: Record<string, never>;
         Returns: { id: string; blocked_id: string; username: string | null; created_at: string }[];
       };
+      rpc_my_referrals: {
+        Args: Record<string, never>;
+        Returns: Json;
+      };
+      rpc_set_referrer: {
+        Args: { p_username: string };
+        Returns: string;
+      };
       rpc_my_trophy_totals: {
         Args: Record<string, never>;
         Returns: { run_distance_m: number; steps_total: number; reactions_received: number }[];

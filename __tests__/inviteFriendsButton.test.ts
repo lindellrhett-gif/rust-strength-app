@@ -14,6 +14,7 @@ jest.mock('react-native', () => ({
 }));
 jest.mock('@/components/Button', () => ({ Button: 'Button' }));
 jest.mock('@/data/profile', () => ({ useProfile: () => ({ data: mockProfile }) }));
+jest.mock('@/lib/purchases', () => ({ subscriptionsOn: false }));
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- after the mocks above
 const { InviteFriendsButton } = require('@/components/InviteFriendsButton') as typeof import('@/components/InviteFriendsButton');

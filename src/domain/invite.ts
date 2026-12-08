@@ -25,13 +25,18 @@ export function storeUrlFor(platform: string): string {
 export function inviteMessage(
   me: { username?: string | null; usernameChosen?: boolean } = {},
   platform = 'ios',
+  { referrals = false }: { referrals?: boolean } = {},
 ): string {
   const handle = me.usernameChosen && me.username ? me.username.trim() : '';
   const lines = [
     handle
       ? `I'm training with ${LEGAL.appName}. Add me as a friend: @${handle}`
       : `I'm training with ${LEGAL.appName}. Join me and add me as a friend.`,
-    storeUrlFor(platform),
   ];
+  // With referrals on (migration 0056), the friend names you once they join,
+  // so your invite counts. Nothing is promised to them for it: only the
+  // inviter is rewarded, as Apple requires.
+  if (referrals && handle) lines.push(`When the app asks who invited you, enter @${handle}.`);
+  lines.push(storeUrlFor(platform));
   return lines.join('\n');
 }
