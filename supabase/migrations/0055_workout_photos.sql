@@ -128,7 +128,14 @@ drop function if exists rpc_photo_check_done(bigint, text, text, text);
 drop function if exists rpc_remove_workout_photo(uuid);
 drop function if exists rpc_agree_photo_check();
 drop view if exists v_photo_checks_held;
-drop trigger if exists photo_checks_keep_evidence on photo_checks;
+-- Postgres refuses drop trigger on a table that doesn't exist, even with
+-- if exists, so only where a draft made photo_checks.
+do $$
+begin
+  if to_regclass('public.photo_checks') is not null then
+    drop trigger if exists photo_checks_keep_evidence on photo_checks;
+  end if;
+end $$;
 drop trigger if exists user_reports_keep_photo_evidence on user_reports;
 drop function if exists private.keep_photo_evidence();
 drop function if exists private.workout_photo_upload_ok(text);
