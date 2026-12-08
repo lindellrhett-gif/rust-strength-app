@@ -379,6 +379,7 @@ export const CHECK_MESSAGES = {
   notSetUp: 'Photo checks aren’t set up yet.',
   consent: 'Workout photos are for people 18 and over. Confirm your age and agree to the photo check, then add the photo again.',
   superseded: 'You changed or removed this workout’s photo since, so this one wasn’t added.',
+  pro: 'Posting workout photos is part of Rust Strength Pro. Your friends can still see your photos already posted.',
   closed: 'This photo wasn’t added. If you have a question, email support@bluestemsoftware.com.',
   unreadable: 'Couldn’t read that photo. Try another one.',
 } as const;

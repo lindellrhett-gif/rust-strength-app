@@ -123,6 +123,7 @@ drop function if exists rpc_report_workout_photo(uuid, text);
 drop function if exists rpc_photo_cleanup_batch(int);
 drop function if exists rpc_photo_cleanup_batch(int, text[]);
 drop function if exists rpc_photo_check_begin(uuid, uuid, text);
+drop function if exists rpc_photo_check_begin(uuid, uuid, text, text);
 drop function if exists rpc_photo_check_done(bigint, text, text, text);
 drop function if exists rpc_remove_workout_photo(uuid);
 drop function if exists rpc_agree_photo_check();
@@ -186,6 +187,13 @@ create table if not exists photo_files (
   created_at  timestamptz not null default now()
 );
 create index if not exists photo_files_state_idx on photo_files (state, retired_at);
+-- The addresses that submitted the photo for checking: the request's
+-- X-Forwarded-For list, as photo-check received it (a client can put
+-- anything first; the addresses Supabase's proxies added come last). What
+-- a CyberTipline report asks for. Goes with the row, a few hours after the
+-- photo comes off, unless a hold or case keeps a note of it.
+alter table photo_files add column if not exists upload_ip text
+  check (upload_ip is null or length(upload_ip) <= 300);
 
 -- Every check Claude ran, and what came of it. Kept for staff (a run of
 -- refused photos from one person is worth a look) and to cap checks at
@@ -289,6 +297,11 @@ create table if not exists photo_cases (
   evidence_deleted_at timestamptz,
   check (released_at is null or release_authorized_by is not null)
 );
+-- A law enforcement request to destroy the material (18 U.S.C. 2258B(c)):
+-- the agency and its reference. The only way to release before
+-- preserve_until.
+alter table photo_cases add column if not exists destruction_requested_by text
+  check (destruction_requested_by is null or length(destruction_requested_by) <= 300);
 create unique index if not exists photo_cases_one_open
   on photo_cases (object_path) where released_at is null;
 -- A database that ran an earlier draft of this migration had them required.
@@ -393,7 +406,9 @@ security definer
 set search_path = public, pg_temp
 stable
 as $$
+  -- Posting photos is part of Pro (Rhett, December 8, 2026).
   select private.photo_check_ready(p_user_id)
+     and has_pro(p_user_id)
      and (
        select count(*) from storage.objects o
        where o.bucket_id = 'workout-photo-uploads'
@@ -555,7 +570,8 @@ revoke all on function private.photo_owner_context(uuid) from public, anon, auth
 create or replace function rpc_photo_check_begin(
   p_user_id     uuid,
   p_workout_id  uuid,
-  p_upload_path text
+  p_upload_path text,
+  p_upload_ip   text default null
 )
 returns table (check_id bigint, object_path text)
 language plpgsql
@@ -566,9 +582,15 @@ declare
   v_path text;
   v_check bigint;
   v_uploaded timestamptz;
+  -- Addresses only: digits, hex, dots, colons, commas and spaces.
+  v_ip text := nullif(btrim(left(regexp_replace(coalesce(p_upload_ip, ''), '[^0-9A-Fa-f.:, ]', '', 'g'), 300)), '');
 begin
   if not private.photo_check_ready(p_user_id) then
     raise exception 'photo_check_consent' using errcode = 'P0001';
+  end if;
+  -- Posting photos is part of Pro. A photo already up stays up if Pro ends.
+  if not has_pro(p_user_id) then
+    raise exception 'photo_pro_required' using errcode = 'P0001';
   end if;
   if not exists (
     select 1 from workouts w
@@ -604,8 +626,8 @@ begin
 
   v_path := p_user_id::text || '/' || p_workout_id::text || '_' || replace(gen_random_uuid()::text, '-', '');
   v_path := v_path || '.jpg';
-  insert into photo_files (object_path, owner_id, workout_id)
-  values (v_path, p_user_id, p_workout_id);
+  insert into photo_files (object_path, owner_id, workout_id, upload_ip)
+  values (v_path, p_user_id, p_workout_id, v_ip);
   insert into photo_checks (user_id, workout_id, upload_path, object_path, upload_created_at, owner_context)
   values (p_user_id, p_workout_id, p_upload_path, v_path, v_uploaded, private.photo_owner_context(p_user_id))
   returning id into v_check;
@@ -718,6 +740,7 @@ begin
              'category', p_category,
              'model', p_model,
              'upload_created_at', c.upload_created_at,
+             'upload_ip', f.upload_ip,
              'check_started_at', c.created_at,
              'noted_at_check_start', c.owner_context)
     );
@@ -802,8 +825,8 @@ create trigger workout_photos_retire_file
   after delete or update of object_path on workout_photos
   for each row execute function private.retire_photo_file();
 
-revoke all on function rpc_photo_check_begin(uuid, uuid, text) from public, anon, authenticated;
-grant execute on function rpc_photo_check_begin(uuid, uuid, text) to service_role;
+revoke all on function rpc_photo_check_begin(uuid, uuid, text, text) from public, anon, authenticated;
+grant execute on function rpc_photo_check_begin(uuid, uuid, text, text) to service_role;
 revoke all on function rpc_photo_check_done(bigint, text, text, text, int, int) from public, anon, authenticated;
 grant execute on function rpc_photo_check_done(bigint, text, text, text, int, int) to service_role;
 revoke all on function rpc_photo_check_status(text) from public, anon;
@@ -1037,6 +1060,7 @@ declare
   v_owner uuid;
   v_details text := nullif(left(btrim(coalesce(p_details, '')), 1000), '');
   v_report uuid;
+  v_ip text;
 begin
   if uid is null then
     raise exception 'not signed in' using errcode = '42501';
@@ -1052,7 +1076,7 @@ begin
   end if;
   -- A file of that workout's that was on the feed and isn't being deleted.
   -- Locked, so cleanup can't claim it until this report and its hold are in.
-  perform 1 from photo_files f
+  select f.upload_ip into v_ip from photo_files f
   where f.object_path = p_object_path
     and f.owner_id = v_owner
     and f.workout_id = p_workout_id
@@ -1070,7 +1094,8 @@ begin
 
   if v_report is not null then
     insert into photo_holds (object_path, reason, report_id, owner_id, context)
-    values (p_object_path, 'report', v_report, v_owner, private.photo_report_context(v_owner, uid, v_details));
+    values (p_object_path, 'report', v_report, v_owner,
+            private.photo_report_context(v_owner, uid, v_details) || jsonb_build_object('upload_ip', v_ip));
   end if;
 
   insert into photo_hides (user_id, workout_id)
@@ -1178,7 +1203,8 @@ begin
 
   v_context := jsonb_build_object(
     'owner', private.photo_owner_context(f.owner_id),
-    'file', jsonb_build_object('created_at', f.created_at, 'approved_at', f.approved_at, 'retired_at', f.retired_at),
+    'file', jsonb_build_object('created_at', f.created_at, 'approved_at', f.approved_at, 'retired_at', f.retired_at,
+                               'upload_ip', f.upload_ip),
     'checks', (select coalesce(jsonb_agg(to_jsonb(c) order by c.created_at), '[]'::jsonb)
                from photo_checks c where c.object_path = p_object_path),
     'reports', (select coalesce(jsonb_agg(jsonb_build_object(
@@ -1198,6 +1224,29 @@ begin
   update photo_cases set evidence_path = v_evidence where id = v_id;
   insert into photo_holds (object_path, reason, owner_id, context, release_note)
   values (p_object_path, 'case', f.owner_id, '{}'::jsonb, 'case ' || v_id::text);
+  -- The owner's other photos are kept too, while staff look at them: a
+  -- report may need them, and the account could be deleted meanwhile.
+  -- They stay where they are. Each case holds them for itself, and its
+  -- holds are released with the case (or by staff once looked at).
+  -- Locked first, as cleanup does, so none is claimed for deletion
+  -- underneath; the insert then sees which are still there.
+  perform 1 from photo_files o
+  where o.owner_id = f.owner_id and o.object_path <> p_object_path
+    and o.state in ('checking', 'live', 'retired')
+  for update;
+  insert into photo_holds (object_path, reason, owner_id, context, release_note)
+  select o.object_path, 'case', o.owner_id,
+         jsonb_build_object('upload_ip', o.upload_ip, 'created_at', o.created_at, 'state', o.state),
+         'case ' || v_id::text || ': same owner'
+  from photo_files o
+  where o.owner_id = f.owner_id
+    and o.object_path <> p_object_path
+    and o.state in ('checking', 'live', 'retired');
+  update photo_cases
+  set context = context || jsonb_build_object('owner_other_files',
+        (select coalesce(jsonb_agg(h.object_path order by h.created_at), '[]'::jsonb)
+         from photo_holds h where h.release_note = 'case ' || v_id::text || ': same owner'))
+  where id = v_id;
 
   return query select v_id, v_evidence;
 end $$;
@@ -1269,11 +1318,19 @@ set search_path = public, pg_temp
 as $$
 begin
   if new.released_at is not null and old.released_at is null
-     and new.preserve_until is not null and current_date < new.preserve_until then
-    raise exception 'case % must be kept until %', new.id, new.preserve_until using errcode = '22023';
+     and new.preserve_until is not null and current_date < new.preserve_until
+     and nullif(btrim(coalesce(new.destruction_requested_by, '')), '') is null then
+    raise exception 'case % must be kept until % unless law enforcement asks for it to be destroyed (destruction_requested_by)',
+      new.id, new.preserve_until using errcode = '22023';
   end if;
   if old.released_at is not null and new.released_at is null then
     raise exception 'a released case can''t be reopened; open a new one' using errcode = '22023';
+  end if;
+  -- Released: so are the holds it put on the owner's other photos.
+  if new.released_at is not null and old.released_at is null then
+    update photo_holds
+    set released_at = now(), release_note = release_note || ' (case released)'
+    where release_note = 'case ' || new.id::text || ': same owner' and released_at is null;
   end if;
   return new;
 end $$;
@@ -1412,6 +1469,7 @@ select
   c.preserve_until,
   c.released_at,
   c.release_authorized_by,
+  c.destruction_requested_by,
   c.evidence_deleted_at,
   c.opened_note,
   c.context
@@ -1520,8 +1578,11 @@ begin
     -- Workout photos (0055): which photo is on which workout, and each
     -- automatic check of a photo. The pictures themselves are in the app,
     -- on each workout.
-    'workout_photos', (select coalesce(jsonb_agg(to_jsonb(wp) order by wp.created_at), '[]'::jsonb)
-                       from workout_photos wp where wp.user_id = uid),
+    'workout_photos', (select coalesce(jsonb_agg(to_jsonb(wp) || jsonb_build_object('upload_ip', f.upload_ip)
+                                                 order by wp.created_at), '[]'::jsonb)
+                       from workout_photos wp
+                       left join photo_files f on f.object_path = wp.object_path
+                       where wp.user_id = uid),
     'photo_checks',   (select coalesce(jsonb_agg(to_jsonb(pc) - 'user_id' - 'owner_context' order by pc.created_at), '[]'::jsonb)
                        from photo_checks pc where pc.user_id = uid),
     'hidden_photos',  (select coalesce(jsonb_agg(to_jsonb(ph) - 'user_id' order by ph.created_at), '[]'::jsonb)

@@ -125,6 +125,11 @@ Deno.serve(async (req) => {
     p_user_id: userId,
     p_workout_id: request.workoutId,
     p_upload_path: request.uploadPath,
+    // Who submitted it, kept with the file for abuse reports: the whole
+    // X-Forwarded-For list, since a client can forge its first entries and
+    // only the ones Supabase's proxies added are trustworthy. The database
+    // keeps only address characters.
+    p_upload_ip: req.headers.get('x-forwarded-for')?.slice(0, 300) || null,
   });
   if (beginError) {
     // A check that never starts leaves no upload behind, so a refused start
@@ -134,6 +139,9 @@ Deno.serve(async (req) => {
     }
     if (beginError.message.includes('photo_check_consent')) {
       return reply(403, { status: 'consent', message: CHECK_MESSAGES.consent });
+    }
+    if (beginError.message.includes('photo_pro_required')) {
+      return reply(403, { status: 'pro', message: CHECK_MESSAGES.pro });
     }
     if (beginError.message.includes('photo_check_limit')) {
       return reply(429, { status: 'limit', message: CHECK_MESSAGES.limit });

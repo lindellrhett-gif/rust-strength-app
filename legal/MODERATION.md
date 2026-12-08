@@ -317,6 +317,11 @@ Before release:
 - Ask the lawyer what context needs keeping for a case, how long, and what
   to do if law enforcement asks for more.
 
+The same duty covers more than images. Report to the CyberTipline any
+apparent child sex trafficking or enticement of a child (for example, an
+adult using a photo, a username or a report to arrange meeting a child), as
+well as abuse material.
+
 When you have apparent CSAM, from a held photo, a report, or anything else
 you learn:
 - **Escalate it first** (above), so it's off the feed and preserved.
@@ -324,7 +329,29 @@ you learn:
   (18 U.S.C. 2258A). Use the provider route, not the public form. Include
   what NCMEC asks for: the account's identifiers (from the case's
   `context`, even if the account is gone), the date and time of the upload
-  (`upload_created_at`), and the file.
+  (`upload_created_at`), the internet addresses of the request that sent
+  the photo for checking (`context->'file'->>'upload_ip'`: the
+  X-Forwarded-For list; the last entries are the ones Supabase added, and
+  the person's own address is normally the first), and the file.
+- **Don't tip anyone off.** Don't tell the person, the reporter or anyone
+  else that a report was made to NCMEC or the police. Ban or delete the
+  account only after the report, and say only that it broke the Terms. A
+  statement of reasons is not owed where giving one would get in the way
+  of an investigation.
+- **The owner's other photos** are held by the escalation too (holds with
+  the note `case <id>: same owner`, listed in the case's
+  `owner_other_files`). They stay on the feed. Look at them; escalate any
+  that also need it, and release the rest:
+
+  ```sql
+  update photo_holds set released_at = now(), release_note = 'case <id>: reviewed, nothing to report'
+  where release_note = 'case <id>: same owner' and released_at is null;
+  ```
+
+- **UK users:** a report about a UK user or a UK child also goes to the
+  National Crime Agency, through its CSEA reporting portal (register the
+  service there before launch in the UK). NCMEC shares with UK police too,
+  but the Online Safety Act duty is to the NCA.
 - **Don't download, copy, forward or show it to anyone**, except as the
   report or law enforcement requires.
 - **Record the report on the case.** The law requires preserving what you
@@ -340,7 +367,16 @@ you learn:
   ```
 
   If law enforcement asks you to keep it longer, move `preserve_until` and
-  say why in `release_note`.
+  say why in `release_note`. If law enforcement asks you to destroy it
+  (18 U.S.C. 2258B(c)), record who asked and release it straight away,
+  even before `preserve_until`:
+
+  ```sql
+  update photo_cases
+  set destruction_requested_by = '<agency, officer, reference>',
+      released_at = now(), release_authorized_by = '<name>'
+  where id = <case id>;
+  ```
 - **Record** in your private log: when you first saw it, when you reported,
   the CyberTipline number, what's preserved, and when preservation ends.
 - **Release only after `preserve_until`**, naming who authorised it.

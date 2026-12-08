@@ -10,6 +10,8 @@ import {
   usePhotoCheckConsent,
   useSetWorkoutPhoto,
 } from '@/data/workoutPhotos';
+import { useAccess, useProStatus } from '@/data/subscription';
+import { hasFeature } from '@/domain/entitlements';
 import { forgetPendingPick, keepRecoveredPhoto, peekPendingPick, type PendingPick } from '@/lib/pendingPhotoPick';
 import { photosOfferedHere } from '@/lib/photosHere';
 import { useAuth } from '@/providers/AuthProvider';
@@ -33,6 +35,12 @@ export function PendingPhotoRecovery() {
   const { gate } = useConsentGate();
   const setPhoto = useSetWorkoutPhoto();
   const askConsent = usePhotoCheckConsent();
+  const access = useAccess();
+  const proStatus = useProStatus();
+  // Known only once the status has loaded and isn't being refreshed (a
+  // cached "not Pro" from before a purchase); until then, wait.
+  const proKnown = !access.subscriptionsOn || access.pro || (proStatus.isSuccess && !proStatus.isFetching);
+  const pro = hasFeature('photos', access);
   const { mutate } = setPhoto;
   const busy = useRef(false);
   // A look skipped while another was running, to run once that one ends.
@@ -53,9 +61,10 @@ export function PendingPhotoRecovery() {
   }, []);
 
   useEffect(() => {
-    if (Platform.OS !== 'android' || !userId || gate !== 'open') return;
-    // Photos held back here (src/domain/photoRegions.ts): drop any note.
-    if (!photosOfferedHere()) {
+    if (Platform.OS !== 'android' || !userId || gate !== 'open' || !proKnown) return;
+    // Photos held back here (src/domain/photoRegions.ts), or no longer Pro:
+    // drop any note.
+    if (!photosOfferedHere() || !pro) {
       void forgetPendingPick();
       return;
     }
@@ -144,7 +153,7 @@ export function PendingPhotoRecovery() {
         }
       }
     })();
-  }, [userId, gate, mutate, askConsent, wake]);
+  }, [userId, gate, mutate, askConsent, wake, pro, proKnown]);
 
   return null;
 }

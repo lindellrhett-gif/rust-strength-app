@@ -1,59 +1,49 @@
-import {
-  PHOTOS_HELD_REGIONS,
-  isHeldRegion,
-  isHeldTimeZone,
-  photosOfferedIn,
-} from '../src/domain/photoRegions';
+import { PHOTO_REGIONS, isPhotoRegion, isPhotoTimeZone, photosOfferedIn } from '../src/domain/photoRegions';
 
-describe('photosOfferedIn', () => {
-  it('holds photos back when the region is Australia or one of its external territories', () => {
-    for (const region of ['AU', 'CX', 'CC', 'NF', 'HM']) {
-      expect(photosOfferedIn(region, null)).toBe(false);
-    }
-    expect(PHOTOS_HELD_REGIONS.size).toBe(5);
+/** Workout photos are offered in the US only (Rhett, December 8, 2026). */
+describe('where workout photos are offered', () => {
+  it('is the US and its territories', () => {
+    for (const r of ['US', 'us', ' PR ', 'GU', 'VI', 'AS', 'MP', 'UM']) expect(isPhotoRegion(r)).toBe(true);
+    for (const r of ['AU', 'GB', 'CA', 'FR', 'NZ', 'MX', '', null, undefined]) expect(isPhotoRegion(r)).toBe(false);
+    expect(PHOTO_REGIONS.size).toBe(7);
   });
 
-  it('holds them back when the time zone is in Australia, whatever the region says', () => {
-    // An Android phone in Sydney set to English (United States) reports US.
-    for (const zone of [
-      'Australia/Sydney',
-      'Australia/Melbourne',
-      'Australia/Brisbane',
-      'Australia/Perth',
-      'Australia/Adelaide',
-      'Australia/Darwin',
-      'Australia/Hobart',
-      'Australia/Lord_Howe',
-      'Australia/Eucla',
-      'Antarctica/Macquarie',
-      'Indian/Christmas',
-      'Indian/Cocos',
-      'Pacific/Norfolk',
+  it('knows the US time zones', () => {
+    for (const z of [
+      'America/New_York',
+      'America/Chicago',
+      'America/Los_Angeles',
+      'America/Phoenix',
+      'Pacific/Honolulu',
+      'America/Anchorage',
+      'America/Indiana/Indianapolis',
+      'America/Kentucky/Louisville',
+      'America/North_Dakota/Center',
+      'America/Puerto_Rico',
+      'US/Eastern',
+      'America/Indianapolis',
+      'America/Louisville',
+      'Pacific/Samoa',
     ]) {
-      expect(photosOfferedIn('US', zone)).toBe(false);
+      expect(isPhotoTimeZone(z)).toBe(true);
+    }
+    for (const z of ['America/Toronto', 'America/Vancouver', 'America/Mexico_City', 'Europe/London', 'Australia/Sydney', 'Etc/UTC', '', null]) {
+      expect(isPhotoTimeZone(z)).toBe(false);
     }
   });
 
-  it('offers them everywhere else, New Zealand and the UK included', () => {
-    expect(photosOfferedIn('US', 'America/New_York')).toBe(true);
-    expect(photosOfferedIn('GB', 'Europe/London')).toBe(true);
-    expect(photosOfferedIn('NZ', 'Pacific/Auckland')).toBe(true);
-    expect(photosOfferedIn('CA', 'America/Toronto')).toBe(true);
-    expect(photosOfferedIn('ID', 'Asia/Jakarta')).toBe(true);
+  it('needs both the region and the time zone to say US', () => {
+    expect(photosOfferedIn('US', 'America/Chicago')).toBe(true);
+    // An Android phone in Canada set to English (United States).
+    expect(photosOfferedIn('US', 'America/Toronto')).toBe(false);
+    // An American travelling, or a phone set to another country.
+    expect(photosOfferedIn('GB', 'America/New_York')).toBe(false);
+    expect(photosOfferedIn('AU', 'Australia/Sydney')).toBe(false);
   });
 
-  it('offers them when nothing is known', () => {
-    expect(photosOfferedIn(null, null)).toBe(true);
-    expect(photosOfferedIn(undefined, undefined)).toBe(true);
-    expect(photosOfferedIn('', '')).toBe(true);
-  });
-
-  it('reads codes regardless of case and spacing, and zones exactly', () => {
-    expect(isHeldRegion('au')).toBe(true);
-    expect(isHeldRegion(' Au ')).toBe(true);
-    expect(isHeldRegion('nz')).toBe(false);
-    expect(isHeldTimeZone(' Australia/Sydney ')).toBe(true);
-    expect(isHeldTimeZone('Australia')).toBe(false);
-    expect(isHeldTimeZone('Pacific/Auckland')).toBe(false);
+  it('goes by the region when the phone gives no time zone, and is off with no region', () => {
+    expect(photosOfferedIn('US', null)).toBe(true);
+    expect(photosOfferedIn(null, 'America/Chicago')).toBe(false);
+    expect(photosOfferedIn(null, null)).toBe(false);
   });
 });

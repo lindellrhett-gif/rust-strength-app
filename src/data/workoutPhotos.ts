@@ -26,6 +26,7 @@ import { photosOfferedHere } from '@/lib/photosHere';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
 import { markPhotoReported } from '@/lib/reportedPhotos';
+import { syncServerPro } from './subscription';
 import { settleQueuedWrites } from './workouts';
 
 /**
@@ -126,6 +127,7 @@ type CheckStatus =
   | 'not_found'
   | 'superseded'
   | 'closed'
+  | 'pro'
   | 'failed'
   | 'error';
 /** Answers the function gives with a message to show, on a 2xx or 4xx. */
@@ -136,6 +138,7 @@ const CLEAR_ANSWERS: ReadonlySet<CheckStatus> = new Set([
   'not_found',
   'superseded',
   'closed',
+  'pro',
 ]);
 
 /** For when the answer was lost and the server's record of the check says how it went. */
@@ -148,9 +151,9 @@ const WORKOUT_GONE = 'That workout isn’t there any more, so the photo wasn’t
 const SUPERSEDED = 'You changed or removed this workout’s photo since, so this one wasn’t added.';
 const STILL_CHECKING = 'This photo is still being checked. It will show on the workout if it passes.';
 const CLOSED = 'This photo wasn’t added. If you have a question, email support@bluestemsoftware.com.';
-/** The uploads bucket turned it away: too many waiting, or consent the server no longer accepts. */
+/** The uploads bucket turned it away: no Pro on the server, too many waiting, or consent the server no longer accepts. */
 const UPLOAD_REFUSED =
-  'Couldn’t upload the photo. If several of your photos are still being checked, try again in a little while. If this keeps happening, update the app.';
+  'Couldn’t upload the photo. Adding photos needs Rust Strength Pro: if you just got it, try again in a minute. If several of your photos are still being checked, try again in a little while. If this keeps happening, update the app.';
 export const PHOTO_UPLOAD_FAILED = 'Couldn’t upload the photo. Check your connection and try again.';
 const APP_OUTDATED = 'This version of the app is out of date for photos. Update it, then add the photo again.';
 
@@ -214,13 +217,25 @@ export async function setWorkoutPhoto(
   if (bytes.byteLength > PHOTO_MAX_BYTES) throw new Error('That photo is too big to send. Try another one.');
 
   const path = uploadPath(userId, randomUUID());
-  const upload = await supabase.storage
-    .from(PHOTO_UPLOAD_BUCKET)
-    .upload(path, bytes, { contentType: 'image/jpeg', upsert: false });
+  const send = () =>
+    supabase.storage.from(PHOTO_UPLOAD_BUCKET).upload(path, bytes, { contentType: 'image/jpeg', upsert: false });
+  let upload = await send();
+  if (upload.error && uploadRefused(upload.error)) {
+    // The server checks Pro from its own copy, which RevenueCat's webhook can
+    // leave a few seconds behind a purchase: ask it to read RevenueCat now,
+    // then try once more.
+    const synced = await syncServerPro().then(
+      () => true,
+      () => false,
+    );
+    if (synced) upload = await send();
+  }
   if (upload.error) {
     if (!uploadRefused(upload.error)) throw new Error(PHOTO_UPLOAD_FAILED);
-    // The server may hold newer consent rules than this phone knows.
+    // The server may hold newer consent rules, or a different Pro status,
+    // than this phone knows.
     void client.invalidateQueries({ queryKey: qk.profile });
+    void client.invalidateQueries({ queryKey: qk.proStatus });
     throw new Error(UPLOAD_REFUSED);
   }
 

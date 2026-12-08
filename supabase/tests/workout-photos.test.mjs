@@ -10,10 +10,16 @@ import { join } from 'node:path';
 import { MIGRATIONS, asUser, check, createUser, done, errorOf, freshDb } from './harness.mjs';
 
 const db = await freshDb();
-const alice = await createUser(db, 'alice@example.com');
-const bob = await createUser(db, 'bob@example.com');
-const carol = await createUser(db, 'carol@example.com');
-const dave = await createUser(db, 'dave@example.com');
+/** Posting photos needs Pro (has_pro), so most people here have it. */
+async function proUser(email) {
+  const id = await createUser(db, email);
+  await db.query(`insert into subscriptions (user_id, pro_active, store) values ($1, true, 'APP_STORE')`, [id]);
+  return id;
+}
+const alice = await proUser('alice@example.com');
+const bob = await proUser('bob@example.com');
+const carol = await proUser('carol@example.com');
+const dave = await proUser('dave@example.com');
 await db.query(`update profiles set share_workouts = true`);
 for (const friend of [bob, dave]) {
   await db.query(`insert into friendships (requester_id, addressee_id, status) values ($1, $2, 'accepted')`, [
@@ -49,10 +55,10 @@ const agree = (userId, notice = 1, adult = true) =>
 const consentOf = async (userId) =>
   (await db.query(`select photo_check_agreed_at, photo_check_notice, photo_adult_at from profiles where user_id = $1`, [userId]))
     .rows[0];
-const begin = async (userId, workoutId, name) =>
+const begin = async (userId, workoutId, name, ip = '203.0.113.7<!>') =>
   (
     await asService(() =>
-      db.query(`select * from rpc_photo_check_begin($1, $2, $3)`, [userId, workoutId, name]),
+      db.query(`select * from rpc_photo_check_begin($1, $2, $3, $4)`, [userId, workoutId, name, ip]),
     )
   ).rows[0];
 /** What the function does next: writes the checked bytes to the published bucket. */
@@ -512,7 +518,7 @@ check(
 );
 
 // Erin posts, has one photo held, and deletes her account.
-const erin = await createUser(db, 'erin@example.com');
+const erin = await proUser('erin@example.com');
 await agree(erin);
 const erins = await workout(erin);
 const erinPhoto = await post(erin, erins);
@@ -590,8 +596,22 @@ check(
 
 // --- A serious case ------------------------------------------------------------------------------
 const done6 = await workout(alice);
+// Another of alice's photos, still on its workout.
+const done6b = await workout(alice);
+const other = await post(alice, done6b);
 const serious = await post(alice, done6);
+check(
+  'the file notes the address the upload came from',
+  (await db.query(`select upload_ip as ip from photo_files where object_path = $1`, [serious.path])).rows[0].ip ===
+    '203.0.113.7',
+);
 await report(dave, done6, serious.path, 'this is not ok');
+check(
+  'and a report hold keeps it',
+  (await db.query(`select context->>'upload_ip' as ip from photo_holds where object_path = $1 and reason = 'report'`, [
+    serious.path,
+  ])).rows[0]?.ip === '203.0.113.7',
+);
 const opened = (await asService(() => db.query(`select * from rpc_photo_case_open($1, 'reported, escalated')`, [serious.path])))
   .rows[0];
 check('escalating opens a case', !!opened?.case_id && opened.evidence_path === `case${opened.case_id}/${serious.path}`, opened);
@@ -609,6 +629,14 @@ check(
   caseRows[0]?.context,
 );
 check(
+  "escalating also keeps the owner's other photos, without taking them off",
+  (await activeHolds(other.path)).includes('case') &&
+    (await fileState(other.path)) === 'live' &&
+    caseRows[0]?.context?.owner_other_files?.includes(other.path) &&
+    caseRows[0]?.context?.file?.upload_ip === '203.0.113.7',
+  caseRows[0]?.context,
+);
+check(
   'asking again before the copy is made picks up the same case',
   (await asService(() => db.query(`select * from rpc_photo_case_open($1)`, [serious.path]))).rows[0].case_id === opened.case_id,
 );
@@ -619,7 +647,7 @@ check(
   ),
 );
 // A friend with the card still open reports it while the copy is made.
-const hana = await createUser(db, 'hana@example.com');
+const hana = await proUser('hana@example.com');
 await db.query(`update profiles set share_workouts = true where user_id = $1`, [hana]);
 await db.query(`insert into friendships (requester_id, addressee_id, status) values ($1, $2, 'accepted')`, [alice, hana]);
 await report(hana, done6, serious.path, 'reported during the copy');
@@ -659,12 +687,32 @@ check(
     ),
   ),
 );
+const earlyRelease = await errorOf(() =>
+  db.exec(`begin;
+    update photo_cases set destruction_requested_by = 'Test PD, ref 1', released_at = now(), release_authorized_by = 'Rhett'
+    where id = ${Number(opened.case_id)};
+    rollback;`),
+);
+await db.exec('rollback').catch(() => {});
+check('but law enforcement asking for it to be destroyed allows it early', earlyRelease === null, earlyRelease);
+check(
+  'though not with a blank request',
+  /must be kept until/.test(
+    await errorOf(() =>
+      db.query(
+        `update photo_cases set destruction_requested_by = '  ', released_at = now(), release_authorized_by = 'Rhett' where id = $1`,
+        [opened.case_id],
+      ),
+    ),
+  ),
+);
 await db.query(`update photo_cases set preserve_until = current_date - 1 where id = $1`, [opened.case_id]);
 check(
   'nor without saying who authorised it',
   (await errorOf(() => db.query(`update photo_cases set released_at = now() where id = $1`, [opened.case_id]))) !== null,
 );
 await db.query(`update photo_cases set released_at = now(), release_authorized_by = 'Rhett' where id = $1`, [opened.case_id]);
+check("releasing the case releases its holds on the owner's other photos", !(await activeHolds(other.path)).includes('case'));
 const toDelete = (await asService(() => db.query(`select name from rpc_photo_case_cleanup_batch(10)`))).rows.map((r) => r.name);
 check('once released, cleanup is given its evidence copy', toDelete.includes(opened.evidence_path), toDelete);
 await asService(() => db.query(`delete from storage.objects where bucket_id = 'workout-photo-evidence' and name = $1`, [opened.evidence_path]));
@@ -692,8 +740,34 @@ check(
   ),
 );
 
+// --- Pro ---------------------------------------------------------------------------------------
+// Posting photos is part of Pro; seeing them isn't, and a posted photo stays if Pro ends.
+const free = await createUser(db, 'free@example.com');
+await db.query(`update profiles set share_workouts = true where user_id = $1`, [free]);
+await agree(free);
+const freeWorkout = await workout(free);
+check(
+  "without Pro you can't upload a photo",
+  /row-level security/.test(await errorOf(() => upload(free, uploadName(free)))),
+);
+{
+  // Even with a file somehow there, the check won't start.
+  const name = uploadName(free);
+  await asService(() => db.query(`insert into storage.objects (bucket_id, name) values ('workout-photo-uploads', $1)`, [name]));
+  check("or start a check", /photo_pro_required/.test(await errorOf(() => begin(free, freeWorkout, name))));
+}
+const lapsingWorkout = await workout(alice);
+const lapsing = await post(alice, lapsingWorkout);
+await db.query(`update subscriptions set pro_active = false where user_id = $1`, [alice]);
+check(
+  'a photo posted with Pro stays up when Pro ends',
+  lapsing.outcome === 'approved' && (await fileState(lapsing.path)) === 'live' && (await visibleFiles(dave)).includes(lapsing.path),
+);
+check("but a new one can't be added", /row-level security/.test(await errorOf(() => upload(alice, uploadName(alice)))));
+await db.query(`update subscriptions set pro_active = true where user_id = $1`, [alice]);
+
 // --- The daily cap ------------------------------------------------------------------------------
-const frank = await createUser(db, 'frank@example.com');
+const frank = await proUser('frank@example.com');
 await agree(frank);
 const franks = await workout(frank);
 const frankChecks = [];
@@ -724,7 +798,7 @@ await db.query(`update photo_checks set created_at = now() - interval '25 hours'
 check('and start again after', (await errorOf(() => begin(frank, franks, frankLast))) === null);
 
 // Held files, however many, don't crowd the rest out of a batch.
-const gina = await createUser(db, 'gina@example.com');
+const gina = await proUser('gina@example.com');
 await agree(gina);
 const ginas = await workout(gina);
 const ginaHeld = await post(gina, ginas, 'refused', 'minor_at_risk');

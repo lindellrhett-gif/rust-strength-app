@@ -5,6 +5,7 @@ import { Alert, Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { Button } from './Button';
 import { Card } from './Card';
 import { useProfile } from '@/data/profile';
+import { useAccess, useShowPaywall } from '@/data/subscription';
 import {
   usePhotoCheckConsent,
   useRemoveWorkoutPhoto,
@@ -12,6 +13,7 @@ import {
   useWorkoutPhoto,
   type PickedPhoto,
 } from '@/data/workoutPhotos';
+import { hasFeature } from '@/domain/entitlements';
 import { photoAspect } from '@/domain/workoutPhoto';
 import { forgetPendingPick, rememberPendingPick } from '@/lib/pendingPhotoPick';
 import { usePhotosOfferedHere } from '@/lib/photosHere';
@@ -87,6 +89,10 @@ export function WorkoutPhotoCard({ workoutId }: Props) {
   const busy = setPhoto.isPending || removePhoto.isPending;
   const current = photo.data ?? null;
   const offered = usePhotosOfferedHere();
+  // Posting photos is part of Pro (Rhett, December 8, 2026); seeing them isn't.
+  const access = useAccess();
+  const pro = hasFeature('photos', access);
+  const paywall = useShowPaywall();
 
   const choose = async (source: Source) => {
     try {
@@ -99,9 +105,33 @@ export function WorkoutPhotoCard({ workoutId }: Props) {
     }
   };
 
-  // The first time, they agree to the photo going to Anthropic for the check.
+  /** Free accounts: what Pro adds, and the paywall if they want it. */
+  const upgrade = () =>
+    new Promise<boolean>((resolve) =>
+      Alert.alert(
+        'Workout photos are part of Pro',
+        'Rust Strength Pro lets you add a photo to your workouts for your friends to see. Seeing your friends’ photos stays free.',
+        [
+          { text: 'Not now', style: 'cancel', onPress: () => resolve(false) },
+          {
+            text: 'See Pro',
+            onPress: () =>
+              paywall.mutate(undefined, {
+                onSuccess: (outcome) =>
+                  resolve(outcome === 'purchased' || outcome === 'restored' || outcome === 'not-needed'),
+                onError: () => resolve(false),
+              }),
+          },
+        ],
+        { cancelable: true, onDismiss: () => resolve(false) },
+      ),
+    );
+
+  // Pro first, then, the first time, they agree to the photo going to
+  // Anthropic for the check.
   const start = async () => {
     try {
+      if (!pro && !(await upgrade())) return;
       if ((await askConsent()) === 'agreed') askSource();
     } catch (e) {
       Alert.alert('Couldn’t add the photo', e instanceof Error ? e.message : 'Please try again.');
@@ -156,8 +186,12 @@ export function WorkoutPhotoCard({ workoutId }: Props) {
       ) : offered ? (
         <Text style={text.bodyMuted}>
           {sharing
-            ? 'Add a photo from today. Friends see it with this workout on the feed.'
-            : 'Add a photo from today. Only you see it while workout sharing is off.'}
+            ? pro
+              ? 'Add a photo from today. Friends see it with this workout on the feed.'
+              : 'With Pro, add a photo from today for friends to see with this workout on the feed.'
+            : pro
+              ? 'Add a photo from today. Only you see it while workout sharing is off.'
+              : 'With Pro, add a photo from today. Only you see it while workout sharing is off.'}
         </Text>
       ) : (
         <Text style={text.bodyMuted}>Couldn’t check this workout for a photo.</Text>
@@ -167,7 +201,7 @@ export function WorkoutPhotoCard({ workoutId }: Props) {
           {Platform.OS === 'web'
             ? 'Add, change or remove workout photos in the phone app.'
             : sharing
-            ? 'Photos aren’t available where you are yet. Friends elsewhere who can see this workout still see this one, and you can remove it.'
+            ? 'Photos aren’t available where you are yet. Friends in the US who can see this workout still see this one, and you can remove it.'
             : 'Photos aren’t available where you are yet. Only you see this one while workout sharing is off, and you can remove it.'}
         </Text>
       ) : null}
@@ -180,8 +214,8 @@ export function WorkoutPhotoCard({ workoutId }: Props) {
             label={current ? 'Change' : 'Add a photo'}
             variant="secondary"
             onPress={() => void start()}
-            loading={setPhoto.isPending}
-            disabled={busy || photo.isLoading}
+            loading={setPhoto.isPending || paywall.isPending}
+            disabled={busy || photo.isLoading || paywall.isPending}
             style={styles.action}
           />
         ) : null}
