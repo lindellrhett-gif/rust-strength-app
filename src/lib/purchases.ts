@@ -163,7 +163,7 @@ export async function getTrialOffer(): Promise<TrialOffer | null> {
 
 /** Where a promo code goes on Android: Google Play takes it in its own purchase sheet. */
 export const ANDROID_REDEEM_HELP =
-  'Tap See plans and pick a plan. In the Google Play sheet, tap the payment method, then Redeem code, and enter it there.';
+  'Open the plans (See plans, or the free trial button) and pick a plan. In the Google Play sheet, tap the payment method, then Redeem code, and enter it there.';
 
 /**
  * Redeems an App Store offer code (a Christmas code, a code from a gym) in
