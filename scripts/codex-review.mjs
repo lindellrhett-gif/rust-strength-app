@@ -132,7 +132,10 @@ function findCodex() {
     // npm on Windows installs codex.cmd/codex.ps1 shims, which spawnSync can't run without a shell.
     // Run the package's own launcher with this Node instead: it finds the native codex.exe and
     // sets the env it expects. A standalone codex.exe on PATH also works.
-    const globals = [process.env.APPDATA && join(process.env.APPDATA, 'npm'), ...dirs].filter(Boolean);
+    // npm's configured global prefix too, which may be off PATH (setup-codex-windows.ps1 uses it).
+    const pr = spawnSync('cmd.exe', ['/d', '/s', '/c', 'npm prefix -g'], { encoding: 'utf8', windowsHide: true });
+    const npmPrefix = pr.status === 0 ? pr.stdout.trim() : '';
+    const globals = [npmPrefix, process.env.APPDATA && join(process.env.APPDATA, 'npm'), ...dirs].filter(Boolean);
     for (const d of globals) {
       const js = join(d, 'node_modules', '@openai', 'codex', 'bin', 'codex.js');
       if (existsSync(js)) candidates.push({ cmd: process.execPath, pre: [js], probe: js });

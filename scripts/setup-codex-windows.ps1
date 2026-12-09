@@ -56,22 +56,35 @@ git -C $RepoDir config user.name 'Rhett Lindell'
 git -C $RepoDir config user.email 'lindellrhett@gmail.com'
 
 Step 'Project dependencies'
-if (Test-Path (Join-Path $RepoDir 'node_modules')) { Write-Host 'node_modules already installed' }
+# The marker is written only after npm ci succeeds, so an interrupted install is retried.
+$depsMarker = Join-Path $RepoDir 'node_modules\.codex-setup-complete'
+if (Test-Path $depsMarker) { Write-Host 'node_modules already installed' }
 else {
   Push-Location $RepoDir
   npm ci
   $ciExit = $LASTEXITCODE
   Pop-Location
   if ($ciExit -ne 0) { throw 'npm ci failed' }
+  Set-Content -Path $depsMarker -Value (Get-Date -Format o)
 }
 
 Step 'Keep the PC awake on power'
-powercfg /change standby-timeout-ac 0
-powercfg /change hibernate-timeout-ac 0
-# Closing the lid while plugged in does nothing (instead of sleeping).
-powercfg /setacvalueindex SCHEME_CURRENT SUB_BUTTONS LIDACTION 0
-powercfg /setactive SCHEME_CURRENT
-Write-Host 'Sleep and hibernate are off while plugged in; lid close does nothing on AC power.'
+$powerFailed = @()
+foreach ($p in @(
+  @('/change', 'standby-timeout-ac', '0'),
+  @('/change', 'hibernate-timeout-ac', '0'),
+  # Closing the lid while plugged in does nothing (instead of sleeping).
+  @('/setacvalueindex', 'SCHEME_CURRENT', 'SUB_BUTTONS', 'LIDACTION', '0'),
+  @('/setactive', 'SCHEME_CURRENT')
+)) {
+  powercfg @p
+  if ($LASTEXITCODE -ne 0) { $powerFailed += "powercfg $($p -join ' ')" }
+}
+if ($powerFailed.Count) {
+  Write-Warning "These power settings failed (a Windows policy may block them), so the PC may still sleep: $($powerFailed -join '; ')"
+} else {
+  Write-Host 'Sleep and hibernate are off while plugged in; lid close does nothing on AC power.'
+}
 
 Step 'Codex sign-in'
 Invoke-Codex login status *> $null
