@@ -123,20 +123,36 @@ function changedFiles(a, b) {
   return git(['diff', '--name-only', a, b, '--', ...PATHSPEC]).split('\n').filter(Boolean);
 }
 
+// Returns { cmd, pre } so callers run spawnSync(cmd, [...pre, ...args]), or null.
 function findCodex() {
-  const names = process.platform === 'win32' ? ['codex.exe'] : ['codex'];
   const dirs = (process.env.PATH || '').split(delimiter).filter(Boolean);
-  const candidates = [
-    process.env.CODEX_BIN,
-    ...dirs.flatMap((d) => names.map((n) => join(d, n))),
-    '/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex',
-    '/Applications/Codex.app/Contents/Resources/codex',
-    '/opt/homebrew/bin/codex',
-    '/usr/local/bin/codex',
-  ].filter(Boolean);
+  const candidates = [];
+  if (process.env.CODEX_BIN) candidates.push({ cmd: process.env.CODEX_BIN, pre: [] });
+  if (process.platform === 'win32') {
+    // npm on Windows installs codex.cmd/codex.ps1 shims, which spawnSync can't run without a shell.
+    // Run the package's own launcher with this Node instead: it finds the native codex.exe and
+    // sets the env it expects. A standalone codex.exe on PATH also works.
+    // npm's configured global prefix too, which may be off PATH (setup-codex-windows.ps1 uses it).
+    const pr = spawnSync('cmd.exe', ['/d', '/s', '/c', 'npm prefix -g'], { encoding: 'utf8', windowsHide: true });
+    const npmPrefix = pr.status === 0 ? pr.stdout.trim() : '';
+    const globals = [npmPrefix, process.env.APPDATA && join(process.env.APPDATA, 'npm'), ...dirs].filter(Boolean);
+    for (const d of globals) {
+      const js = join(d, 'node_modules', '@openai', 'codex', 'bin', 'codex.js');
+      if (existsSync(js)) candidates.push({ cmd: process.execPath, pre: [js], probe: js });
+    }
+    for (const d of dirs) candidates.push({ cmd: join(d, 'codex.exe'), pre: [] });
+  } else {
+    for (const d of dirs) candidates.push({ cmd: join(d, 'codex'), pre: [] });
+    for (const c of [
+      '/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex',
+      '/Applications/Codex.app/Contents/Resources/codex',
+      '/opt/homebrew/bin/codex',
+      '/usr/local/bin/codex',
+    ]) candidates.push({ cmd: c, pre: [] });
+  }
   for (const c of candidates) {
-    if (!existsSync(c)) continue;
-    const r = spawnSync(c, ['login', 'status'], { encoding: 'utf8' });
+    if (!existsSync(c.probe || c.cmd)) continue;
+    const r = spawnSync(c.cmd, [...c.pre, 'login', 'status'], { encoding: 'utf8' });
     if (r.status === 0) return c;
   }
   return null;
@@ -389,11 +405,14 @@ if (process.env.CODEX_REVIEW_MODEL) cliArgs.push('-m', process.env.CODEX_REVIEW_
 // Reviews default to "medium" effort: Rhett's Codex config uses xhigh, which burns ChatGPT usage
 // fast. Set CODEX_REVIEW_EFFORT=high or xhigh for a deeper one-off pass.
 cliArgs.push('-c', `model_reasoning_effort="${process.env.CODEX_REVIEW_EFFORT || 'medium'}"`);
+// Codex's default "elevated" Windows sandbox runs commands as a separate Windows user that can't
+// read checkouts under the user's profile, so it reviews blind. The unelevated sandbox reads them.
+if (process.platform === 'win32') cliArgs.push('-c', `windows.sandbox="${process.env.CODEX_REVIEW_WIN_SANDBOX || 'unelevated'}"`);
 cliArgs.push('-');
 
 console.log(`Codex review round ${round}/${MAX_ROUNDS}: ${files.length} file(s) changed since ${base.slice(0, 10)}. This can take several minutes...`);
 const started = Date.now();
-const r = spawnSync(codex, cliArgs, { input: prompt, encoding: 'utf8', timeout: TIMEOUT_MS, maxBuffer: BUF });
+const r = spawnSync(codex.cmd, [...codex.pre, ...cliArgs], { input: prompt, encoding: 'utf8', timeout: TIMEOUT_MS, maxBuffer: BUF });
 const secs = Math.round((Date.now() - started) / 1000);
 writeFileSync(logPath, (r.stdout || '') + '\n' + (r.stderr || ''));
 

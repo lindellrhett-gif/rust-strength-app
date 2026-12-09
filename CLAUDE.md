@@ -30,6 +30,9 @@ changes made during the session count, so Rhett's own uncommitted work is not pi
 `node scripts/codex-review.mjs status` shows what would be reviewed. Env overrides:
 `CODEX_REVIEW_EFFORT` (default medium), `CODEX_REVIEW_MAX_ROUNDS` (2), `CODEX_REVIEW_MIN_LINES` (15).
 
+On a Windows PC, run `scripts/setup-codex-windows.ps1` once (installs Git, Node and the Codex CLI,
+clones the repo, signs in to Codex, keeps the PC awake). The script finds npm's Codex on Windows itself.
+
 ### Cloud threads and pull requests
 
 Cloud containers have no Codex login. Do steps 1 and 2 there as usual (the script still runs the
