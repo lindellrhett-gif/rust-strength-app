@@ -152,12 +152,17 @@ export const LEGAL = {
   // 1.8.1: photos are US-only for now, and each photo keeps the internet
   // address it was sent from (for abuse reports). A patch: it sharpens what
   // 1.8.0 already described, before photos ship.
-  version: '1.8.1',
+  // 1.9.0: free Pro months for inviting friends (migration 0056, app 1.4.0).
+  // The rules in the Terms (who counts, the 1/4/9/+5 ladder, 6 a year, fair
+  // use) and, in the Privacy Policy, the link between inviter and invited and
+  // the months granted through RevenueCat. A minor bump: new terms, so
+  // everyone accepts again.
+  version: '1.9.0',
 
   /** Last substantive edit to the documents. */
-  lastUpdated: 'December 8, 2026',
+  lastUpdated: 'December 9, 2026',
   /** The same date, as the French translations write it. A test keeps the two in step. */
-  lastUpdatedFr: '8 décembre 2026',
+  lastUpdatedFr: '9 décembre 2026',
 
   /** Where the app is offered. Drives which privacy laws the documents address. */
   region: 'United States, New Zealand, Australia, Canada, the United Kingdom and the European Economic Area',
