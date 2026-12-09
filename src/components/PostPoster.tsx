@@ -187,7 +187,8 @@ export function PostPoster({
         </View>
       )}
 
-      <View style={[styles.top, half, photo && eyebrow ? styles.scrim : null]}>
+      <View style={[styles.top, half, photo && eyebrow ? styles.hugText : null]}>
+        {photo && eyebrow ? <View style={styles.backing} pointerEvents="none" /> : null}
         {eyebrow ? (
           <>
             {tone === 'record' ? <Ionicons name="trophy" size={16} color={ink} style={photo ? styles.onPhoto : undefined} /> : null}
@@ -198,7 +199,8 @@ export function PostPoster({
         ) : null}
       </View>
 
-      <View style={[styles.bottom, half, photo ? styles.scrim : null]}>
+      <View style={[styles.bottom, half, photo ? styles.hugText : null]}>
+        {photo ? <View style={styles.backing} pointerEvents="none" /> : null}
         <Text style={[styles.title, photo && styles.onPhoto]} numberOfLines={1} maxFontSizeMultiplier={POSTER_TEXT_SCALE}>
           {title}
         </Text>
@@ -263,7 +265,8 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     gap: 6,
   },
-  chipsLow: { justifyContent: 'flex-end' },
+  // Drawn above the words' backings, which can reach under a long chip.
+  chipsLow: { justifyContent: 'flex-end', zIndex: 1 },
   chip: {
     maxWidth: '100%',
     paddingHorizontal: 10,
@@ -282,13 +285,17 @@ const styles = StyleSheet.create({
   detail: { color: colors.posterTitle, fontSize: 13, fontWeight: '600' },
   // On a photo each block of words has its own dark backing, so it stays
   // readable wherever it lands on the photo, whatever the poster's height
-  // or the text size.
-  scrim: {
-    alignSelf: 'flex-start',
+  // or the text size. The block hugs its words and the backing reaches out
+  // into the poster's padding, so the words keep all the width they had.
+  hugText: { alignSelf: 'flex-start' },
+  backing: {
+    position: 'absolute',
+    top: -spacing.xs,
+    bottom: -spacing.xs,
+    left: -spacing.sm,
+    right: -spacing.sm,
     backgroundColor: 'rgba(11, 13, 16, 0.6)',
     borderRadius: radius.sm,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
   },
   // A soft shadow under words on a photo, for the bright patches the fade misses.
   onPhoto: {
@@ -298,6 +305,7 @@ const styles = StyleSheet.create({
   },
   burst: {
     ...StyleSheet.absoluteFill,
+    zIndex: 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
