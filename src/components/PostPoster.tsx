@@ -43,8 +43,8 @@ const FIRE = REACTIONS.find((r) => r.id === 'fire')!;
  * outline has already been trimmed on the server.
  *
  * With a workout photo (0055) the photo is the poster's background, in its
- * own shape (photoAspect), and the words sit on it over a dark fade at the
- * top and bottom so they stay readable on a bright photo.
+ * own shape (photoAspect), and the words sit on it on dark backings, over a
+ * dark fade at the top and bottom, so they stay readable on a bright photo.
  *
  * Double-tapping it reacts, when `onDoubleTap` is given. VoiceOver users have
  * the reaction buttons under it, since a double tap there means something else.
@@ -187,7 +187,7 @@ export function PostPoster({
         </View>
       )}
 
-      <View style={[styles.top, half]}>
+      <View style={[styles.top, half, photo && eyebrow ? styles.scrim : null]}>
         {eyebrow ? (
           <>
             {tone === 'record' ? <Ionicons name="trophy" size={16} color={ink} style={photo ? styles.onPhoto : undefined} /> : null}
@@ -198,7 +198,7 @@ export function PostPoster({
         ) : null}
       </View>
 
-      <View style={[styles.bottom, half]}>
+      <View style={[styles.bottom, half, photo ? styles.scrim : null]}>
         <Text style={[styles.title, photo && styles.onPhoto]} numberOfLines={1} maxFontSizeMultiplier={POSTER_TEXT_SCALE}>
           {title}
         </Text>
@@ -280,6 +280,16 @@ const styles = StyleSheet.create({
   hero: { fontSize: 42, fontWeight: '800', lineHeight: 48 },
   details: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.lg, marginTop: 2 },
   detail: { color: colors.posterTitle, fontSize: 13, fontWeight: '600' },
+  // On a photo each block of words has its own dark backing, so it stays
+  // readable wherever it lands on the photo, whatever the poster's height
+  // or the text size.
+  scrim: {
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(11, 13, 16, 0.6)',
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
   // A soft shadow under words on a photo, for the bright patches the fade misses.
   onPhoto: {
     textShadowColor: 'rgba(0, 0, 0, 0.6)',
