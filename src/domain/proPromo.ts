@@ -12,7 +12,7 @@
 import type { ProFeature } from './subscription';
 
 /** Where a banner can show. */
-export type PromoPlace = 'today' | 'summary' | 'feed';
+export type PromoPlace = 'summary' | 'feed';
 
 // --- The store's offer ------------------------------------------------------
 
@@ -131,6 +131,22 @@ export function promoFeatures(list: readonly ProFeature[], photosHere: boolean):
   return list.filter((f) => f.available && (photosHere || f.feature !== 'photos'));
 }
 
+/**
+ * The full list for the Pro page (ProUpsell): `first` (the feature the
+ * person tapped into) leads, the rest keep their order.
+ */
+export function upsellFeatures(list: readonly ProFeature[], photosHere: boolean, first?: string): ProFeature[] {
+  const all = promoFeatures(list, photosHere);
+  const lead = all.filter((f) => f.feature === first);
+  return [...lead, ...all.filter((f) => f.feature !== first)];
+}
+
+/** The Pro page's button: "Try one month free" while the store offers the trial. */
+export function upsellButtonLabel(offer: TrialOffer | null): string {
+  if (!offer?.free) return 'See plans';
+  return `Try ${offer.free.replace(/^1 /, 'one ')} free`;
+}
+
 /** How a feature reads inside a sentence. */
 const IN_A_SENTENCE: Partial<Record<string, string>> = {
   nutrition: 'the food diary',
@@ -162,7 +178,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * stays until dismissed), and not again for `quietDays` after "Not now".
  */
 export const PROMO_PACE: Record<PromoPlace, { everyDays: number; quietDays: number }> = {
-  today: { everyDays: 0, quietDays: 14 },
   summary: { everyDays: 7, quietDays: 30 },
   feed: { everyDays: 1, quietDays: 30 },
 };

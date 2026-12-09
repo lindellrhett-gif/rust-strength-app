@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components';
@@ -36,9 +36,10 @@ export default function ScanScreen() {
   if (!hasFeature('nutrition', access)) {
     return (
       <SafeAreaView style={styles.safe}>
-        <View style={styles.padded}>
+        {/* Scrolls, so the Pro page's buttons stay reachable on a short screen or with large text. */}
+        <ScrollView contentContainerStyle={styles.padded}>
           <NutritionLocked />
-        </View>
+        </ScrollView>
       </SafeAreaView>
     );
   }

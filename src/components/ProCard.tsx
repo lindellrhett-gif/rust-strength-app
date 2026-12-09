@@ -37,8 +37,6 @@ export function ProCard({ onOpenCustomerCenter }: { onOpenCustomerCenter?: () =>
   const status = useProStatus();
   const paywall = useShowPaywall();
   const customerCenter = useCustomerCenter();
-  const restore = useRestorePurchases();
-  const redeem = useRedeemCode();
   const pro = status.data;
   const offer = useTrialOffer(pro != null && !pro.active);
   const finePrint = pro && !pro.active ? promoFinePrint(offer.data ?? null) : null;
@@ -77,36 +75,50 @@ export function ProCard({ onOpenCustomerCenter }: { onOpenCustomerCenter?: () =>
           loading={paywall.isPending}
         />
       )}
-      <View style={styles.row}>
+      <ProLinks redeem={!!pro && !pro.active} />
+    </Card>
+  );
+}
+
+/**
+ * Restore purchases, and Redeem code for someone without Pro: under the
+ * Pro buttons on Profile and on the Pro page.
+ */
+export function ProLinks({ redeem: showRedeem }: { redeem: boolean }) {
+  const restore = useRestorePurchases();
+  const redeem = useRedeemCode();
+  const fail = (title: string) => (e: unknown) =>
+    Alert.alert(title, e instanceof Error ? e.message : 'Please try again.');
+  return (
+    <View style={styles.row}>
+      <Pressable
+        onPress={() =>
+          restore.mutate(undefined, {
+            onSuccess: (s) =>
+              Alert.alert(
+                s.active ? 'Purchases restored' : 'Nothing to restore',
+                s.active ? undefined : `No Rust Strength Pro purchase was found for this ${storeWording(Platform.OS).account}.`,
+              ),
+            onError: fail('Couldn’t restore purchases'),
+          })
+        }
+        disabled={restore.isPending}
+        accessibilityRole="button"
+        hitSlop={8}
+      >
+        <Text style={styles.link}>{restore.isPending ? 'Restoring…' : 'Restore purchases'}</Text>
+      </Pressable>
+      {showRedeem ? (
         <Pressable
-          onPress={() =>
-            restore.mutate(undefined, {
-              onSuccess: (s) =>
-                Alert.alert(
-                  s.active ? 'Purchases restored' : 'Nothing to restore',
-                  s.active ? undefined : `No Rust Strength Pro purchase was found for this ${storeWording(Platform.OS).account}.`,
-                ),
-              onError: fail('Couldn’t restore purchases'),
-            })
-          }
-          disabled={restore.isPending}
+          onPress={() => redeem.mutate(undefined, { onError: fail('Couldn’t open the code sheet') })}
+          disabled={redeem.isPending}
           accessibilityRole="button"
           hitSlop={8}
         >
-          <Text style={styles.link}>{restore.isPending ? 'Restoring…' : 'Restore purchases'}</Text>
+          <Text style={styles.link}>Redeem code</Text>
         </Pressable>
-        {pro && !pro.active ? (
-          <Pressable
-            onPress={() => redeem.mutate(undefined, { onError: fail('Couldn’t open the code sheet') })}
-            disabled={redeem.isPending}
-            accessibilityRole="button"
-            hitSlop={8}
-          >
-            <Text style={styles.link}>Redeem code</Text>
-          </Pressable>
-        ) : null}
-      </View>
-    </Card>
+      ) : null}
+    </View>
   );
 }
 

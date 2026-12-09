@@ -16,10 +16,10 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 
 describe('promo history', () => {
   it('keeps both notes when two banners write at once', async () => {
-    await Promise.all([notePromoShown('feed', 100), notePromoDismissed('summary', 200), notePromoShown('today', 300)]);
+    await Promise.all([notePromoShown('feed', 100), notePromoDismissed('summary', 200), notePromoShown('summary', 300)]);
     const h = await readPromoHistory();
     expect(h.shown.feed).toBe(100);
     expect(h.dismissed.summary).toBe(200);
-    expect(h.shown.today).toBe(300);
+    expect(h.shown.summary).toBe(300);
   });
 });
