@@ -94,6 +94,8 @@ await asUser(db, ann, async () => {
   }
   const runErr = await errorOf(() => db.query(`select * from rpc_referral_run()`));
   check('and only the server runs the rewards', runErr != null && /permission denied/.test(runErr), runErr);
+  const cronErr = await errorOf(() => db.query(`select rpc_referral_cron_ok($1)`, ['x'.repeat(40)]));
+  check('nor can anyone else test guesses at the cron secret', cronErr != null && /permission denied/.test(cronErr), cronErr);
 });
 await asUser(db, rhett, async () => {
   const { rows } = await db.query(`select * from referrals`);

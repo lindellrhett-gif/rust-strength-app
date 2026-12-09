@@ -18,8 +18,11 @@
  * Run on a schedule (Supabase dashboard > Integrations > Cron, hourly), as a
  * POST with the header `x-referral-secret: <REFERRAL_CRON_SECRET>`.
  *
- * Secrets: REFERRAL_CRON_SECRET (any long random string, also put in the
- * cron job), REVENUECAT_SECRET_API_KEY (the same one the webhook uses).
+ * The secret lives in the vault as 'referral_cron_secret', where the cron
+ * job reads it; the function checks the header against it through
+ * rpc_referral_cron_ok (migration 0057). A REFERRAL_CRON_SECRET function
+ * secret, if set, is used instead. Also needs REVENUECAT_SECRET_API_KEY (the
+ * same one the webhook uses).
  * SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
  * Deploy without JWT verification, since the secret is the check:
  *   supabase functions deploy referral-rewards --no-verify-jwt
@@ -49,6 +52,14 @@ interface Stale {
   reward_id: string;
   user_id: string;
   ends_at: string;
+}
+
+/** Whether the cron job's header is the secret: the function secret if set, else the vault's. */
+async function cronSecretOk(given: string): Promise<boolean> {
+  if (CRON_SECRET) return sameSecret(given, CRON_SECRET);
+  if (!given) return false;
+  const { data, error } = await admin.rpc('rpc_referral_cron_ok', { p_secret: given });
+  return !error && data === true;
 }
 
 /** RevenueCat's view of this person, or null if it couldn't be read. */
@@ -96,8 +107,8 @@ async function mirror(userId: string, data: V1Subscriber) {
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return reply(405, { error: 'Method not allowed' });
-  if (!CRON_SECRET || !REVENUECAT_SECRET) return reply(500, { error: 'Not configured' });
-  if (!sameSecret(req.headers.get('x-referral-secret') ?? '', CRON_SECRET)) return reply(401, { error: 'Unauthorized' });
+  if (!REVENUECAT_SECRET) return reply(500, { error: 'Not configured' });
+  if (!(await cronSecretOk(req.headers.get('x-referral-secret') ?? ''))) return reply(401, { error: 'Unauthorized' });
 
   let granted = 0;
   let failed = 0;
