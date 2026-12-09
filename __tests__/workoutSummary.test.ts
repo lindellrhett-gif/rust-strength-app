@@ -5,6 +5,8 @@ import {
   setsByMuscle,
   summarizeSession,
   summaryHeadline,
+  topSetOf,
+  topSets,
   type SessionSet,
   type SummaryExerciseRow,
 } from '@/domain/workoutSummary';
@@ -35,6 +37,63 @@ describe('session helpers', () => {
 
   it('keeps the longest hold per exercise', () => {
     expect(longestHolds(sets)).toEqual({ plank: 75 });
+  });
+
+  it('keeps the top sets per exercise, each with its own reps', () => {
+    const set = (exercise_id: string, weight: number, reps: number, e1rm: number, is_warmup = false): SessionSet => ({
+      exercise_id,
+      is_warmup,
+      weight,
+      reps,
+      e1rm,
+      duration_seconds: null,
+    });
+    const top = topSets([
+      set('bench', 245, 6, 294),
+      set('bench', 290, 1, 290),
+      set('bench', 300, 1, 300, true),
+      set('pushup', 0, 12, 0),
+      set('pushup', 0, 20, 0),
+      ...sets.filter((s) => s.exercise_id === 'plank'),
+    ]);
+    expect(top).toEqual({
+      bench: { heaviest: { weight: 290, reps: 1 }, bestE1rm: { weight: 245, reps: 6 }, e1rm: 294 },
+      pushup: { heaviest: { weight: 0, reps: 20 }, bestE1rm: { weight: 0, reps: 12 }, e1rm: 0 },
+    });
+    // At the same weight, the set with more reps is the heaviest.
+    expect(topSets(sets).bench.heaviest).toEqual({ weight: 185, reps: 5 });
+  });
+
+  it('shows the set behind an e1RM record, else the heaviest', () => {
+    const top = {
+      bench: { heaviest: { weight: 290, reps: 1 }, bestE1rm: { weight: 245, reps: 6 }, e1rm: 294 },
+    };
+    const bench = (over: Partial<SummaryExerciseRow>) =>
+      row({ exerciseId: 'bench', bestWeight: 290, bestReps: 6, bestE1rm: 294, ...over });
+    expect(topSetOf(top, bench({ isWeightPr: true }))).toEqual({ weight: 290, reps: 1 });
+    expect(topSetOf(top, bench({}))).toEqual({ weight: 290, reps: 1 });
+    expect(topSetOf(top, bench({ isE1rmPr: true }))).toEqual({ weight: 245, reps: 6 });
+    // A weight record wins over an e1RM one, as in extractRecords.
+    expect(topSetOf(top, bench({ isWeightPr: true, isE1rmPr: true }))).toEqual({ weight: 290, reps: 1 });
+  });
+
+  it('shows only the weight when no logged set backs the reps', () => {
+    const top = {
+      bench: { heaviest: { weight: 275, reps: 1 }, bestE1rm: { weight: 275, reps: 1 }, e1rm: 275 },
+    };
+    // The server's row is newer than the cached sets (an edit from 275 to 290).
+    expect(topSetOf(top, row({ exerciseId: 'bench', bestWeight: 290, bestReps: 6 }))).toEqual({
+      weight: 290,
+      reps: null,
+    });
+    expect(topSetOf(top, row({ exerciseId: 'bench', bestWeight: 290, bestE1rm: 300, isE1rmPr: true }))).toEqual({
+      weight: 290,
+      reps: null,
+    });
+    // No sets at all.
+    expect(topSetOf({}, row({ exerciseId: 'row', bestWeight: 135, bestReps: 8 }))).toEqual({ weight: 135, reps: null });
+    // Bodyweight: every set was at 0, so the most reps is a real set.
+    expect(topSetOf({}, row({ exerciseId: 'pushup', bestWeight: 0, bestReps: 20 }))).toEqual({ weight: 0, reps: 20 });
   });
 
   it('counts working sets per muscle group, skipping unknown exercises', () => {

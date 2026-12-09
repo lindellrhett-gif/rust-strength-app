@@ -18,7 +18,7 @@ import { useSaveWorkoutAsTemplate } from '@/data/templates';
 import { useWorkout, useWorkoutSummary } from '@/data/workouts';
 import { formatDurationShort } from '@/domain/duration';
 import { formatHold } from '@/domain/loadType';
-import { longestHolds, summarizeSession, summaryHeadline } from '@/domain/workoutSummary';
+import { longestHolds, summarizeSession, summaryHeadline, topSetOf, topSets } from '@/domain/workoutSummary';
 import { sessionXp } from '@/domain/xp';
 import { compact, trimWeight } from '@/lib/format';
 import { useHardwareBack } from '@/lib/hardwareBack';
@@ -46,6 +46,8 @@ export default function WorkoutSummaryScreen() {
 
   // Timed exercises show their longest hold instead of "0 lb × 1".
   const longestHold = useMemo(() => longestHolds(sets.data ?? []), [sets.data]);
+  // Weight and reps of the same set; the server's bests are per column.
+  const topSet = useMemo(() => topSets(sets.data ?? []), [sets.data]);
   /**
    * The level being celebrated, captured once. Holding it in state matters:
    * writing `level_seen` makes the "is this new?" test false again, and without
@@ -105,7 +107,7 @@ export default function WorkoutSummaryScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [celebrating]);
 
-  if (workout.isLoading || rows.isLoading) return <LoadingView />;
+  if (workout.isLoading || rows.isLoading || sets.isLoading) return <LoadingView />;
 
   const done = () => router.replace('/(tabs)');
 
@@ -199,24 +201,29 @@ export default function WorkoutSummaryScreen() {
           {summary.exercises.length === 0 ? (
             <Text style={text.bodyMuted}>No working sets were logged in this session.</Text>
           ) : (
-            summary.exercises.map((e) => (
-              <View key={e.exerciseId} style={styles.exRow}>
-                <View style={styles.exMain}>
-                  <Text style={text.body}>{e.exerciseName}</Text>
-                  <Text style={text.caption}>
-                    {e.workingSets} set{e.workingSets === 1 ? '' : 's'} · top{' '}
-                    {longestHold[e.exerciseId] != null
-                      ? `${formatHold(longestHold[e.exerciseId])} hold`
-                      : `${trimWeight(e.bestWeight)} ${unit} × ${e.bestReps}`}
-                  </Text>
+            summary.exercises.map((e) => {
+              const top = topSetOf(topSet, e);
+              return (
+                <View key={e.exerciseId} style={styles.exRow}>
+                  <View style={styles.exMain}>
+                    <Text style={text.body}>{e.exerciseName}</Text>
+                    <Text style={text.caption}>
+                      {e.workingSets} set{e.workingSets === 1 ? '' : 's'} · top{' '}
+                      {longestHold[e.exerciseId] != null
+                        ? `${formatHold(longestHold[e.exerciseId])} hold`
+                        : top.weight === 0
+                          ? `${top.reps} reps`
+                          : `${trimWeight(top.weight)} ${unit}${top.reps == null ? '' : ` × ${top.reps}`}`}
+                    </Text>
+                  </View>
+                  {e.volume > 0 ? (
+                    <Text style={text.caption}>
+                      {compact(e.volume)} {unit}
+                    </Text>
+                  ) : null}
                 </View>
-                {e.volume > 0 ? (
-                  <Text style={text.caption}>
-                    {compact(e.volume)} {unit}
-                  </Text>
-                ) : null}
-              </View>
-            ))
+              );
+            })
           )}
         </Card>
       </ScrollView>
