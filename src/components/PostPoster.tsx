@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { Image } from 'expo-image';
 import { useRef, useState } from 'react';
 import {
   Animated,
@@ -8,12 +9,13 @@ import {
   View,
   type LayoutChangeEvent,
 } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import { GlyphIcon } from './TrophyIcon';
 import type { TrophyGlyph } from '@/domain/achievements';
 import { REACTIONS, type FeedPost, type PosterTone } from '@/domain/feed';
 import { outlinePath } from '@/domain/running/display';
+import { photoAspect, type FeedPhoto } from '@/domain/workoutPhoto';
 import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/typography';
 
@@ -29,23 +31,41 @@ export const POSTER_TONE: Record<PosterTone, { background: string; ink: string; 
 export const POSTER_TEXT_SCALE = 1.3;
 
 const DOUBLE_TAP_MS = 300;
+/** The poster's own shape, width over height. A wider photo is cropped to it, so the words still fit. */
+const POSTER_ASPECT = 1.45;
 const ROUTE_SHARE = 0.62;
 
 const FIRE = REACTIONS.find((r) => r.id === 'fire')!;
 
 /**
  * The big graphic at the heart of a post, made from the session's own summary.
- * No photos: nothing here goes beyond what friends could already see, and a
- * shared run's outline has already been trimmed on the server.
+ * Nothing here goes beyond what friends could already see, and a shared run's
+ * outline has already been trimmed on the server.
+ *
+ * With a workout photo (0055) the photo is the poster's background, in its
+ * own shape (photoAspect), and the words sit on it over a dark fade at the
+ * top and bottom so they stay readable on a bright photo.
  *
  * Double-tapping it reacts, when `onDoubleTap` is given. VoiceOver users have
  * the reaction buttons under it, since a double tap there means something else.
  *
  * A lifting session's exercises sit as chips down the right-hand side, with
  * the numbers kept to the left half. The chips are a dark wash over whatever
- * is behind them, so they also read over a photo when posts get one.
+ * is behind them, so they also read over a photo.
  */
-export function PostPoster({ post, onDoubleTap }: { post: FeedPost; onDoubleTap?: () => void }) {
+export function PostPoster({
+  post,
+  onDoubleTap,
+  photo,
+  photoLabel,
+}: {
+  post: FeedPost;
+  onDoubleTap?: () => void;
+  /** The workout's photo, already cleared to show here (FeedCard). */
+  photo?: FeedPhoto | null;
+  /** What the photo is, for screen readers: "Sam's workout photo". */
+  photoLabel?: string;
+}) {
   const { tone, eyebrow, title, hero, details } = post.poster;
   const { background, ink, glyph } = POSTER_TONE[tone];
 
@@ -57,6 +77,9 @@ export function PostPoster({ post, onDoubleTap }: { post: FeedPost; onDoubleTap?
 
   const route =
     post.route && box ? outlinePath(post.route, box.width, box.height * ROUTE_SHARE, 24) : null;
+
+  // Unique per poster: on web every card's gradient shares one page.
+  const fadeId = `photoFade-${post.key.replace(/[^A-Za-z0-9_-]/g, '')}`;
 
   const lastTap = useRef(0);
   const [burst] = useState(() => new Animated.Value(0));
@@ -79,6 +102,7 @@ export function PostPoster({ post, onDoubleTap }: { post: FeedPost; onDoubleTap?
   const half = chips.length > 0 ? styles.leftHalf : null;
 
   const label = [
+    photo ? photoLabel : null,
     eyebrow,
     title,
     hero,
@@ -93,10 +117,39 @@ export function PostPoster({ post, onDoubleTap }: { post: FeedPost; onDoubleTap?
     <Pressable
       onPress={onPress}
       onLayout={onLayout}
-      style={[styles.poster, { backgroundColor: background }]}
+      style={[
+        styles.poster,
+        { backgroundColor: background },
+        photo ? { aspectRatio: Math.min(POSTER_ASPECT, photoAspect(photo.width, photo.height)) } : null,
+      ]}
       accessibilityRole="image"
       accessibilityLabel={label}
     >
+      {photo ? (
+        <View style={StyleSheet.absoluteFill} pointerEvents="none">
+          <Image
+            // Links change each time the feed loads; the file's path doesn't.
+            source={{ uri: photo.url, cacheKey: photo.path }}
+            recyclingKey={post.key}
+            style={StyleSheet.absoluteFill}
+            contentFit="cover"
+            transition={150}
+            accessible={false}
+          />
+          <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+            <Defs>
+              <LinearGradient id={fadeId} x1="0" y1="0" x2="0" y2="1">
+                <Stop offset="0" stopColor="#000" stopOpacity={0.55} />
+                <Stop offset="0.28" stopColor="#000" stopOpacity={0} />
+                <Stop offset="0.45" stopColor="#000" stopOpacity={0} />
+                <Stop offset="1" stopColor="#000" stopOpacity={0.8} />
+              </LinearGradient>
+            </Defs>
+            <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${fadeId})`} />
+          </Svg>
+        </View>
+      ) : null}
+
       {route ? (
         <View style={styles.route} pointerEvents="none">
           <Svg width={box!.width} height={box!.height * ROUTE_SHARE}>
@@ -111,7 +164,8 @@ export function PostPoster({ post, onDoubleTap }: { post: FeedPost; onDoubleTap?
           </Svg>
         </View>
       ) : chips.length > 0 ? (
-        <View style={styles.chips} pointerEvents="none">
+        // On a photo the chips sit low, over the fade, leaving its middle clear.
+        <View style={[styles.chips, photo && styles.chipsLow]} pointerEvents="none">
           {chips.map((name, i) => (
             <View key={`${i}-${name}`} style={[styles.chip, { borderColor: `${ink}59` }]}>
               <Text style={styles.chipText} numberOfLines={1} maxFontSizeMultiplier={POSTER_TEXT_SCALE}>
@@ -127,7 +181,7 @@ export function PostPoster({ post, onDoubleTap }: { post: FeedPost; onDoubleTap?
             </View>
           ) : null}
         </View>
-      ) : (
+      ) : photo ? null : (
         <View style={styles.watermark} pointerEvents="none">
           <GlyphIcon glyph={glyph} color={`${ink}40`} size={72} />
         </View>
@@ -136,8 +190,8 @@ export function PostPoster({ post, onDoubleTap }: { post: FeedPost; onDoubleTap?
       <View style={[styles.top, half]}>
         {eyebrow ? (
           <>
-            {tone === 'record' ? <Ionicons name="trophy" size={16} color={ink} /> : null}
-            <Text style={[styles.eyebrow, { color: ink }]} numberOfLines={1} maxFontSizeMultiplier={POSTER_TEXT_SCALE}>
+            {tone === 'record' ? <Ionicons name="trophy" size={16} color={ink} style={photo ? styles.onPhoto : undefined} /> : null}
+            <Text style={[styles.eyebrow, { color: ink }, photo && styles.onPhoto]} numberOfLines={1} maxFontSizeMultiplier={POSTER_TEXT_SCALE}>
               {eyebrow}
             </Text>
           </>
@@ -145,11 +199,11 @@ export function PostPoster({ post, onDoubleTap }: { post: FeedPost; onDoubleTap?
       </View>
 
       <View style={[styles.bottom, half]}>
-        <Text style={styles.title} numberOfLines={1} maxFontSizeMultiplier={POSTER_TEXT_SCALE}>
+        <Text style={[styles.title, photo && styles.onPhoto]} numberOfLines={1} maxFontSizeMultiplier={POSTER_TEXT_SCALE}>
           {title}
         </Text>
         <Text
-          style={[styles.hero, { color: ink }]}
+          style={[styles.hero, { color: ink }, photo && styles.onPhoto]}
           numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={0.6}
@@ -160,7 +214,7 @@ export function PostPoster({ post, onDoubleTap }: { post: FeedPost; onDoubleTap?
         {details.length > 0 ? (
           <View style={styles.details}>
             {details.map((d) => (
-              <Text key={d} style={styles.detail} numberOfLines={1} maxFontSizeMultiplier={POSTER_TEXT_SCALE}>
+              <Text key={d} style={[styles.detail, photo && styles.onPhoto]} numberOfLines={1} maxFontSizeMultiplier={POSTER_TEXT_SCALE}>
                 {d}
               </Text>
             ))}
@@ -189,7 +243,7 @@ export function PostPoster({ post, onDoubleTap }: { post: FeedPost; onDoubleTap?
 const styles = StyleSheet.create({
   poster: {
     width: '100%',
-    aspectRatio: 1.45,
+    aspectRatio: POSTER_ASPECT,
     padding: spacing.lg,
     justifyContent: 'space-between',
     overflow: 'hidden',
@@ -209,6 +263,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     gap: 6,
   },
+  chipsLow: { justifyContent: 'flex-end' },
   chip: {
     maxWidth: '100%',
     paddingHorizontal: 10,
@@ -225,6 +280,12 @@ const styles = StyleSheet.create({
   hero: { fontSize: 42, fontWeight: '800', lineHeight: 48 },
   details: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.lg, marginTop: 2 },
   detail: { color: colors.posterTitle, fontSize: 13, fontWeight: '600' },
+  // A soft shadow under words on a photo, for the bright patches the fade misses.
+  onPhoto: {
+    textShadowColor: 'rgba(0, 0, 0, 0.6)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 6,
+  },
   burst: {
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
