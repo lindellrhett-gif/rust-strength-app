@@ -4,8 +4,8 @@
 -- friend named them and the date each counted. The naming date matches the
 -- friend request it sends, so the dates could tell the inviter which friend
 -- counted, which the app and the Privacy Policy (legal 1.9.0) say they never
--- learn. The inviter's export now gives counts only; their own rewards and
--- who they said invited them stay as they were.
+-- learn. The inviter's export now gives how many friends counted, and no
+-- more; their own rewards and who they said invited them stay as they were.
 
 create or replace function rpc_export_my_data()
 returns jsonb
@@ -28,9 +28,8 @@ begin
                      from referrals rf left join profiles p on p.user_id = rf.referrer_id
                      where rf.invitee_id = uid),
       -- Friends who named you: counts only, as the app shows.
-      'invited', (select jsonb_build_object('named_you', count(*),
-                                            'counted', count(*) filter (where rf.qualified_at is not null))
-                  from referrals rf where rf.referrer_id = uid),
+      'invited', (select jsonb_build_object('counted', count(*))
+                  from referrals rf where rf.referrer_id = uid and rf.qualified_at is not null),
       'rewards', (select coalesce(jsonb_agg(to_jsonb(rw) - 'user_id' - 'claimed_at' - 'attempts' - 'retry_at' order by rw.rung), '[]'::jsonb)
                   from referral_rewards rw where rw.user_id = uid)
     )

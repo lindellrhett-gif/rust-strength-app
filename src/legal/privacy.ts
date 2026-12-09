@@ -179,7 +179,7 @@ We use **no** advertising, crash-reporting or tracking services, and no analytic
 
 ## 7. How long we keep it
 
-We keep your data while your account exists. When you delete your account, your data is deleted immediately and permanently, except for workout photo files as described below — see Section 8. The offline copy on your phone is cleared at the same time, and deleting the app removes it too. Backups and server logs held by our provider may persist for a short period afterwards under that provider's retention schedule.
+We keep your data while your account exists. When you delete your account, your data is deleted immediately and permanently, except for workout photo files as described below and the referral link described in Section 8, which stays without your account — see Section 8. The offline copy on your phone is cleared at the same time, and deleting the app removes it too. Backups and server logs held by our provider may persist for a short period afterwards under that provider's retention schedule.
 
 Your chat with the AI coach, its notes and check-ins stay until you delete them, turn the coach off, or delete your account. The record of each coach answer, used for the message limits, stays while your account exists. ${anthropicRetentionSentence()}
 
