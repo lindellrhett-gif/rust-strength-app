@@ -10,8 +10,12 @@ param(
 $ErrorActionPreference = 'Continue'
 
 function Step($msg) { Write-Host "`n== $msg" -ForegroundColor Cyan }
+# Add directories that installers registered, keeping this shell's own PATH (portable Git, nvm) first.
 function Refresh-Path {
-  $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+  $have = @($env:Path -split ';' | Where-Object { $_ })
+  $registered = @(([Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' +
+    [Environment]::GetEnvironmentVariable('Path', 'User')) -split ';' | Where-Object { $_ })
+  $env:Path = (@($have) + @($registered | Where-Object { $have -notcontains $_ })) -join ';'
 }
 function Have($cmd) { [bool](Get-Command $cmd -ErrorAction SilentlyContinue) }
 
@@ -29,6 +33,13 @@ Step 'Codex CLI'
 npm install -g @openai/codex@latest
 if ($LASTEXITCODE -ne 0) { throw 'npm could not install @openai/codex' }
 Refresh-Path
+# Run Codex through npm's launcher by full path, so a global prefix that isn't on PATH still works.
+$npmPrefix = npm prefix -g
+if ($LASTEXITCODE -ne 0 -or -not $npmPrefix) { throw 'npm prefix -g failed' }
+$npmPrefix = "$npmPrefix".Trim()
+$codexJs = Join-Path $npmPrefix 'node_modules\@openai\codex\bin\codex.js'
+if (-not (Test-Path $codexJs)) { throw "Codex launcher not found at $codexJs" }
+function Invoke-Codex { & node $codexJs @args }
 
 Step "Clone rust-strength-app into $RepoDir"
 if (Test-Path (Join-Path $RepoDir '.git')) {
@@ -44,6 +55,16 @@ if (Test-Path (Join-Path $RepoDir '.git')) {
 git -C $RepoDir config user.name 'Rhett Lindell'
 git -C $RepoDir config user.email 'lindellrhett@gmail.com'
 
+Step 'Project dependencies'
+if (Test-Path (Join-Path $RepoDir 'node_modules')) { Write-Host 'node_modules already installed' }
+else {
+  Push-Location $RepoDir
+  npm ci
+  $ciExit = $LASTEXITCODE
+  Pop-Location
+  if ($ciExit -ne 0) { throw 'npm ci failed' }
+}
+
 Step 'Keep the PC awake on power'
 powercfg /change standby-timeout-ac 0
 powercfg /change hibernate-timeout-ac 0
@@ -53,13 +74,14 @@ powercfg /setactive SCHEME_CURRENT
 Write-Host 'Sleep and hibernate are off while plugged in; lid close does nothing on AC power.'
 
 Step 'Codex sign-in'
-codex login status *> $null
+Invoke-Codex login status *> $null
 if ($LASTEXITCODE -eq 0) { Write-Host 'Codex is already signed in' }
 else {
   Write-Host 'A browser window opens: sign in with your ChatGPT account.'
-  codex login
+  Write-Host "(Not at this PC? Press Ctrl+C and run: node `"$codexJs`" login --device-auth)"
+  Invoke-Codex login
 }
-codex login status
+Invoke-Codex login status
 if ($LASTEXITCODE -ne 0) { throw 'Codex is not signed in' }
 
 Write-Host "`nDone. Next: in the Claude app, add $RepoDir as a Remote Control folder." -ForegroundColor Green
