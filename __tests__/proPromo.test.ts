@@ -8,6 +8,8 @@ import {
   promoHeadline,
   shouldShowPromo,
   trialOffer,
+  upsellButtonLabel,
+  upsellFeatures,
   type PromoPackageLike,
 } from '../src/domain/proPromo';
 import { PRO_FEATURE_LIST } from '../src/domain/subscription';
@@ -106,6 +108,22 @@ describe('banner wording', () => {
     expect(list).toEqual(expect.arrayContaining(['nutrition', 'coach']));
   });
 
+  it('puts the feature you tapped into first on the Pro page, and lists all the rest', () => {
+    const coachFirst = upsellFeatures(PRO_FEATURE_LIST, true, 'coach').map((f) => f.feature);
+    expect(coachFirst[0]).toBe('coach');
+    expect(coachFirst).toEqual(expect.arrayContaining(['nutrition', 'coach', 'photos']));
+    expect(upsellFeatures(PRO_FEATURE_LIST, true, 'nutrition')[0].feature).toBe('nutrition');
+    expect(upsellFeatures(PRO_FEATURE_LIST, false, 'coach').map((f) => f.feature)).not.toContain('photos');
+    expect(upsellFeatures(PRO_FEATURE_LIST, true).length).toBe(promoFeatures(PRO_FEATURE_LIST, true).length);
+  });
+
+  it('offers the trial on the Pro page button while the store does', () => {
+    expect(upsellButtonLabel({ free: '1 month', price: '$4.99', per: 'month' })).toBe('Try one month free');
+    expect(upsellButtonLabel({ free: '2 weeks', price: '$4.99', per: 'month' })).toBe('Try 2 weeks free');
+    expect(upsellButtonLabel({ free: null, price: '$4.99', per: 'month' })).toBe('See plans');
+    expect(upsellButtonLabel(null)).toBe('See plans');
+  });
+
   it('reads the list as a sentence', () => {
     const f = (feature: string, title: string) => ({ feature, title, detail: '', available: true }) as never;
     expect(promoFeatureLine([f('nutrition', 'Food diary')])).toBe('the food diary');
@@ -121,13 +139,7 @@ describe('shouldShowPromo', () => {
   const now = 100 * DAY;
 
   it('shows each place the first time', () => {
-    for (const place of ['today', 'summary', 'feed'] as const) expect(shouldShowPromo(place, NO_PROMO_HISTORY, now)).toBe(true);
-  });
-
-  it('keeps Today until dismissed, then quiet for 14 days', () => {
-    expect(shouldShowPromo('today', { shown: { today: now - 1000 }, dismissed: {} }, now)).toBe(true);
-    expect(shouldShowPromo('today', { shown: {}, dismissed: { today: now - 13 * DAY } }, now)).toBe(false);
-    expect(shouldShowPromo('today', { shown: {}, dismissed: { today: now - 14 * DAY } }, now)).toBe(true);
+    for (const place of ['summary', 'feed'] as const) expect(shouldShowPromo(place, NO_PROMO_HISTORY, now)).toBe(true);
   });
 
   it('shows after a workout at most once a week', () => {
@@ -142,18 +154,18 @@ describe('shouldShowPromo', () => {
   });
 
   it('counts a time in the future as just now', () => {
-    expect(shouldShowPromo('today', { shown: {}, dismissed: { today: now + 5 * DAY } }, now)).toBe(false);
+    expect(shouldShowPromo('feed', { shown: {}, dismissed: { feed: now + 5 * DAY } }, now)).toBe(false);
   });
 
   it('keeps places apart', () => {
-    expect(shouldShowPromo('feed', { shown: {}, dismissed: { today: now } }, now)).toBe(true);
+    expect(shouldShowPromo('feed', { shown: {}, dismissed: { summary: now } }, now)).toBe(true);
   });
 });
 
 describe('parsePromoHistory', () => {
   it('reads what it wrote and drops anything malformed', () => {
-    expect(parsePromoHistory(JSON.stringify({ shown: { today: 5, feed: 'x', other: 3 }, dismissed: { summary: 7 } }))).toEqual({
-      shown: { today: 5 },
+    expect(parsePromoHistory(JSON.stringify({ shown: { summary: 5, feed: 'x', today: 3 }, dismissed: { summary: 7 } }))).toEqual({
+      shown: { summary: 5 },
       dismissed: { summary: 7 },
     });
     expect(parsePromoHistory('not json')).toEqual(NO_PROMO_HISTORY);

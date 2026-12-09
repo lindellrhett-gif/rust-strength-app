@@ -41,7 +41,7 @@ jest.mock('@expo/vector-icons/Ionicons', () => {
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, back: jest.fn() }) }));
 jest.mock('@/components/Button', () => ({ Button: 'Button' }));
 jest.mock('@/components/Card', () => ({ Card: 'Card' }));
-jest.mock('@/components/ProCard', () => ({ ProCard: 'ProCard' }));
+jest.mock('@/components/ProUpsell', () => ({ ProUpsell: 'ProUpsell' }));
 jest.mock('@/data/coach', () => {
   class CoachError extends Error {
     constructor(

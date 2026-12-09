@@ -5,7 +5,7 @@ import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, 
 
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
-import { ProCard } from '@/components/ProCard';
+import { ProUpsell } from '@/components/ProUpsell';
 import { useTurnOnCoach } from '@/data/coach';
 import { colors } from '@/theme/colors';
 import { radius, spacing, text } from '@/theme/typography';
@@ -84,7 +84,7 @@ export function CrisisLink() {
 }
 
 /**
- * What someone without Pro sees: a faded sample answer and the paywall. If
+ * What someone without Pro sees: a faded sample answer and the Pro page. If
  * the coach is still on from before (Pro ended), the way to turn it off and
  * delete its history stays here too, through Privacy & legal.
  */
@@ -108,7 +108,7 @@ export function CoachLocked({ consented = false }: { consented?: boolean }) {
         Ask about your own training and get answers from your real workouts, runs and food, plus a note after every
         session and a check-in each week. The coach is part of Rust Strength Pro.
       </Text>
-      <ProCard />
+      <ProUpsell first="coach" />
       {consented ? (
         <Pressable onPress={() => router.push('/legal/privacy-center')} accessibilityRole="link" hitSlop={8}>
           <Text style={styles.linkText}>Turn off the coach or delete its history</Text>

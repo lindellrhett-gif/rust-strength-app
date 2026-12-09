@@ -1,11 +1,11 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { ProCard } from '@/components/ProCard';
+import { ProUpsell } from '@/components/ProUpsell';
 import { spacing, text } from '@/theme/typography';
 
 /**
  * What the food diary shows to someone without Pro, once subscriptions are
- * on. Until then nobody sees this: Pro features are open to everyone.
+ * on: what the diary does, then the Pro page with everything Pro includes. Until then nobody sees this: Pro features are open to everyone.
  */
 export function NutritionLocked() {
   return (
@@ -15,7 +15,7 @@ export function NutritionLocked() {
         Log meals, scan barcodes and track calories and macros next to your training. The food diary is part of
         Rust Strength Pro.
       </Text>
-      <ProCard />
+      <ProUpsell first="nutrition" />
     </View>
   );
 }

@@ -29,8 +29,8 @@ import { spacing, text } from '@/theme/typography';
  * for weeks. Shows nothing while subscriptions are off (the web, a build
  * without a store key), for Pro members, or until Pro is known.
  *
- * `today` lists every Pro feature with a line each; `summary` and `feed`
- * keep to one line so they don't crowd the screen.
+ * Each keeps to one line so it doesn't crowd the screen; the full list is
+ * on the Pro page (ProUpsell) that Coach and the food diary show.
  */
 export function ProPromo({ place }: { place: PromoPlace }) {
   const status = useProStatus();
@@ -78,20 +78,10 @@ export function ProPromo({ place }: { place: PromoPlace }) {
   return (
     <Card>
       <Text style={text.heading}>{promoHeadline(trial)}</Text>
-      {place === 'today' ? (
-        <View style={styles.list} accessibilityRole="list">
-          {features.map((f) => (
-            <Text key={f.feature} style={text.bodyMuted}>
-              <Text style={styles.featureTitle}>{f.title}.</Text> {f.detail}
-            </Text>
-          ))}
-        </View>
-      ) : (
-        <Text style={text.bodyMuted}>
-          {place === 'feed' ? 'Pro adds ' : 'Pro adds a coach note after every workout, plus '}
-          {promoFeatureLine(place === 'feed' ? features : features.filter((f) => f.feature !== 'coach'))}.
-        </Text>
-      )}
+      <Text style={text.bodyMuted}>
+        {place === 'feed' ? 'Pro adds ' : 'Pro adds a coach note after every workout, plus '}
+        {promoFeatureLine(place === 'feed' ? features : features.filter((f) => f.feature !== 'coach'))}.
+      </Text>
       <Button
         label={promoButtonLabel(trial)}
         onPress={() =>
@@ -114,8 +104,6 @@ export function ProPromo({ place }: { place: PromoPlace }) {
 }
 
 const styles = StyleSheet.create({
-  list: { gap: spacing.xs },
-  featureTitle: { color: colors.text, fontWeight: '600' },
   footer: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
   finePrint: { flex: 1 },
   link: { color: colors.primary, fontWeight: '600' },
