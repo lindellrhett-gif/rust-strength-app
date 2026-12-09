@@ -1,6 +1,6 @@
 # Terms of Service
 
-**Last updated: December 8, 2026**
+**Last updated: December 9, 2026**
 
 These Terms are an agreement between you and Bluestem Software LLC ("we", "us") covering your use of Rust Strength (the "App"). By creating an account you agree to them.
 
@@ -97,6 +97,18 @@ The App's core features are free. Rust Strength Pro is an optional upgrade that 
 - **Price changes.** If the price changes, the store you bought from tells you in advance and, where its rules or the law require, asks you to agree before you are charged the new price.
 - **The AI coach.** Pro includes the AI coach, with limits on how many messages you can send: 20 in any 24 hours and 150 in any 30 days. Workout notes and weekly check-ins don't count toward them. We may change these limits, or the AI provider, to keep the coach working and affordable; if we lower the limits we will say so in the App first.
 - **Changes to Pro.** We may add, change or remove Pro features. If a change materially reduces what Pro includes, we will tell you before it takes effect, and you can cancel.
+
+### Free months for inviting friends
+
+Where the App offers it, you can earn free months of Rust Strength Pro by inviting friends.
+
+- **Who gets the reward.** Only the person who invited the friend. The invited friend gets nothing for joining.
+- **When a friend counts.** The friend must create a new account, enter your username when the App asks who invited them (within their first 7 days), become your friend in the App, and, within their first 14 days, finish 3 workouts with at least 3 working sets each, started on at least 2 different calendar days in Coordinated Universal Time (UTC). We check about once an hour. A friend who still hasn't counted at the first check after 21 days from entering your username can no longer count, so a step finished just before then may be too late. A friend counts only once, and only for one person.
+- **What you earn.** One free month (30 days) of Pro when your first friend counts, another at 4 friends, another at 9, and another for every 5 after that. You can earn at most 6 free months in any 365 days. A month usually arrives within a few hours, and starts after any free month already running.
+- **If you already pay.** If you pay for Pro through the App Store or Google Play, a month you earn is kept and starts when your paid plan ends; it does not pause or reduce your billing. Lifetime members don't earn months.
+- **No cash value.** Free months can't be exchanged for money or transferred to someone else, and they end if your account is deleted.
+- **Fair use.** We may hold a reward for review, for example when several are earned within a few days, and may withhold or withdraw rewards, or end your participation, if we believe accounts were created or used only to earn rewards (such as fake or duplicate accounts).
+- **Changes.** We may change or end this program at any time. Months already granted stay on your account.
 
 ## 10. Availability
 

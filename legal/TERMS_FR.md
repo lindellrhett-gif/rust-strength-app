@@ -1,6 +1,6 @@
 # Conditions d’utilisation
 
-**Dernière mise à jour : 8 décembre 2026**
+**Dernière mise à jour : 9 décembre 2026**
 
 Les présentes Conditions constituent une entente entre vous et Bluestem Software LLC (« nous ») qui régit votre utilisation de Rust Strength (l’« Application »). En créant un compte, vous les acceptez.
 
@@ -97,6 +97,18 @@ Les fonctionnalités de base de l’Application sont gratuites. Rust Strength Pr
 - **Changements de prix.** Si le prix change, la boutique où vous avez acheté vous en informe à l’avance et, lorsque ses règles ou la loi l’exigent, vous demande votre accord avant de vous facturer le nouveau prix.
 - **Le coach IA.** Pro comprend le coach IA, avec des limites sur le nombre de messages que vous pouvez envoyer : 20 sur toute période de 24 heures et 150 sur toute période de 30 jours. Les notes d’entraînement et les bilans hebdomadaires ne sont pas comptés dans ces limites. Nous pouvons modifier ces limites, ou le fournisseur d’IA, pour que le coach continue de fonctionner à un coût raisonnable; si nous réduisons les limites, nous l’annoncerons d’abord dans l’Application.
 - **Modifications de Pro.** Nous pouvons ajouter, modifier ou retirer des fonctionnalités de Pro. Si une modification réduit de façon importante ce que comprend Pro, nous vous en informerons avant son entrée en vigueur, et vous pourrez annuler.
+
+### Mois gratuits pour les amis invités
+
+Là où l’Application le propose, vous pouvez obtenir des mois gratuits de Rust Strength Pro en invitant des amis.
+
+- **Qui reçoit la récompense.** Seulement la personne qui a invité l’ami. L’ami invité ne reçoit rien pour son inscription.
+- **Quand un ami compte.** L’ami doit créer un nouveau compte, entrer votre nom d’utilisateur lorsque l’Application lui demande qui l’a invité (dans ses 7 premiers jours), devenir votre ami dans l’Application et, dans ses 14 premiers jours, terminer 3 entraînements d’au moins 3 séries de travail chacun, commencés sur au moins 2 jours civils différents en temps universel coordonné (UTC). Nous vérifions environ une fois par heure, et un ami qui n’a pas compté lors de la vérification qui suit le 21e jour après qu’il a entré votre nom d’utilisateur ne peut plus compter; une étape terminée juste avant peut donc arriver trop tard. Un ami ne compte qu’une fois, et pour une seule personne.
+- **Ce que vous obtenez.** Un mois gratuit (30 jours) de Pro lorsque votre premier ami compte, un autre à 4 amis, un autre à 9, puis un autre tous les 5 amis. Vous pouvez obtenir au plus 6 mois gratuits sur toute période de 365 jours. Un mois arrive habituellement en quelques heures et commence après tout mois gratuit déjà en cours.
+- **Si vous payez déjà.** Si vous payez Pro par l’App Store ou Google Play, un mois obtenu est conservé et commence à la fin de votre forfait payé; il ne suspend ni ne réduit votre facturation. Les membres Lifetime (à vie) n’obtiennent pas de mois.
+- **Aucune valeur monétaire.** Les mois gratuits ne peuvent être ni échangés contre de l’argent ni transférés à une autre personne, et ils prennent fin si votre compte est supprimé.
+- **Utilisation loyale.** Nous pouvons retenir une récompense pour vérification, par exemple lorsque plusieurs sont obtenues en quelques jours, et nous pouvons refuser ou retirer des récompenses, ou mettre fin à votre participation, si nous croyons que des comptes ont été créés ou utilisés uniquement pour obtenir des récompenses (comme des comptes faux ou en double).
+- **Modifications.** Nous pouvons modifier ce programme ou y mettre fin à tout moment. Les mois déjà accordés restent sur votre compte.
 
 ## 10. Disponibilité
 

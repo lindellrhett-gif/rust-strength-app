@@ -298,7 +298,7 @@ await asUser(db, ann, async () => {
 await asUser(db, rhett, async () => {
   const { rows } = await db.query(`select rpc_export_my_data() as d`);
   const r = rows[0].d.referrals;
-  check('the inviter’s export has dates and rewards, not names', r.invited.length >= 9 && !JSON.stringify(r.invited).includes('ann') && r.rewards.length === 3, r);
+  check('the inviter’s export has counts and rewards, not names or dates', r.invited.counted === 9 && Object.keys(r.invited).length === 1 && r.rewards.length === 3, r);
 });
 
 done();
