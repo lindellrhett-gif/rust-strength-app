@@ -1,5 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Image } from 'expo-image';
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -10,12 +9,11 @@ import { PostPoster } from './PostPoster';
 import { GlyphIcon } from './TrophyIcon';
 import { evaluateBadges } from '@/domain/badges';
 import { REACTIONS, relativeTime, type FeedPost, type ReactionId } from '@/domain/feed';
-import { photoAspect } from '@/domain/workoutPhoto';
 import { usePhotosOfferedHere } from '@/lib/photosHere';
 import { useReportedPhotos } from '@/lib/reportedPhotos';
 import { useAuth } from '@/providers/AuthProvider';
 import { colors } from '@/theme/colors';
-import { radius, spacing, text } from '@/theme/typography';
+import { spacing, text } from '@/theme/typography';
 
 interface FeedCardProps {
   post: FeedPost;
@@ -92,20 +90,11 @@ export const FeedCard = memo(function FeedCard({
         ) : null}
       </View>
 
-      {photo ? (
-        <Image
-          // Links change each time the feed loads; the file's path doesn't.
-          source={{ uri: photo.url, cacheKey: photo.path }}
-          recyclingKey={post.key}
-          style={[styles.photo, { aspectRatio: photoAspect(photo.width, photo.height) }]}
-          contentFit="cover"
-          transition={150}
-          accessibilityLabel={isMine ? 'Your workout photo' : `${post.username}'s workout photo`}
-        />
-      ) : null}
-
+      {/* With a photo, the session's words sit on top of it (Rhett, December 8, 2026). */}
       <PostPoster
         post={post}
+        photo={photo}
+        photoLabel={isMine ? 'Your workout photo' : `${post.username}'s workout photo`}
         // Double-tapping adds a reaction but never takes one away.
         onDoubleTap={post.myReaction ? undefined : () => onReact('fire')}
       />
@@ -154,7 +143,6 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   author: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1 },
   name: { color: colors.text, fontSize: 15, fontWeight: '700', flexShrink: 1 },
-  photo: { width: '100%', borderRadius: radius.md, backgroundColor: colors.surfaceRaised },
 
   reactions: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   reaction: {
