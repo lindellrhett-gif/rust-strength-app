@@ -177,6 +177,14 @@ export interface TopSet {
 export interface ExerciseTopSets {
   heaviest: TopSet;
   bestE1rm: TopSet;
+  /** The best e1RM itself, to check the sets against the server's row. */
+  e1rm: number;
+}
+
+/** A row's top set as shown. Reps are null when no logged set can vouch for them. */
+export interface ShownTopSet {
+  weight: number;
+  reps: number | null;
 }
 
 /**
@@ -187,37 +195,49 @@ export interface ExerciseTopSets {
  */
 export function topSets(sets: readonly SessionSet[]): Record<string, ExerciseTopSets> {
   const out: Record<string, ExerciseTopSets> = {};
-  const bestE1rm: Record<string, number> = {};
   for (const s of sets) {
     if (s.is_warmup || s.duration_seconds != null) continue;
     const set = { weight: s.weight, reps: s.reps };
     const e1rm = s.e1rm ?? 0;
     const best = out[s.exercise_id];
     if (!best) {
-      out[s.exercise_id] = { heaviest: set, bestE1rm: set };
-      bestE1rm[s.exercise_id] = e1rm;
+      out[s.exercise_id] = { heaviest: set, bestE1rm: set, e1rm };
       continue;
     }
     if (s.weight > best.heaviest.weight || (s.weight === best.heaviest.weight && s.reps > best.heaviest.reps)) {
       best.heaviest = set;
     }
-    const top = bestE1rm[s.exercise_id];
-    if (e1rm > top || (e1rm === top && s.weight > best.bestE1rm.weight)) {
+    if (e1rm > best.e1rm || (e1rm === best.e1rm && s.weight > best.bestE1rm.weight)) {
       best.bestE1rm = set;
-      bestE1rm[s.exercise_id] = e1rm;
+      best.e1rm = e1rm;
     }
   }
   return out;
 }
 
+/** Equal, allowing for float rounding between the sets and the server's row. */
+function same(a: number, b: number): boolean {
+  return Math.abs(a - b) < 0.01;
+}
+
 /**
  * The set a row's line shows: the one behind its record when the record is an
- * e1RM, else the heaviest. Falls back to the server's bests without the sets.
+ * e1RM, else the heaviest. The sets must agree with the server's row: a
+ * stale cache right after an edit, or sets that failed to load, would pair the
+ * wrong reps. Then only the weight is shown, since the server's best reps may
+ * come from another set. A bodyweight row (best weight 0) keeps its reps: every
+ * set was at 0, so the most reps is a real set.
  */
-export function topSetOf(top: Record<string, ExerciseTopSets>, row: SummaryExerciseRow): TopSet {
+export function topSetOf(top: Record<string, ExerciseTopSets>, row: SummaryExerciseRow): ShownTopSet {
   const sets = top[row.exerciseId];
-  if (!sets) return { weight: row.bestWeight, reps: row.bestReps };
-  return recordKind(row) === 'e1rm' ? sets.bestE1rm : sets.heaviest;
+  if (sets) {
+    if (recordKind(row) === 'e1rm') {
+      if (same(sets.e1rm, row.bestE1rm)) return sets.bestE1rm;
+    } else if (same(sets.heaviest.weight, row.bestWeight)) {
+      return sets.heaviest;
+    }
+  }
+  return { weight: row.bestWeight, reps: row.bestWeight > 0 ? null : row.bestReps };
 }
 
 /** Working sets per muscle group, for the body figure. Unknown exercises are skipped. */

@@ -211,9 +211,9 @@ export default function WorkoutSummaryScreen() {
                       {e.workingSets} set{e.workingSets === 1 ? '' : 's'} · top{' '}
                       {longestHold[e.exerciseId] != null
                         ? `${formatHold(longestHold[e.exerciseId])} hold`
-                        : top.weight > 0
-                          ? `${trimWeight(top.weight)} ${unit} × ${top.reps}`
-                          : `${top.reps} reps`}
+                        : top.weight === 0
+                          ? `${top.reps} reps`
+                          : `${trimWeight(top.weight)} ${unit}${top.reps == null ? '' : ` × ${top.reps}`}`}
                     </Text>
                   </View>
                   {e.volume > 0 ? (

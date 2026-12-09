@@ -76,8 +76,8 @@ describe('buildWorkoutCard', () => {
     setsByGroup: { chest: 9, quads: 4, core: 3 },
     holds: { Plank: 90 },
     topSets: {
-      'Bench Press': { heaviest: { weight: 225, reps: 1 }, bestE1rm: { weight: 205, reps: 6 } },
-      Squat: { heaviest: { weight: 200, reps: 3 }, bestE1rm: { weight: 200, reps: 3 } },
+      'Bench Press': { heaviest: { weight: 225, reps: 1 }, bestE1rm: { weight: 205, reps: 6 }, e1rm: 246 },
+      Squat: { heaviest: { weight: 200, reps: 3 }, bestE1rm: { weight: 200, reps: 3 }, e1rm: 220 },
     },
     maxRecords: 1,
     maxExercises: 5,
@@ -106,8 +106,23 @@ describe('buildWorkoutCard', () => {
     expect(card.exercises[1].detail).toBe('3 sets · 200 × 3');
     expect(card.exercises[2].detail).toBe('3 sets · 1:30 hold');
     expect(card.exercises[3].detail).toBe('3 sets · 20 reps');
-    // Without its sets, an exercise falls back to the server's bests.
-    expect(card.exercises[4].detail).toBe('3 sets · 200 × 5');
+    // Without its sets, only the weight: the server's best reps may be another set's.
+    expect(card.exercises[4].detail).toBe('3 sets · 200 lb');
+  });
+
+  it('shows only the weight when the sets disagree with the summary', () => {
+    // Curl's sets top out at 185, the server's row at 200: a stale cache after an edit.
+    const curl = buildWorkoutCard({
+      name: null,
+      dateLabel: 'Sat, Oct 25',
+      summary,
+      unit: 'lb',
+      setsByGroup: {},
+      holds: {},
+      topSets: { Curl: { heaviest: { weight: 185, reps: 4 }, bestE1rm: { weight: 185, reps: 4 }, e1rm: 210 } },
+      maxExercises: 7,
+    }).exercises.find((e) => e.name === 'Curl');
+    expect(curl?.detail).toBe('3 sets · 200 lb');
   });
 
   it('names the most-worked muscles', () => {

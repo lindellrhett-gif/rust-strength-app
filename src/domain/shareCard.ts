@@ -149,9 +149,11 @@ export function buildWorkoutCard(input: WorkoutCardInput): WorkoutCard {
     const top =
       hold != null
         ? `${formatHold(hold)} hold`
-        : set.weight > 0
-          ? `${trim1(set.weight)} × ${set.reps}`
-          : `${set.reps} reps`;
+        : set.weight === 0
+          ? `${set.reps} reps`
+          : set.reps == null
+            ? `${trim1(set.weight)} ${unit}`
+            : `${trim1(set.weight)} × ${set.reps}`;
     return {
       name: e.exerciseName,
       detail: `${e.workingSets} set${e.workingSets === 1 ? '' : 's'} · ${top}`,
