@@ -8,10 +8,10 @@ import { showPaywallResult } from './ProCard';
 import { useProStatus, useShowPaywall, useTrialOffer } from '@/data/subscription';
 import {
   promoButtonLabel,
-  promoFeatureLine,
   promoFeatures,
   promoFinePrint,
   promoHeadline,
+  proPitch,
   shouldShowPromo,
   type PromoPlace,
 } from '@/domain/proPromo';
@@ -21,6 +21,9 @@ import { subscriptionsOn } from '@/lib/purchases';
 import { notePromoDismissed, notePromoShown, readPromoHistory } from '@/lib/promoHistory';
 import { colors } from '@/theme/colors';
 import { spacing, text } from '@/theme/typography';
+
+/** Whether the banner is on screen, or hasn't decided yet. */
+export type PromoState = 'pending' | 'shown' | 'hidden';
 
 /**
  * A Pro banner for people without Pro: the free trial when the store says
@@ -32,13 +35,15 @@ import { spacing, text } from '@/theme/typography';
  * Each keeps to one line so it doesn't crowd the screen; the full list is
  * on the Pro page (ProUpsell) that Coach and the food diary show.
  */
-export function ProPromo({ place }: { place: PromoPlace }) {
+export function ProPromo({ place, onState }: { place: PromoPlace; onState?: (state: PromoState) => void }) {
   const status = useProStatus();
   const notPro = status.data != null && !status.data.active;
   const offer = useTrialOffer(notPro);
   const paywall = useShowPaywall();
   const photosHere = usePhotosOfferedHere();
   const [visible, setVisible] = useState(false);
+  // This visit's answer from the pace (null until the history is read).
+  const [due, setDue] = useState<boolean | null>(null);
 
   // Decided each time the screen comes into view, once Pro is known: a
   // banner doesn't appear and vanish while the screen is open, and a tab
@@ -49,11 +54,15 @@ export function ProPromo({ place }: { place: PromoPlace }) {
       if (!subscriptionsOn || !notPro) return;
       let live = true;
       void readPromoHistory().then((history) => {
-        if (live && shouldShowPromo(place, history, Date.now())) setVisible(true);
+        if (!live) return;
+        const show = shouldShowPromo(place, history, Date.now());
+        setDue(show);
+        if (show) setVisible(true);
       });
       return () => {
         live = false;
         setVisible(false);
+        setDue(null);
       };
     }, [place, notPro]),
   );
@@ -64,6 +73,20 @@ export function ProPromo({ place }: { place: PromoPlace }) {
   useEffect(() => {
     if (onScreen) void notePromoShown(place);
   }, [onScreen, place]);
+  // Lets the screen hold back its other Pro pitch while this one shows, or
+  // until it is known that this one won't, so nothing appears and vanishes.
+  const state: PromoState =
+    !subscriptionsOn || status.isError || (status.data != null && !notPro)
+      ? 'hidden'
+      : onScreen
+        ? 'shown'
+        : due === false || (due && !visible)
+          ? 'hidden'
+          : 'pending';
+  useEffect(() => {
+    onState?.(state);
+  }, [state, onState]);
+  useEffect(() => () => onState?.('hidden'), [onState]);
 
   if (!onScreen) return null;
 
@@ -78,10 +101,7 @@ export function ProPromo({ place }: { place: PromoPlace }) {
   return (
     <Card>
       <Text style={text.heading}>{promoHeadline(trial)}</Text>
-      <Text style={text.bodyMuted}>
-        {place === 'feed' ? 'Pro adds ' : 'Pro adds a coach note after every workout, plus '}
-        {promoFeatureLine(place === 'feed' ? features : features.filter((f) => f.feature !== 'coach'))}.
-      </Text>
+      <Text style={text.bodyMuted}>{proPitch(features)}</Text>
       <Button
         label={promoButtonLabel(trial)}
         onPress={() =>

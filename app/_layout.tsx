@@ -13,7 +13,7 @@ import { PendingPhotoRecovery } from '@/components/PendingPhotoRecovery';
 import { StartupSkeleton } from '@/components/StartupSkeleton';
 import { registerMutationDefaults } from '@/data/mutationDefaults';
 import { useProfile } from '@/data/profile';
-import { tabTitle } from '@/domain/tabs';
+import { authTitle, tabTitle } from '@/domain/tabs';
 import { persistOptions, queryClient, resumeRestoredWrites } from '@/lib/queryClient';
 import { startNetworkWatcher } from '@/lib/network';
 import {
@@ -109,7 +109,11 @@ function AppStack() {
         name="(tabs)"
         options={({ route }) => ({ title: tabTitle(getFocusedRouteNameFromRoute(route)) })}
       />
-      <Stack.Screen name="(auth)" options={{ title: 'Sign in' }} />
+      {/* As with the tabs: the back button on the legal pages names the sign-in screen it returns to. */}
+      <Stack.Screen
+        name="(auth)"
+        options={({ route }) => ({ title: authTitle(getFocusedRouteNameFromRoute(route)) })}
+      />
       {/* Readable before agreeing: the consent screen links to them. */}
       <Stack.Screen name="legal/privacy" options={{ headerShown: true, title: 'Privacy Policy' }} />
       <Stack.Screen name="legal/terms" options={{ headerShown: true, title: 'Terms of Service' }} />

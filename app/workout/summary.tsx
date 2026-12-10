@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Card, LoadingView, StatTile } from '@/components';
 import { LevelCard, levelTint } from '@/components/LevelCard';
-import { ProPromo } from '@/components/ProPromo';
+import { ProPromo, type PromoState } from '@/components/ProPromo';
 import { SaveTemplateModal } from '@/components/SaveTemplateModal';
 import { SharePrompt } from '@/components/SharePrompt';
 import { TrophyIcon } from '@/components/TrophyIcon';
@@ -41,6 +41,10 @@ export default function WorkoutSummaryScreen() {
   const totals = useAllTimeTotals();
 
   const [showSave, setShowSave] = useState(false);
+  // One Pro pitch per screen (Rhett, December 10, 2026): the photo card
+  // pitches Pro to a free account only once the trial banner has decided
+  // not to show.
+  const [promo, setPromo] = useState<PromoState>('pending');
   // No back arrow or swipe here; Android's back button does what Done does.
   useHardwareBack(true, () => router.replace('/(tabs)'));
 
@@ -139,11 +143,11 @@ export default function WorkoutSummaryScreen() {
         </View>
 
         <WorkoutCoachNote workoutId={id} empty={summary.empty} />
-        {summary.empty ? null : <ProPromo place="summary" />}
+        {summary.empty ? null : <ProPromo place="summary" onState={setPromo} />}
 
         {/* A photo for the friends feed, while the session's still fresh. */}
         {/* Only for your own workout, once found (it's cached from the session just ended): a link to someone else's finds none. */}
-        {id && workout.data ? <WorkoutPhotoCard workoutId={id} /> : null}
+        {id && workout.data ? <WorkoutPhotoCard workoutId={id} pitch={summary.empty || promo === 'hidden'} /> : null}
 
         {/* The one-time sharing question, for someone with a friend who hasn't
             answered it on the Friends tab: right after a workout is when they

@@ -73,6 +73,8 @@ export interface EntitlementLike {
 
 export interface CustomerInfoLike {
   entitlements: { active: Record<string, EntitlementLike | undefined> };
+  /** Store subscriptions running now; RevenueCat's own grants show as "rc_promo_…". */
+  activeSubscriptions?: readonly string[];
 }
 
 export interface ProStatus {
@@ -90,6 +92,12 @@ export interface ProStatus {
    * iPhone and later use Android, so this, not the phone, says where to cancel.
    */
   store: string | null;
+  /**
+   * Given rather than bought: a promotional grant (a free month for inviting
+   * friends, or Pro given by hand) with no store subscription running
+   * alongside it, so there is nothing to manage or cancel.
+   */
+  given: boolean;
 }
 
 export const NO_PRO: ProStatus = {
@@ -100,19 +108,30 @@ export const NO_PRO: ProStatus = {
   expiresAt: null,
   productId: null,
   store: null,
+  given: false,
 };
 
-export function proStatusFrom(info: CustomerInfoLike | null | undefined): ProStatus {
+/**
+ * RevenueCat's "lifetime" grant is one that ends about 200 years out, not one
+ * with no end, so anything ending this far ahead counts as for life.
+ */
+const FOR_LIFE_MS = 100 * 365.25 * 24 * 60 * 60 * 1000;
+
+export function proStatusFrom(info: CustomerInfoLike | null | undefined, now: number = Date.now()): ProStatus {
   const e = info?.entitlements.active[PRO_ENTITLEMENT];
   if (!e || !e.isActive) return NO_PRO;
+  const ends = e.expirationDate == null ? NaN : Date.parse(e.expirationDate);
+  const promotional = (e.store ?? '').toUpperCase() === 'PROMOTIONAL';
+  const paidAlongside = (info?.activeSubscriptions ?? []).some((id) => !id.startsWith('rc_promo'));
   return {
     active: true,
-    lifetime: e.expirationDate == null,
+    lifetime: e.expirationDate == null || (promotional && !paidAlongside && ends - now > FOR_LIFE_MS),
     willRenew: e.willRenew,
     trial: e.periodType.toUpperCase() === 'TRIAL',
     expiresAt: e.expirationDate,
     productId: e.productIdentifier,
     store: e.store ?? null,
+    given: promotional && !paidAlongside,
   };
 }
 
@@ -120,6 +139,10 @@ export function proStatusFrom(info: CustomerInfoLike | null | undefined): ProSta
 export function statusLine(status: ProStatus, formatDate: (iso: string) => string): string {
   if (!status.active) return 'Not subscribed';
   if (status.lifetime || !status.expiresAt) return 'Pro · lifetime';
+  if (status.given) return `Pro · free until ${formatDate(status.expiresAt)}`;
+  // A grant on top of a store plan: RevenueCat reports the grant (it ends
+  // later), so its end date and "won't renew" say nothing about the plan.
+  if (status.store?.toUpperCase() === 'PROMOTIONAL') return 'Pro · active';
   const label = status.trial ? 'Free trial' : 'Pro';
   const verb = status.willRenew ? (status.trial ? 'then renews' : 'renews') : 'ends';
   return `${label} · ${verb} ${formatDate(status.expiresAt)}`;
@@ -155,10 +178,11 @@ const GOOGLE_CANCEL =
  * than the phone in hand: Pro bought on an iPhone is still billed by Apple
  * when its owner is on Android. When the store isn't known (Pro not loaded,
  * not active here, or bought somewhere else), both are given. Null for a
- * lifetime purchase, which never charges again.
+ * lifetime purchase, which never charges again, and for Pro that was given
+ * with nothing bought alongside it.
  */
 export function cancelInstructions(status: ProStatus | null | undefined): string | null {
-  if (status?.active && status.lifetime) return null;
+  if (status?.active && (status.lifetime || status.given)) return null;
   const store = status?.active ? status.store : null;
   if (store === 'APP_STORE' || store === 'MAC_APP_STORE') return APPLE_CANCEL;
   if (store === 'PLAY_STORE') return GOOGLE_CANCEL;
