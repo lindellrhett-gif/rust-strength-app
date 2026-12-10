@@ -170,9 +170,9 @@ describe('granting a month', () => {
       },
     } as never;
     expect(paidProNow(data, now)).toBe(true);
+    // The mirror stays as RevenueCat names it (has_pro reads its end).
     const row = rowFromSubscriber('6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b', data, now);
-    expect(row.store).toBe('app_store');
-    expect(row.product_id).toBe('pro_monthly');
+    expect(row.store).toBe('promotional');
     expect(row.expires_at).toBe('2027-02-06T12:00:00Z');
     // Once that plan has ended (or was refunded), only the month is left.
     expect(paidProNow(data, new Date('2027-01-09T12:00:00Z'))).toBe(false);
@@ -195,6 +195,20 @@ describe('granting a month', () => {
       },
     } as never;
     expect(paidProNow(lifetime, now)).toBe(true);
+    // A free trial or a test purchase behind the month isn't paying.
+    const behind = (sub: Record<string, unknown>) =>
+      ({
+        subscriber: {
+          entitlements: { rust_strength_pro: { expires_date: '2027-02-06T12:00:00Z', product_identifier: 'rc_promo_pro_monthly' } },
+          subscriptions: {
+            rc_promo_pro_monthly: { store: 'promotional', expires_date: '2027-02-06T12:00:00Z' },
+            pro_monthly: { store: 'app_store', expires_date: '2027-01-08T12:00:00Z', ...sub },
+          },
+        },
+      }) as never;
+    expect(paidProNow(behind({ period_type: 'trial' }), now)).toBe(false);
+    expect(paidProNow(behind({ is_sandbox: true }), now)).toBe(false);
+    expect(paidProNow(behind({ period_type: 'normal' }), now)).toBe(true);
   });
 
   it('builds RevenueCat’s URLs, escaping the ids', () => {

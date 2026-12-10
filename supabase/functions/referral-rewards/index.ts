@@ -125,6 +125,14 @@ Deno.serve(async (req) => {
       continue;
     }
     let after: V1Subscriber | 'refused' | 'unknown' = now;
+    if (!grantCovers(now, endMs) && entitlementEndMs(now, PRO_ENTITLEMENT) === Infinity) {
+      // Never landed, and Pro with no end has been given by hand since: a
+      // month adds nothing. Back to due, where the next run skips it.
+      await mirror(c.user_id, now);
+      await admin.rpc('rpc_referral_grant_failed', { p_reward: c.reward_id });
+      failed += 1;
+      continue;
+    }
     if (!grantCovers(now, endMs)) {
       // Never landed. If they've bought Pro since, back to due, where the
       // next run banks it; otherwise grant the same end, which can't add

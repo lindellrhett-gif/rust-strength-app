@@ -42,6 +42,7 @@ interface V1Subscription {
   expires_date?: string | null;
   grace_period_expires_date?: string | null;
   refunded_at?: string | null;
+  is_sandbox?: boolean;
   unsubscribe_detected_at?: string | null;
   billing_issues_detected_at?: string | null;
 }
@@ -51,6 +52,7 @@ interface V1NonSubscription {
   store?: string;
   purchase_date?: string;
   refunded_at?: string | null;
+  is_sandbox?: boolean;
 }
 
 /** The part of GET /v1/subscribers/{id} that matters here. */
@@ -92,7 +94,15 @@ interface PaidPro {
  *
  * RevenueCat names the entitlement's product after whichever grant ends
  * last, so a referral month running past a paid plan's renewal hides the
- * plan there. Then every subscription and one-time purchase is looked at.
+ * plan there. Then every subscription and one-time purchase is looked at,
+ * leaving out free trials and test (sandbox) purchases, which nobody pays.
+ * Every product sold grants Pro.
+ *
+ * Only the referral run uses this, asking RevenueCat itself just before it
+ * grants a month. The subscriptions mirror stays as RevenueCat names it, so
+ * has_pro and the banking in 0056 read the entitlement's own end: a month
+ * claimed while a plan is hidden like this is handed back, and tried again
+ * (after up to a day) until the plan has ended.
  */
 export function paidPro(data: V1Subscriber | null | undefined, now: Date): PaidPro | null {
   const subscriber = data?.subscriber;
@@ -105,7 +115,8 @@ export function paidPro(data: V1Subscriber | null | undefined, now: Date): PaidP
   }
   let best: { productId: string; sub: V1Subscription; end: number } | null = null;
   for (const [id, sub] of Object.entries(subscriber?.subscriptions ?? {})) {
-    if (!sub || sub.store === 'promotional' || sub.refunded_at) continue;
+    if (!sub || sub.store === 'promotional' || sub.refunded_at || sub.is_sandbox) continue;
+    if ((sub.period_type ?? '').toLowerCase() === 'trial') continue;
     const end = Math.max(
       ...[sub.expires_date, sub.grace_period_expires_date]
         .filter((d): d is string => !!d)
@@ -116,7 +127,7 @@ export function paidPro(data: V1Subscriber | null | undefined, now: Date): PaidP
   }
   if (best) return { productId: best.productId, sub: best.sub };
   for (const [id, buys] of Object.entries(subscriber?.non_subscriptions ?? {})) {
-    const oneTime = buys?.filter((b) => b && b.store !== 'promotional' && !b.refunded_at).at(-1);
+    const oneTime = buys?.filter((b) => b && b.store !== 'promotional' && !b.refunded_at && !b.is_sandbox).at(-1);
     if (oneTime) return { productId: id, oneTime };
   }
   return null;
@@ -143,15 +154,9 @@ export function paidProNow(data: V1Subscriber | null | undefined, now: Date): bo
  */
 export function rowFromSubscriber(userId: string, data: V1Subscriber, now: Date): SubscriptionRow {
   const ent = data.subscriber?.entitlements?.[PRO_ENTITLEMENT];
-  // A store purchase wins over a promotional grant running longer, so the
-  // referral run (0056) sees a paying subscriber as paying. expires_at stays
-  // the entitlement's (the later end), since has_pro reads it: banked months
-  // are then released when the grant ends rather than the plan, and start
-  // from that end anyway (rewardEndMs). Every product sold grants Pro.
-  const paid = ent ? paidPro(data, now) : null;
-  const productId = paid?.productId ?? ent?.product_identifier ?? null;
-  const sub = paid ? paid.sub : productId ? data.subscriber?.subscriptions?.[productId] : undefined;
-  const oneTime = paid ? paid.oneTime : productId ? data.subscriber?.non_subscriptions?.[productId]?.at(-1) : undefined;
+  const productId = ent?.product_identifier ?? null;
+  const sub = productId ? data.subscriber?.subscriptions?.[productId] : undefined;
+  const oneTime = productId ? data.subscriber?.non_subscriptions?.[productId]?.at(-1) : undefined;
   const expiresAt = ent ? later(ent.expires_date, ent.grace_period_expires_date) : null;
   const active = !!ent && (expiresAt == null || new Date(expiresAt) > now);
   return {
