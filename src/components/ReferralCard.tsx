@@ -42,7 +42,7 @@ export function ReferralCard({ style }: { style?: StyleProp<ViewStyle> } = {}) {
   if (s.lifetime || proForLife(pro.data)) {
     return s.can_name_inviter ? (
       <Card style={style}>
-        <WhoInvitedYou />
+        <WhoInvitedYou alone />
       </Card>
     ) : null;
   }
@@ -75,7 +75,7 @@ export function ReferralCard({ style }: { style?: StyleProp<ViewStyle> } = {}) {
 }
 
 /** A new account names the friend who invited them, once, in their first week. */
-function WhoInvitedYou() {
+function WhoInvitedYou({ alone = false }: { alone?: boolean } = {}) {
   const setReferrer = useSetReferrer();
   const [name, setName] = useState('');
   const [message, setMessage] = useState<{ ok: boolean; message: string } | null>(null);
@@ -89,7 +89,7 @@ function WhoInvitedYou() {
     });
 
   return (
-    <View style={styles.who}>
+    <View style={[styles.who, alone && styles.whoAlone]}>
       <Field
         label="Did a friend invite you? Enter their @username"
         value={name}
@@ -117,6 +117,8 @@ function WhoInvitedYou() {
 
 const styles = StyleSheet.create({
   who: { gap: spacing.sm, paddingBottom: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.border },
+  // The only thing on the card: nothing below it to divide it from.
+  whoAlone: { paddingBottom: 0, borderBottomWidth: 0 },
   track: { height: 6, borderRadius: radius.pill, backgroundColor: colors.border, overflow: 'hidden' },
   fill: { height: 6, borderRadius: radius.pill, backgroundColor: colors.primary },
 });
