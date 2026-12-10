@@ -40,6 +40,9 @@ interface V1Subscription {
   period_type?: string;
   store?: string;
   expires_date?: string | null;
+  grace_period_expires_date?: string | null;
+  refunded_at?: string | null;
+  is_sandbox?: boolean;
   unsubscribe_detected_at?: string | null;
   billing_issues_detected_at?: string | null;
 }
@@ -48,6 +51,8 @@ interface V1Subscription {
 interface V1NonSubscription {
   store?: string;
   purchase_date?: string;
+  refunded_at?: string | null;
+  is_sandbox?: boolean;
 }
 
 /** The part of GET /v1/subscribers/{id} that matters here. */
@@ -74,6 +79,74 @@ function later(a: string | null | undefined, b: string | null | undefined): stri
   if (!a) return b ?? null;
   if (!b) return a;
   return new Date(a) > new Date(b) ? a : b;
+}
+
+/** A store purchase giving Pro: a plan, or a one-time purchase such as Lifetime. */
+interface PaidPro {
+  productId: string;
+  sub?: V1Subscription;
+  oneTime?: V1NonSubscription;
+}
+
+/**
+ * The store purchase giving this person Pro right now, if any, as opposed to
+ * a promotional grant (a referral month, or one given by hand).
+ *
+ * RevenueCat names the entitlement's product after whichever grant ends
+ * last, so a referral month running past a paid plan's renewal hides the
+ * plan there. Then every subscription and one-time purchase is looked at,
+ * leaving out free trials and test (sandbox) purchases, which nobody pays.
+ * Every product sold grants Pro.
+ *
+ * Only the referral run uses this, asking RevenueCat itself just before it
+ * grants a month. The subscriptions mirror stays as RevenueCat names it, so
+ * has_pro and the banking in 0056 read the entitlement's own end: a month
+ * claimed while a plan is hidden like this is handed back, and tried again
+ * (after up to a day) until the plan has ended.
+ */
+export function paidPro(data: V1Subscriber | null | undefined, now: Date): PaidPro | null {
+  const subscriber = data?.subscriber;
+  const productId = subscriber?.entitlements?.[PRO_ENTITLEMENT]?.product_identifier;
+  if (productId) {
+    const sub = subscriber?.subscriptions?.[productId];
+    const oneTime = subscriber?.non_subscriptions?.[productId]?.at(-1);
+    const store = sub?.store ?? oneTime?.store;
+    const unpaid =
+      !!sub?.refunded_at || !!oneTime?.refunded_at || !!sub?.is_sandbox || !!oneTime?.is_sandbox ||
+      (sub?.period_type ?? '').toLowerCase() === 'trial';
+    if (store && store !== 'promotional' && !unpaid) return { productId, sub, oneTime };
+  }
+  let best: { productId: string; sub: V1Subscription; end: number } | null = null;
+  for (const [id, sub] of Object.entries(subscriber?.subscriptions ?? {})) {
+    if (!sub || sub.store === 'promotional' || sub.refunded_at || sub.is_sandbox) continue;
+    if ((sub.period_type ?? '').toLowerCase() === 'trial') continue;
+    const end = Math.max(
+      ...[sub.expires_date, sub.grace_period_expires_date]
+        .filter((d): d is string => !!d)
+        .map(Date.parse)
+        .filter(Number.isFinite),
+    );
+    if (end > now.getTime() && (!best || end > best.end)) best = { productId: id, sub, end };
+  }
+  if (best) return { productId: best.productId, sub: best.sub };
+  for (const [id, buys] of Object.entries(subscriber?.non_subscriptions ?? {})) {
+    const oneTime = buys?.filter((b) => b && b.store !== 'promotional' && !b.refunded_at && !b.is_sandbox).at(-1);
+    if (oneTime) return { productId: id, oneTime };
+  }
+  return null;
+}
+
+/**
+ * Whether RevenueCat says this person has Pro through a store purchase right
+ * now (a plan, or Lifetime): a referral month is banked rather than granted,
+ * even if the database hasn't heard of the purchase yet.
+ */
+export function paidProNow(data: V1Subscriber | null | undefined, now: Date): boolean {
+  const ent = data?.subscriber?.entitlements?.[PRO_ENTITLEMENT];
+  if (!ent) return false;
+  const ends = [ent.expires_date, ent.grace_period_expires_date].filter((d): d is string => !!d).map(Date.parse);
+  const active = ends.length ? Math.max(...ends.filter(Number.isFinite)) > now.getTime() : ent.expires_date === null;
+  return active && paidPro(data, now) != null;
 }
 
 /**

@@ -13,10 +13,10 @@ import {
   entitlementEndMs,
   grantCovers,
   grantUrl,
-  paidProNow,
   rewardEndMs,
   subscriberUrl,
 } from '../supabase/functions/_shared/referral';
+import { paidProNow, rowFromSubscriber } from '../supabase/functions/_shared/subscriber';
 
 const status = (over: Partial<ReferralStatus> = {}): ReferralStatus => ({
   counted: 0,
@@ -155,6 +155,71 @@ describe('granting a month', () => {
     expect(paidProNow(pro('app_store', '2026-11-08T12:00:00Z'), now)).toBe(false);
     expect(paidProNow({ subscriber: {} } as never, now)).toBe(false);
     expect(paidProNow(null, now)).toBe(false);
+  });
+
+  it('sees a paid plan behind a referral month that ends later', () => {
+    const now = new Date('2026-12-08T12:00:00Z');
+    // RevenueCat names the grant that ends last, here the referral month.
+    const data = {
+      subscriber: {
+        entitlements: { rust_strength_pro: { expires_date: '2027-02-06T12:00:00Z', product_identifier: 'rc_promo_pro_monthly' } },
+        subscriptions: {
+          rc_promo_pro_monthly: { store: 'promotional', expires_date: '2027-02-06T12:00:00Z' },
+          pro_monthly: { store: 'app_store', expires_date: '2027-01-08T12:00:00Z', period_type: 'normal' },
+        },
+      },
+    } as never;
+    expect(paidProNow(data, now)).toBe(true);
+    // The mirror stays as RevenueCat names it (has_pro reads its end).
+    const row = rowFromSubscriber('6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b', data, now);
+    expect(row.store).toBe('promotional');
+    expect(row.expires_at).toBe('2027-02-06T12:00:00Z');
+    // Once that plan has ended (or was refunded), only the month is left.
+    expect(paidProNow(data, new Date('2027-01-09T12:00:00Z'))).toBe(false);
+    const refunded = {
+      subscriber: {
+        entitlements: { rust_strength_pro: { expires_date: '2027-02-06T12:00:00Z', product_identifier: 'rc_promo_pro_monthly' } },
+        subscriptions: {
+          rc_promo_pro_monthly: { store: 'promotional', expires_date: '2027-02-06T12:00:00Z' },
+          pro_monthly: { store: 'app_store', expires_date: '2027-01-08T12:00:00Z', refunded_at: '2026-12-08T00:00:00Z' },
+        },
+      },
+    } as never;
+    expect(paidProNow(refunded, now)).toBe(false);
+    // Lifetime bought on top of a month.
+    const lifetime = {
+      subscriber: {
+        entitlements: { rust_strength_pro: { expires_date: '2027-02-06T12:00:00Z', product_identifier: 'rc_promo_pro_monthly' } },
+        subscriptions: { rc_promo_pro_monthly: { store: 'promotional', expires_date: '2027-02-06T12:00:00Z' } },
+        non_subscriptions: { pro_lifetime: [{ store: 'play_store', purchase_date: '2026-12-01T00:00:00Z' }] },
+      },
+    } as never;
+    expect(paidProNow(lifetime, now)).toBe(true);
+    // A free trial or a test purchase behind the month isn't paying.
+    const behind = (sub: Record<string, unknown>) =>
+      ({
+        subscriber: {
+          entitlements: { rust_strength_pro: { expires_date: '2027-02-06T12:00:00Z', product_identifier: 'rc_promo_pro_monthly' } },
+          subscriptions: {
+            rc_promo_pro_monthly: { store: 'promotional', expires_date: '2027-02-06T12:00:00Z' },
+            pro_monthly: { store: 'app_store', expires_date: '2027-01-08T12:00:00Z', ...sub },
+          },
+        },
+      }) as never;
+    expect(paidProNow(behind({ period_type: 'trial' }), now)).toBe(false);
+    expect(paidProNow(behind({ is_sandbox: true }), now)).toBe(false);
+    expect(paidProNow(behind({ period_type: 'normal' }), now)).toBe(true);
+    // Nor when the entitlement names the trial or test purchase itself.
+    const named = (sub: Record<string, unknown>) =>
+      ({
+        subscriber: {
+          entitlements: { rust_strength_pro: { expires_date: '2027-01-08T12:00:00Z', product_identifier: 'pro_monthly' } },
+          subscriptions: { pro_monthly: { store: 'app_store', expires_date: '2027-01-08T12:00:00Z', ...sub } },
+        },
+      }) as never;
+    expect(paidProNow(named({ period_type: 'trial' }), now)).toBe(false);
+    expect(paidProNow(named({ is_sandbox: true }), now)).toBe(false);
+    expect(paidProNow(named({ period_type: 'normal' }), now)).toBe(true);
   });
 
   it('builds RevenueCat’s URLs, escaping the ids', () => {

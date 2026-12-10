@@ -29,8 +29,8 @@
  */
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-import { entitlementEndMs, grantCovers, grantUrl, paidProNow, rewardEndMs, subscriberUrl } from '../_shared/referral.ts';
-import { PRO_ENTITLEMENT, rowFromSubscriber, sameSecret, type V1Subscriber } from '../_shared/subscriber.ts';
+import { entitlementEndMs, grantCovers, grantUrl, rewardEndMs, subscriberUrl } from '../_shared/referral.ts';
+import { PRO_ENTITLEMENT, paidProNow, rowFromSubscriber, sameSecret, type V1Subscriber } from '../_shared/subscriber.ts';
 
 const CRON_SECRET = Deno.env.get('REFERRAL_CRON_SECRET');
 const REVENUECAT_SECRET = Deno.env.get('REVENUECAT_SECRET_API_KEY');
@@ -125,6 +125,14 @@ Deno.serve(async (req) => {
       continue;
     }
     let after: V1Subscriber | 'refused' | 'unknown' = now;
+    if (!grantCovers(now, endMs) && entitlementEndMs(now, PRO_ENTITLEMENT) === Infinity) {
+      // Never landed, and Pro with no end has been given by hand since: a
+      // month adds nothing. Back to due, where the next run skips it.
+      await mirror(c.user_id, now);
+      await admin.rpc('rpc_referral_grant_failed', { p_reward: c.reward_id });
+      failed += 1;
+      continue;
+    }
     if (!grantCovers(now, endMs)) {
       // Never landed. If they've bought Pro since, back to due, where the
       // next run banks it; otherwise grant the same end, which can't add
@@ -178,6 +186,13 @@ Deno.serve(async (req) => {
       continue;
     }
     let currentEnd = entitlementEndMs(current, PRO_ENTITLEMENT);
+    if (currentEnd === Infinity) {
+      // Pro with no end, given by hand: a month adds nothing. Fix the mirror
+      // (no end date) and hand these back; the next run skips them.
+      await mirror(userId, current);
+      await back();
+      continue;
+    }
     let latest = current;
     let from: string | null = claims[0].starts_from;
     for (const [i, c] of claims.entries()) {

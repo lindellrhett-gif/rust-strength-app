@@ -111,6 +111,17 @@ export async function getProStatus(): Promise<ProStatus> {
   return proStatusFrom(await Purchases.getCustomerInfo());
 }
 
+/**
+ * Makes the next status read ask RevenueCat rather than the copy the SDK
+ * keeps. A month granted on the server (a referral reward) isn't pushed to
+ * the phone, so a pull to refresh would otherwise keep the old answer.
+ */
+export async function forgetCachedProStatus(): Promise<void> {
+  if (!subscriptionsOn || configuredFor == null) return;
+  const { default: Purchases } = await load();
+  await Purchases.invalidateCustomerInfoCache();
+}
+
 /** Calls back whenever RevenueCat learns of a change (a renewal, a refund). */
 export async function onProStatusChange(listener: (status: ProStatus) => void): Promise<() => void> {
   const { default: Purchases } = await load();

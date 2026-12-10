@@ -5,6 +5,7 @@ import type { Access } from '@/domain/entitlements';
 import { NO_PRO, type ProStatus } from '@/domain/subscription';
 import {
   forget,
+  forgetCachedProStatus,
   getProStatus,
   getTrialOffer,
   identify,
@@ -112,6 +113,20 @@ export function useRedeemCode() {
     },
     onSettled: () => client.invalidateQueries({ queryKey: ['subscription'] }),
   });
+}
+
+/**
+ * Asks RevenueCat afresh, for a pull to refresh: a month granted on the
+ * server (a referral reward) reaches the phone no other way while it stays
+ * on the screen.
+ */
+export function useRefreshProStatus() {
+  const client = useQueryClient();
+  return async () => {
+    if (!subscriptionsOn) return;
+    await forgetCachedProStatus().catch(() => undefined);
+    await client.refetchQueries({ queryKey: qk.proStatus, type: 'active' });
+  };
 }
 
 /** What hasFeature needs to decide. */

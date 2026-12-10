@@ -142,7 +142,8 @@ export default function WorkoutSummaryScreen() {
         {summary.empty ? null : <ProPromo place="summary" />}
 
         {/* A photo for the friends feed, while the session's still fresh. */}
-        {id ? <WorkoutPhotoCard workoutId={id} /> : null}
+        {/* Only for your own workout, once found (it's cached from the session just ended): a link to someone else's finds none. */}
+        {id && workout.data ? <WorkoutPhotoCard workoutId={id} /> : null}
 
         {/* The one-time sharing question, for someone with a friend who hasn't
             answered it on the Friends tab: right after a workout is when they

@@ -662,6 +662,13 @@ check(
 await asService(() => db.query(`delete from storage.objects where bucket_id = 'workout-photos' and name = $1`, [serious.path]));
 await asService(() => db.query(`select rpc_photo_cleanup_done($1)`, [[serious.path]]));
 check('the original then goes', (await fileState(serious.path)) === null);
+check(
+  'its released holds stay, with what they noted, for the 180 days (0059)',
+  (await db.query(
+    `select count(*)::int as c from photo_holds where object_path = $1 and released_at is not null and context ? 'reporter'`,
+    [serious.path],
+  )).rows[0].c >= 1,
+);
 const securedContext = (await db.query(`select context from photo_cases where id = $1`, [opened.case_id])).rows[0].context;
 check(
   'the case keeps a report filed while the copy was made, with its reporter',
@@ -711,10 +718,30 @@ check(
   'nor without saying who authorised it',
   (await errorOf(() => db.query(`update photo_cases set released_at = now() where id = $1`, [opened.case_id]))) !== null,
 );
+// A second case on one of the photos the first is keeping (0059).
+const second2 = (await asService(() => db.query(`select * from rpc_photo_case_open($1, 'second case')`, [other.path]))).rows[0];
+await asService(() =>
+  db.query(`insert into storage.objects (bucket_id, name) values ('workout-photo-evidence', $1)`, [second2.evidence_path]),
+);
+const secondOriginal = (await asService(() => db.query(`select rpc_photo_case_secured($1) as p`, [second2.case_id]))).rows[0].p;
+check('securing a second case still deletes the original', secondOriginal === other.path);
+await db.query(`update photo_cases set released_at = now(), release_authorized_by = 'Rhett' where id = $1`, [second2.case_id]);
+check(
+  "a released case's copy isn't deleted while another case for the owner is open",
+  !(await asService(() => db.query(`select name from rpc_photo_case_cleanup_batch(100)`))).rows.some(
+    (r) => r.name === second2.evidence_path,
+  ),
+);
 await db.query(`update photo_cases set released_at = now(), release_authorized_by = 'Rhett' where id = $1`, [opened.case_id]);
 check("releasing the case releases its holds on the owner's other photos", !(await activeHolds(other.path)).includes('case'));
 const toDelete = (await asService(() => db.query(`select name from rpc_photo_case_cleanup_batch(10)`))).rows.map((r) => r.name);
-check('once released, cleanup is given its evidence copy', toDelete.includes(opened.evidence_path), toDelete);
+check(
+  'once released, cleanup is given its evidence copy, and the second case\'s too',
+  toDelete.includes(opened.evidence_path) && toDelete.includes(second2.evidence_path),
+  toDelete,
+);
+await asService(() => db.query(`delete from storage.objects where bucket_id = 'workout-photo-evidence' and name = $1`, [second2.evidence_path]));
+await asService(() => db.query(`select rpc_photo_case_cleanup_done($1)`, [[second2.evidence_path]]));
 await asService(() => db.query(`delete from storage.objects where bucket_id = 'workout-photo-evidence' and name = $1`, [opened.evidence_path]));
 await asService(() => db.query(`select rpc_photo_case_cleanup_done($1)`, [[opened.evidence_path]]));
 const closedCase = (await db.query(`select * from photo_cases where id = $1`, [opened.case_id])).rows[0];
