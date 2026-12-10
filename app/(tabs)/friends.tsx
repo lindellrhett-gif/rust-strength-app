@@ -22,6 +22,7 @@ import { ReferralCard } from '@/components/ReferralCard';
 import { SharePrompt } from '@/components/SharePrompt';
 import { useFriendFeed, useReact } from '@/data/feed';
 import { useFriendships } from '@/data/friends';
+import { useRefreshProStatus } from '@/data/subscription';
 import { useProfile } from '@/data/profile';
 import { useReportPhotoPrompt } from '@/data/workoutPhotos';
 import type { ReactionId } from '@/domain/feed';
@@ -132,9 +133,19 @@ export default function FriendsScreen() {
   // Only a pull shows the spinner. A background refetch, which follows every
   // reaction, would otherwise move the feed under your finger.
   const [refreshing, setRefreshing] = useState(false);
+  // Pro too: a referral month granted since would otherwise leave the trial
+  // banner showing beside the card that says the month arrived.
+  const refreshPro = useRefreshProStatus();
   const refresh = async () => {
     setRefreshing(true);
-    await settledOrAfter(Promise.allSettled([feed.refetch(), friendships.refetch(), queryClient.refetchQueries({ queryKey: qk.referrals, type: 'active' })]));
+    await settledOrAfter(
+      Promise.allSettled([
+        feed.refetch(),
+        friendships.refetch(),
+        queryClient.refetchQueries({ queryKey: qk.referrals, type: 'active' }),
+        refreshPro(),
+      ]),
+    );
     setRefreshing(false);
   };
 

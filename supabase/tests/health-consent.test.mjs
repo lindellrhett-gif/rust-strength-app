@@ -120,7 +120,10 @@ for (const t of ['workouts', 'sets', 'workout_exercises', 'activities', 'runs', 
 await db.query(`update profiles set share_steps = true where user_id = $1`, [noRecord]);
 const steps = await errorOf(() =>
   asUser(db, noRecord, () =>
-    db.query(`select rpc_sync_daily_steps($1::jsonb)`, [JSON.stringify([{ day: '2026-12-01', steps: 5000 }])]),
+    // Yesterday: steps older than a week are refused for that reason first.
+    db.query(`select rpc_sync_daily_steps($1::jsonb)`, [
+      JSON.stringify([{ day: new Date(Date.now() - 86_400_000).toISOString().slice(0, 10), steps: 5000 }]),
+    ]),
   ),
 );
 check('steps sent through their RPC are refused too', /Agree to the Terms/.test(steps ?? ''), steps);

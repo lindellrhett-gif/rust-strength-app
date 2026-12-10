@@ -9,7 +9,8 @@
  *  2. copies the file to the workout-photo-evidence bucket, which nobody
  *     signed in to the app can reach;
  *  3. marks the case secured (rpc_photo_case_secured), which checks the
- *     copy is there and releases the original's holds;
+ *     copy is there and releases the original's holds (an open case that
+ *     was keeping it notes the copy instead, 0059);
  *  4. deletes the original from workout-photos, so links already handed
  *     out stop working, and drops its row.
  *
