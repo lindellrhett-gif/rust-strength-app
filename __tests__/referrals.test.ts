@@ -209,6 +209,17 @@ describe('granting a month', () => {
     expect(paidProNow(behind({ period_type: 'trial' }), now)).toBe(false);
     expect(paidProNow(behind({ is_sandbox: true }), now)).toBe(false);
     expect(paidProNow(behind({ period_type: 'normal' }), now)).toBe(true);
+    // Nor when the entitlement names the trial or test purchase itself.
+    const named = (sub: Record<string, unknown>) =>
+      ({
+        subscriber: {
+          entitlements: { rust_strength_pro: { expires_date: '2027-01-08T12:00:00Z', product_identifier: 'pro_monthly' } },
+          subscriptions: { pro_monthly: { store: 'app_store', expires_date: '2027-01-08T12:00:00Z', ...sub } },
+        },
+      }) as never;
+    expect(paidProNow(named({ period_type: 'trial' }), now)).toBe(false);
+    expect(paidProNow(named({ is_sandbox: true }), now)).toBe(false);
+    expect(paidProNow(named({ period_type: 'normal' }), now)).toBe(true);
   });
 
   it('builds RevenueCat’s URLs, escaping the ids', () => {

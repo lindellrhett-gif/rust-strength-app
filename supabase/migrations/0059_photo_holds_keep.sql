@@ -18,9 +18,10 @@
 --    the same owner is open. Closing cases stays as it was (no case can
 --    block another's closing); only the deleting of copies waits.
 --
--- Run it when nothing is being reported: dropping the key briefly locks
--- photo_holds and photo_files. It gives up after 5 seconds rather than
--- queueing behind a report; run it again if it does.
+-- Run it while no photos are being posted or reported (before 1.4.0 is
+-- out, nobody can): dropping the key briefly locks photo_holds and
+-- photo_files. It gives up after 5 seconds rather than queueing behind a
+-- report; run it again if it does.
 
 set lock_timeout = '5s';
 
@@ -42,10 +43,14 @@ as $$
   select c.evidence_path
   from photo_cases c
   where c.released_at is not null and c.evidence_deleted_at is null
-    and not exists (
-      select 1 from photo_cases o
-      where o.released_at is null and o.id <> c.id
-        and o.owner_id is not null and o.owner_id = c.owner_id
+    and (
+      -- Law enforcement asked for it to be destroyed: no waiting.
+      nullif(btrim(coalesce(c.destruction_requested_by, '')), '') is not null
+      or not exists (
+        select 1 from photo_cases o
+        where o.released_at is null and o.id <> c.id
+          and o.owner_id is not null and o.owner_id = c.owner_id
+      )
     )
   order by c.released_at
   limit greatest(1, least(coalesce(p_limit, 100), 1000));

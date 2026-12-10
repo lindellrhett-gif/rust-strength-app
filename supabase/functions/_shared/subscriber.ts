@@ -111,7 +111,10 @@ export function paidPro(data: V1Subscriber | null | undefined, now: Date): PaidP
     const sub = subscriber?.subscriptions?.[productId];
     const oneTime = subscriber?.non_subscriptions?.[productId]?.at(-1);
     const store = sub?.store ?? oneTime?.store;
-    if (store && store !== 'promotional' && !sub?.refunded_at && !oneTime?.refunded_at) return { productId, sub, oneTime };
+    const unpaid =
+      !!sub?.refunded_at || !!oneTime?.refunded_at || !!sub?.is_sandbox || !!oneTime?.is_sandbox ||
+      (sub?.period_type ?? '').toLowerCase() === 'trial';
+    if (store && store !== 'promotional' && !unpaid) return { productId, sub, oneTime };
   }
   let best: { productId: string; sub: V1Subscription; end: number } | null = null;
   for (const [id, sub] of Object.entries(subscriber?.subscriptions ?? {})) {
