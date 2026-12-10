@@ -44,6 +44,7 @@ supabase/dev-setup/
 
 # screenshots straight off the phone; the resized ones are kept
 store/screenshots/raw/
+store/screenshots/raw-play/
 
 # Claude Code context, kept on this PC only
 CLAUDE.md
