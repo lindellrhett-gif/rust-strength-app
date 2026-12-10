@@ -26,3 +26,21 @@ export function tabTitle(routeName: string | undefined): string {
   }
   return TAB_TITLES.index;
 }
+
+/** The sign-in screens' names, for the back button on the legal pages they open. */
+const AUTH_TITLES: Record<string, string> = {
+  'sign-in': 'Sign in',
+  'sign-up': 'Create account',
+  'forgot-password': 'Reset password',
+  'confirm-email': 'Confirm email',
+};
+
+/**
+ * The label for a sign-in screen route name, so Terms opened from Create
+ * account goes back to "Create account", not "Sign in". Sign in is where the
+ * group opens, so it is the fallback.
+ */
+export function authTitle(routeName: string | undefined): string {
+  if (routeName && Object.prototype.hasOwnProperty.call(AUTH_TITLES, routeName)) return AUTH_TITLES[routeName];
+  return AUTH_TITLES['sign-in'];
+}

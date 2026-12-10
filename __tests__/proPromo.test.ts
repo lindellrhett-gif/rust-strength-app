@@ -6,6 +6,7 @@ import {
   promoFeatures,
   promoFinePrint,
   promoHeadline,
+  proPitch,
   shouldShowPromo,
   trialOffer,
   upsellButtonLabel,
@@ -132,6 +133,15 @@ describe('banner wording', () => {
       'the food diary, the AI coach and workout photos',
     );
     expect(promoFeatureLine([])).toBe('');
+  });
+
+  it('pitches Pro in the same words everywhere', () => {
+    const f = (feature: string, title: string) => ({ feature, title, detail: '', available: true }) as never;
+    expect(proPitch([f('nutrition', 'Food diary'), f('coach', 'AI coach'), f('photos', 'Workout photos')])).toBe(
+      'Pro adds the food diary, the AI coach and workout photos.',
+    );
+    expect(proPitch([f('nutrition', 'Food diary'), f('coach', 'AI coach')])).toBe('Pro adds the food diary and the AI coach.');
+    expect(proPitch([])).toBe('See what Pro adds.');
   });
 });
 

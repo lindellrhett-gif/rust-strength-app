@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 
-import { TAB_TITLES, tabTitle } from '../src/domain/tabs';
+import { TAB_TITLES, authTitle, tabTitle } from '../src/domain/tabs';
 
 describe('tabTitle', () => {
   it('names each tab', () => {
@@ -34,5 +34,14 @@ describe('tab layout', () => {
   it('gives the (tabs) group a title in the root stack', () => {
     const root = readFileSync('app/_layout.tsx', 'utf8');
     expect(root).toMatch(/name="\(tabs\)"[\s\S]{0,80}options=/);
+  });
+});
+
+describe('authTitle', () => {
+  it('names the sign-in screen a legal page goes back to', () => {
+    expect(authTitle('sign-up')).toBe('Create account');
+    expect(authTitle('sign-in')).toBe('Sign in');
+    expect(authTitle(undefined)).toBe('Sign in');
+    expect(authTitle('__proto__')).toBe('Sign in');
   });
 });

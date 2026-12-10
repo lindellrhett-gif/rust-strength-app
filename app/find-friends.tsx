@@ -37,7 +37,13 @@ export default function FindFriends() {
   const incoming = edges.filter((e) => e.status === 'pending' && !e.outgoing);
   const outgoing = edges.filter((e) => e.status === 'pending' && e.outgoing);
 
-  const knownIds = new Set(edges.map((e) => e.otherUserId));
+  // What you already are to each person, for the search results.
+  const known = new Map(
+    edges.map((e) => [
+      e.otherUserId,
+      e.status === 'accepted' ? 'Friends' : e.outgoing ? 'Request sent' : 'Sent you a request',
+    ]),
+  );
 
   const saved = (title: string) => ({
     onError: (e: unknown) =>
@@ -79,15 +85,15 @@ export default function FindFriends() {
                 <InviteFriendsButton />
               </View>
             ) : (
-              (search.data ?? []).map((u) => (
-                <View key={u.user_id} style={styles.row}>
+              (search.data ?? []).map((u, i) => (
+                <View key={u.user_id} style={[styles.row, i === 0 && styles.firstRow]}>
                   <Avatar name={u.display_name || u.username} size={36} />
                   <View style={styles.rowMain}>
                     <Text style={text.body}>@{u.username}</Text>
                     {u.display_name ? <Text style={text.caption}>{u.display_name}</Text> : null}
                   </View>
-                  {knownIds.has(u.user_id) ? (
-                    <Text style={text.caption}>already connected</Text>
+                  {known.has(u.user_id) ? (
+                    <Text style={text.caption}>{known.get(u.user_id)}</Text>
                   ) : (
                     <Button
                       label="Add"
@@ -226,6 +232,8 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
+  // Nothing above the first result to divide it from.
+  firstRow: { borderTopWidth: 0 },
   rowPressed: { backgroundColor: colors.surfaceRaised },
   rowMain: { gap: 2, flexShrink: 1, flex: 1 },
   // Stacked, so the name fits: you're deciding on the person.
