@@ -4,6 +4,7 @@ import {
   manageStore,
   NO_PRO,
   PRO_ENTITLEMENT,
+  proForLife,
   PRO_FEATURE_LIST,
   hasSellableFeatures,
   keyKind,
@@ -125,6 +126,9 @@ describe('proStatusFrom', () => {
     expect(s.lifetime).toBe(false);
     expect(statusLine(s, (iso) => iso.slice(0, 10))).toBe('Pro · active');
     expect(cancelInstructions(s)).not.toBeNull();
+    expect(proForLife(s, now)).toBe(true);
+    expect(proForLife({ ...s, expiresAt: '2027-01-09T00:00:00Z' }, now)).toBe(false);
+    expect(proForLife(NO_PRO, now)).toBe(false);
   });
 
   it('knows a lifetime purchase never expires', () => {

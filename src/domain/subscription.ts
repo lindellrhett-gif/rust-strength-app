@@ -117,6 +117,16 @@ export const NO_PRO: ProStatus = {
  */
 const FOR_LIFE_MS = 100 * 365.25 * 24 * 60 * 60 * 1000;
 
+/**
+ * Whether this Pro never runs out: bought for life, or granted for life,
+ * even with a store plan running alongside the grant.
+ */
+export function proForLife(status: ProStatus | null | undefined, now: number = Date.now()): boolean {
+  if (!status?.active) return false;
+  if (status.lifetime || status.expiresAt == null) return true;
+  return Date.parse(status.expiresAt) - now > FOR_LIFE_MS;
+}
+
 export function proStatusFrom(info: CustomerInfoLike | null | undefined, now: number = Date.now()): ProStatus {
   const e = info?.entitlements.active[PRO_ENTITLEMENT];
   if (!e || !e.isActive) return NO_PRO;

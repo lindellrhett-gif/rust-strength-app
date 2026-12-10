@@ -8,6 +8,7 @@ import { useInviteFriends } from './InviteFriendsButton';
 import { useProfile } from '@/data/profile';
 import { useMyReferrals, useSetReferrer } from '@/data/referrals';
 import { useProStatus } from '@/data/subscription';
+import { proForLife } from '@/domain/subscription';
 import {
   REFERRAL_RULES,
   referralDetail,
@@ -38,7 +39,7 @@ export function ReferralCard({ style }: { style?: StyleProp<ViewStyle> } = {}) {
   // invited them, since that is what counts for the friend. The server only
   // knows Pro with no end date; Pro given for life ends ~200 years out, which
   // the app's own status reads as lifetime.
-  if (s.lifetime || pro.data?.lifetime) {
+  if (s.lifetime || proForLife(pro.data)) {
     return s.can_name_inviter ? (
       <Card style={style}>
         <WhoInvitedYou />

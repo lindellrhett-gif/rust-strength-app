@@ -76,7 +76,7 @@ export function ProPromo({ place, onState }: { place: PromoPlace; onState?: (sta
   // Lets the screen hold back its other Pro pitch while this one shows, or
   // until it is known that this one won't, so nothing appears and vanishes.
   const state: PromoState =
-    !subscriptionsOn || status.isError || (status.data != null && !notPro)
+    !subscriptionsOn || (status.data == null && status.isError) || (status.data != null && !notPro)
       ? 'hidden'
       : onScreen
         ? 'shown'

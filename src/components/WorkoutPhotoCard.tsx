@@ -180,9 +180,9 @@ export function WorkoutPhotoCard({ workoutId, pitch = true }: Props) {
     );
 
   if (!offered && !current && !photo.isError) return null;
-  // A free account with nothing to remove: the card is only a Pro pitch, and
-  // another one is showing.
-  if (!pro && !pitch && !current && !photo.isError) return null;
+  // A free account with no photo known: the card is only a Pro pitch, and
+  // another one is showing. (Its own workout page still shows the card.)
+  if (!pro && !pitch && !current) return null;
 
   return (
     <Card title="Photo">
