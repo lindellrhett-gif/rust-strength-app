@@ -233,7 +233,7 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
   },
   // Nothing above the first result to divide it from.
-  firstRow: { borderTopWidth: 0, paddingTop: 0 },
+  firstRow: { borderTopWidth: 0 },
   rowPressed: { backgroundColor: colors.surfaceRaised },
   rowMain: { gap: 2, flexShrink: 1, flex: 1 },
   // Stacked, so the name fits: you're deciding on the person.
