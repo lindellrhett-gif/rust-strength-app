@@ -37,8 +37,8 @@
   },
   {
     "file": "7-food.png",
-    "heading": "Scan it, log it",
-    "accent": "log it",
+    "heading": "Track what you eat",
+    "accent": "what you eat",
     "sub": "Food diary with Rust Strength Pro"
   },
   {
