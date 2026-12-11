@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, EmptyState, LoadingView } from '@/components';
 import { WorkoutPhotoCard } from '@/components/WorkoutPhotoCard';
+import { CoachHeaderButton } from '@/components/coach/CoachCards';
 import { RestTimerBar } from '@/components/RestTimerBar';
 import { SaveTemplateModal } from '@/components/SaveTemplateModal';
 import { WorkoutTimer } from '@/components/WorkoutTimer';
@@ -192,8 +193,10 @@ export default function WorkoutScreen() {
       <Stack.Screen
         options={{
           title: inProgress ? 'Active workout' : 'Workout',
-          headerRight:
-            !inProgress && hasSets
+          // Mid-workout, the coach is a tap away; once it's done, Share.
+          headerRight: inProgress
+            ? () => <CoachHeaderButton inStack />
+            : hasSets
               ? () => (
                   <Pressable
                     onPress={() => router.push(`/share/workout/${id}`)}
