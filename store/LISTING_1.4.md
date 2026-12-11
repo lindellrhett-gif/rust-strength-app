@@ -336,13 +336,17 @@ heading, the words in blue, and the line under it.
 | 2 | Add-set screen with the suggestion card | Know what to **lift next** | A suggested weight after every set |
 | 3 | Active workout, Up Next banner | Your workout, **set by set** | What's up next, your plan and a rest timer |
 | 4 | Summary with a personal record and the coach note | See every **personal record** | And a coach note after each workout |
-| 5 | Friends feed with a workout photo and the invite card | Train with your **friends** | Workout photos with Pro, in the US |
-| 6 | Run summary (simulated route) | Track your runs with **GPS** | Pace, splits and your route |
-| 7 | Food diary day | Scan it, **log it** | Food diary with Rust Strength Pro |
+| 5 | Friends feed with Rhett's own workout photo | Train with your **friends** | Workout photos with Pro, in the US |
+| 6 | Run in progress (simulated Central Park route) | Track your runs with **GPS** | Distance, pace and your route |
+| 7 | Food diary day | Track **what you eat** | Food diary with Rust Strength Pro |
 | 8 | Progress / trophies | Your progress **at a glance** | Streaks, records and every muscle group |
 
 App Store: 6.9-inch, shot on an iPhone 17 Pro Max simulator, captioned to
-1290 x 2796. For the U.K., Australia and Canada localizations, swap #5 for a
-feed shot without a photo, captioned "Share sessions, react and compete".
-Google Play: shot on the Pixel emulator, captioned to 1080 x 1920 (9:16).
+1290 x 2796 (`screenshots/appstore/`). For the U.K., Australia and Canada
+localizations, use `screenshots/appstore-intl/5-friends.png` (no photo,
+captioned "Share sessions, react and compete") in place of #5, and leave out
+#4, whose Photo card only shows in the United States.
+Google Play: shot on a Pixel 8 emulator, captioned to 1080 x 1920 (9:16) in
+`screenshots/play/`. One Play listing serves every country, so its #5 caption
+says "in the US".
 Other people's names and avatars are painted out, as in 1.2.2.
