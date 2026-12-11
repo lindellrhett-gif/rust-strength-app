@@ -161,6 +161,15 @@ export function promoFeatureLine(list: readonly ProFeature[]): string {
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
+/**
+ * The one line every Pro pitch uses (the banners, the photo card, its
+ * upsell), so Pro reads the same wherever it is offered: "Pro adds the food
+ * diary, the AI coach and workout photos."
+ */
+export function proPitch(list: readonly ProFeature[]): string {
+  return list.length ? `Pro adds ${promoFeatureLine(list)}.` : 'See what Pro adds.';
+}
+
 // --- Pace -------------------------------------------------------------------
 
 /** When each banner last showed and was dismissed on this phone (epoch ms). */

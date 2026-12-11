@@ -4,6 +4,7 @@ import {
   manageStore,
   NO_PRO,
   PRO_ENTITLEMENT,
+  proForLife,
   PRO_FEATURE_LIST,
   hasSellableFeatures,
   keyKind,
@@ -70,7 +71,64 @@ describe('proStatusFrom', () => {
       expiresAt: '2027-10-03T12:00:00Z',
       productId: 'yearly',
       store: null,
+      given: false,
     });
+  });
+
+  it('reads Pro given for life (ends ~200 years out) as lifetime, with nothing to manage', () => {
+    const now = Date.parse('2026-12-10T00:00:00Z');
+    const s = proStatusFrom(
+      {
+        entitlements: {
+          active: {
+            rust_strength_pro: pro({ expirationDate: '2226-10-22T04:10:00Z', willRenew: false, store: 'PROMOTIONAL', productIdentifier: 'rc_promo_rust_strength_pro_lifetime' }),
+          },
+        },
+        activeSubscriptions: ['rc_promo_rust_strength_pro_lifetime'],
+      },
+      now,
+    );
+    expect(s.lifetime).toBe(true);
+    expect(s.given).toBe(true);
+    expect(statusLine(s, (iso) => iso.slice(0, 10))).toBe('Pro · lifetime');
+    expect(cancelInstructions(s)).toBeNull();
+  });
+
+  it('says a free month ends, and offers nothing to manage or cancel', () => {
+    const now = Date.parse('2026-12-10T00:00:00Z');
+    const s = proStatusFrom(
+      {
+        entitlements: {
+          active: { rust_strength_pro: pro({ expirationDate: '2027-01-09T00:00:00Z', willRenew: false, store: 'PROMOTIONAL' }) },
+        },
+        activeSubscriptions: ['rc_promo_rust_strength_pro_custom'],
+      },
+      now,
+    );
+    expect(s.lifetime).toBe(false);
+    expect(s.given).toBe(true);
+    expect(statusLine(s, (iso) => iso.slice(0, 10))).toBe('Pro · free until 2027-01-09');
+    expect(cancelInstructions(s)).toBeNull();
+  });
+
+  it('still treats a grant as bought when a store plan runs alongside it', () => {
+    const now = Date.parse('2026-12-10T00:00:00Z');
+    const s = proStatusFrom(
+      {
+        entitlements: {
+          active: { rust_strength_pro: pro({ expirationDate: '2227-01-01T00:00:00Z', willRenew: false, store: 'PROMOTIONAL' }) },
+        },
+        activeSubscriptions: ['rc_promo_rust_strength_pro_lifetime', 'monthly'],
+      },
+      now,
+    );
+    expect(s.given).toBe(false);
+    expect(s.lifetime).toBe(false);
+    expect(statusLine(s, (iso) => iso.slice(0, 10))).toBe('Pro · active');
+    expect(cancelInstructions(s)).not.toBeNull();
+    expect(proForLife(s, now)).toBe(true);
+    expect(proForLife({ ...s, expiresAt: '2027-01-09T00:00:00Z' }, now)).toBe(false);
+    expect(proForLife(NO_PRO, now)).toBe(false);
   });
 
   it('knows a lifetime purchase never expires', () => {

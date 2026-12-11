@@ -7,6 +7,8 @@ import { Field } from './Field';
 import { useInviteFriends } from './InviteFriendsButton';
 import { useProfile } from '@/data/profile';
 import { useMyReferrals, useSetReferrer } from '@/data/referrals';
+import { useProStatus } from '@/data/subscription';
+import { proForLife } from '@/domain/subscription';
 import {
   REFERRAL_RULES,
   referralDetail,
@@ -29,14 +31,18 @@ export function ReferralCard({ style }: { style?: StyleProp<ViewStyle> } = {}) {
   const status = useMyReferrals();
   const profile = useProfile();
   const invite = useInviteFriends();
+  const pro = useProStatus();
   const s = status.data;
-  if (!s) return null;
+  // Waits for Pro too, which can say lifetime where the server doesn't.
+  if (!s || (pro.data === undefined && !pro.isError)) return null;
   // Lifetime members have nothing to earn; a new one can still say who
-  // invited them, since that is what counts for the friend.
-  if (s.lifetime) {
+  // invited them, since that is what counts for the friend. The server only
+  // knows Pro with no end date; Pro given for life ends ~200 years out, which
+  // the app's own status reads as lifetime.
+  if (s.lifetime || proForLife(pro.data)) {
     return s.can_name_inviter ? (
       <Card style={style}>
-        <WhoInvitedYou />
+        <WhoInvitedYou alone />
       </Card>
     ) : null;
   }
@@ -69,7 +75,7 @@ export function ReferralCard({ style }: { style?: StyleProp<ViewStyle> } = {}) {
 }
 
 /** A new account names the friend who invited them, once, in their first week. */
-function WhoInvitedYou() {
+function WhoInvitedYou({ alone = false }: { alone?: boolean } = {}) {
   const setReferrer = useSetReferrer();
   const [name, setName] = useState('');
   const [message, setMessage] = useState<{ ok: boolean; message: string } | null>(null);
@@ -83,7 +89,7 @@ function WhoInvitedYou() {
     });
 
   return (
-    <View style={styles.who}>
+    <View style={[styles.who, alone && styles.whoAlone]}>
       <Field
         label="Did a friend invite you? Enter their @username"
         value={name}
@@ -111,6 +117,8 @@ function WhoInvitedYou() {
 
 const styles = StyleSheet.create({
   who: { gap: spacing.sm, paddingBottom: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.border },
+  // The only thing on the card: nothing below it to divide it from.
+  whoAlone: { paddingBottom: 0, borderBottomWidth: 0 },
   track: { height: 6, borderRadius: radius.pill, backgroundColor: colors.border, overflow: 'hidden' },
   fill: { height: 6, borderRadius: radius.pill, backgroundColor: colors.primary },
 });

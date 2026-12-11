@@ -48,7 +48,9 @@ export function ProCard({ onOpenCustomerCenter }: { onOpenCustomerCenter?: () =>
     <Card title="Rust Strength Pro">
       <Text style={text.body}>{pro ? statusLine(pro, formatDate) : 'Checking…'}</Text>
       {finePrint ? <Text style={text.caption}>{finePrint}</Text> : null}
-      {pro?.active ? (
+      {/* Given Pro (a free month, or for life) has nothing to manage, and the
+          paywall won't open while Pro is active. */}
+      {pro?.active && pro.given ? null : pro?.active ? (
         <Button
           label={pro.lifetime ? 'Purchase help' : 'Manage subscription'}
           variant="secondary"

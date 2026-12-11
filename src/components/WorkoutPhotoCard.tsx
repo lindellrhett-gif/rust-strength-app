@@ -14,6 +14,8 @@ import {
   type PickedPhoto,
 } from '@/data/workoutPhotos';
 import { hasFeature } from '@/domain/entitlements';
+import { promoFeatures, proPitch } from '@/domain/proPromo';
+import { PRO_FEATURE_LIST } from '@/domain/subscription';
 import { photoAspect } from '@/domain/workoutPhoto';
 import { forgetPendingPick, rememberPendingPick } from '@/lib/pendingPhotoPick';
 import { usePhotosOfferedHere } from '@/lib/photosHere';
@@ -67,6 +69,12 @@ async function pickPhoto(source: Source, userId: string, workoutId: string): Pro
 
 interface Props {
   workoutId: string;
+  /**
+   * Whether this card may pitch Pro to a free account. False while another
+   * Pro pitch is on the screen, or may still appear (the summary's trial
+   * banner), so there's one at a time.
+   */
+  pitch?: boolean;
 }
 
 /**
@@ -78,7 +86,7 @@ interface Props {
  * removed, and if the check fails the card stays, so a photo can't be left
  * stranded without its Remove button.
  */
-export function WorkoutPhotoCard({ workoutId }: Props) {
+export function WorkoutPhotoCard({ workoutId, pitch = true }: Props) {
   const { userId } = useAuth();
   const photo = useWorkoutPhoto(workoutId);
   const setPhoto = useSetWorkoutPhoto();
@@ -110,7 +118,7 @@ export function WorkoutPhotoCard({ workoutId }: Props) {
     new Promise<boolean>((resolve) =>
       Alert.alert(
         'Workout photos are part of Pro',
-        'Rust Strength Pro lets you add a photo to your workouts for your friends to see. Seeing your friends’ photos stays free.',
+        `${proPitch(promoFeatures(PRO_FEATURE_LIST, offered))} Seeing your friends’ photos stays free.`,
         [
           { text: 'Not now', style: 'cancel', onPress: () => resolve(false) },
           {
@@ -172,6 +180,9 @@ export function WorkoutPhotoCard({ workoutId }: Props) {
     );
 
   if (!offered && !current && !photo.isError) return null;
+  // A free account with no photo known: the card is only a Pro pitch, and
+  // another one is showing. (Its own workout page still shows the card.)
+  if (!pro && !pitch && !current) return null;
 
   return (
     <Card title="Photo">
@@ -185,13 +196,13 @@ export function WorkoutPhotoCard({ workoutId }: Props) {
         />
       ) : offered ? (
         <Text style={text.bodyMuted}>
-          {sharing
-            ? pro
+          {!pro
+            ? sharing
+              ? 'Workout photos are part of Pro. Add one from today for friends to see with this workout on the feed.'
+              : 'Workout photos are part of Pro. Only you see one while workout sharing is off.'
+            : sharing
               ? 'Add a photo from today. Friends see it with this workout on the feed.'
-              : 'With Pro, add a photo from today for friends to see with this workout on the feed.'
-            : pro
-              ? 'Add a photo from today. Only you see it while workout sharing is off.'
-              : 'With Pro, add a photo from today. Only you see it while workout sharing is off.'}
+              : 'Add a photo from today. Only you see it while workout sharing is off.'}
         </Text>
       ) : (
         <Text style={text.bodyMuted}>Couldn’t check this workout for a photo.</Text>
