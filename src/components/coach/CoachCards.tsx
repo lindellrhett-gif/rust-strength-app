@@ -17,11 +17,15 @@ import { colors } from '@/theme/colors';
 import { radius, spacing, text } from '@/theme/typography';
 
 /**
- * The coach button in the Today, Food and Progress headers, so a question is
- * one tap away on those tabs. Without Pro it leads to the coach's preview and
- * the paywall, like the row on Today.
+ * The coach button in the Today, Food and Progress headers and on an active
+ * workout, so a question is one tap away there. Without Pro it leads to the
+ * coach's preview and the paywall, like the row on Today.
+ *
+ * `inStack` is for a stack screen's header, where the system already spaces
+ * the button from the edge (and on iOS draws it in its own pill), so the tab
+ * headers' right margin would only push the icon off centre.
  */
-export function CoachHeaderButton() {
+export function CoachHeaderButton({ inStack = false }: { inStack?: boolean }) {
   const router = useRouter();
   return (
     <Pressable
@@ -29,7 +33,7 @@ export function CoachHeaderButton() {
       hitSlop={10}
       accessibilityRole="button"
       accessibilityLabel="Ask your coach"
-      style={styles.headerButton}
+      style={inStack ? undefined : styles.headerButton}
     >
       <Ionicons name="chatbubble-ellipses-outline" size={23} color={colors.text} />
     </Pressable>

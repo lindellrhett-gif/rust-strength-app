@@ -1,5 +1,5 @@
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
-import { Stack } from 'expo-router';
+import { Stack, ThemeProvider } from 'expo-router';
 import { getFocusedRouteNameFromRoute } from 'expo-router/react-navigation';
 import { StatusBar } from 'expo-status-bar';
 import { LogBox } from 'react-native';
@@ -28,6 +28,7 @@ import { AuthProvider, useAuth } from '@/providers/AuthProvider';
 import { ConsentGateProvider, useConsentGate } from '@/providers/ConsentGateProvider';
 import { RestTimerProvider } from '@/providers/RestTimerProvider';
 import { colors } from '@/theme/colors';
+import { navigationTheme } from '@/theme/navigationTheme';
 
 // Both run at import time, before anything renders. The queue is restored
 // during the first paint, and a restored write has no function attached — so
@@ -238,7 +239,10 @@ export default function RootLayout() {
             <OfflineBanner />
             <RestTimerGate>
               <AndroidKeyboardRoom>
-                <RootNavigator />
+                {/* Dark, so iOS draws the header buttons for a dark screen. */}
+                <ThemeProvider value={navigationTheme}>
+                  <RootNavigator />
+                </ThemeProvider>
               </AndroidKeyboardRoom>
             </RestTimerGate>
           </AuthProvider>
