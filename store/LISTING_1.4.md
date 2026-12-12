@@ -229,6 +229,134 @@ New in 1.4:
 `239 characters`. French (Canada), if that localization is live: keep the
 "Mise à jour..." line in `WORKOUT_PHOTOS.md`.
 
+### Spanish (Mexico) localization (new in 1.4.0)
+
+Rhett said yes on December 11, 2026. The U.S. App Store also indexes a
+Spanish (Mexico) localization (with French, Portuguese (Brazil) and a few
+others), so this adds a second name, subtitle and 100 keyword characters to
+U.S. search, and shows a Spanish page to U.S. iPhones set to Spanish. The app
+isn't sold in Mexico (checked December 11), so only U.S. users see it, and
+the photo lines can stay as in the U.S. listing. The app itself is English
+only, and the description says so in its first line. Keywords are Spanish
+words people search for; none repeat the name, the subtitle or the U.S.
+keywords. Have a Spanish speaker read it before it goes live if you can.
+
+In App Store Connect: App Information, add the Spanish (Mexico) localization
+(name, subtitle, Privacy Policy URL), then fill the 1.4.0 version page below.
+With no Spanish screenshots, Apple shows the English (U.S.) ones.
+
+**Name** (30 max)
+
+```
+Rust Strength: Rutinas de Gym
+```
+
+`29 characters`
+
+**Subtitle** (30 max)
+
+```
+Coach IA y registro de pesas
+```
+
+`28 characters`
+
+**Keywords** (100 max)
+
+```
+gimnasio,entrenamiento,ejercicio,fuerza,calorias,contador,macros,comida,proteina,correr,pasos,rutina
+```
+
+`100 characters`
+
+**Promotional text** (170 max)
+
+```
+Conoce a tu coach con IA en Rust Strength Pro: respuestas basadas en tus entrenamientos, carreras y diario de comidas. Nuevo: invita amigos y gana meses gratis de Pro.
+```
+
+`167 characters`
+
+**Description** (4,000 max)
+
+```
+Nota: la app está en inglés.
+
+Rust Strength responde la pregunta de todo el que entrena con pesas: ¿cuánto peso le pongo a la siguiente serie? También registra tus carreras, y con Rust Strength Pro tienes un coach con IA que conoce tu entrenamiento y un diario de comidas.
+
+Registra cada serie con el peso, las repeticiones y qué tan difícil se sintió (RPE). Rust Strength estima tu repetición máxima (1RM) y te sugiere el peso para la siguiente serie, redondeado a lo que se puede poner en tu máquina.
+
+COACH CON IA (RUST STRENGTH PRO)
+
+Pregunta sobre tus pesas, tus carreras o lo que comes, y recibe respuestas basadas en tus últimas 8 semanas: entrenamientos, mejores marcas, carreras, diario de comidas y peso.
+Una nota breve del coach en tu resumen después de cada entrenamiento.
+Un repaso cada lunes, con una cosa en la que enfocarte esta semana.
+Apaga el coach o borra su historial cuando quieras.
+
+PESAS
+
+Sugerencias de peso después de cada serie, con la razón de cada una.
+Tus series de la vez pasada a la vista mientras registras.
+Más de 200 ejercicios incluidos, o agrega los tuyos.
+
+CORRER
+
+Registra carreras con GPS, con el teléfono bloqueado: mapa en vivo, distancia, ritmo, parciales y pasos.
+Pausa automática en los semáforos, y avisos por voz opcionales cada milla o kilómetro.
+
+DIARIO DE COMIDAS (RUST STRENGTH PRO)
+
+Busca entre miles de alimentos comunes, o escanea el código de barras de un alimento empacado.
+Calorías, macros, fibra, sodio, azúcares, vitaminas y minerales de cada comida y del día.
+Tu diario de comidas es privado. Tus amigos nunca lo ven.
+
+PROGRESO Y AMIGOS
+
+Rachas, volumen, récords personales, un mapa corporal semanal y una gráfica de progreso para cada ejercicio.
+Un feed con las sesiones y carreras de tus amigos, y tablas de clasificación.
+Fotos de entrenamiento, solo en Estados Unidos: los miembros Pro mayores de 18 años pueden agregar una foto a un entrenamiento terminado. Cada foto se revisa automáticamente y se puede reportar.
+Invita amigos y gana meses gratis de Pro cuando empiecen a entrenar, hasta 6 al año.
+
+PIDE LO MÍNIMO
+
+Sin anuncios. Sin rastreo. La ubicación solo se usa para las carreras que registras y las zonas de privacidad que configuras, y la cámara solo para escanear códigos de barras o tomar una foto de entrenamiento cuando tú lo decides. Las preguntas al coach y las fotos de entrenamiento las procesa Anthropic por nosotros, como explica la Política de Privacidad. Exporta todo, o borra tu cuenta y todos sus datos, desde la app.
+
+RUST STRENGTH PRO
+
+Las pesas, las carreras, los amigos y los trofeos son gratis, y también ver las fotos de tus amigos. El coach con IA, el diario de comidas y publicar fotos de entrenamiento son parte de Rust Strength Pro, que se vende como suscripción mensual o anual (cada una con un mes de prueba gratis) o como compra única de por vida. El pago se carga a tu Apple ID. La suscripción se renueva automáticamente a menos que la canceles al menos 24 horas antes de que termine el periodo. Adminístrala o cancélala en los ajustes de suscripciones de tu Apple ID.
+
+IMPORTANTE
+
+Rust Strength es un registro de entrenamiento, no un consejo médico, y no es para menores de 13 años. El coach es una IA: sus respuestas pueden estar equivocadas, no diagnostica dolores ni lesiones, y los menores de 18 años reciben consejos de entrenamiento sin metas de calorías ni de pérdida de peso. Calienta, usa tu propio criterio y detente si algo te duele. Habla con un médico antes de empezar un nuevo programa de entrenamiento.
+
+Las calorías y los nutrientes vienen de etiquetas, bases de datos y lo que tú escribes, y pueden estar equivocados. La meta de calorías es una estimación, no un plan de alimentación.
+
+Documentos legales (en inglés):
+Política de Privacidad: https://bluestemsoftware.com/rust-strength/privacy.html
+Términos de Uso: https://bluestemsoftware.com/rust-strength/terms.html
+Datos de salud: https://bluestemsoftware.com/rust-strength/health-data.html
+```
+
+`3,964 characters`. The U.S. description, translated, with
+the rest timer, charts, calorie goal and trophies lines cut to fit (Spanish
+runs longer). The legal pages are in English, and the description says so.
+
+**What's New in 1.4.0**
+
+```
+Novedades de la 1.4:
+
+- Fotos de entrenamiento: agrega una foto a un entrenamiento terminado y tus amigos que pueden ver ese entrenamiento la verán en el feed. Publicar fotos es parte de Rust Strength Pro y es solo para mayores de 18 años; ver las fotos de tus amigos es gratis. Cada foto se revisa automáticamente antes de que tus amigos la vean, y puedes reportar cualquier foto desde el ••• de la publicación. Disponible en Estados Unidos.
+- Invita amigos desde la pestaña Friends y gana meses gratis de Pro cuando empiecen a entrenar.
+- Una sola página de Pro para el coach con IA, el diario de comidas y las fotos.
+- Las tarjetas para compartir muestran tu mejor serie real.
+- Política de Privacidad y Términos actualizados, y correcciones.
+```
+
+`745 characters`
+
+**Privacy Policy URL:** https://bluestemsoftware.com/rust-strength/privacy.html
+
 ---
 
 ## Google Play
