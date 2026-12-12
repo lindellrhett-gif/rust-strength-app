@@ -1,42 +1,48 @@
 [
   {
-    "file": "1-suggestion.png",
+    "file": "1-coach.png",
+    "heading": "Your AI coach knows your training",
+    "accent": "AI coach",
+    "sub": "Answers from your own workouts, with Pro"
+  },
+  {
+    "file": "2-suggestion.png",
     "heading": "Know what to lift next",
     "accent": "lift next",
     "sub": "A suggested weight after every set"
   },
   {
-    "file": "2-workout.png",
+    "file": "3-workout.png",
     "heading": "Your workout, set by set",
     "accent": "set by set",
     "sub": "What's up next, your plan and a rest timer"
   },
   {
-    "file": "3-summary.png",
+    "file": "4-summary.png",
     "heading": "See every personal record",
     "accent": "personal record",
-    "sub": "XP, levels and trophies as you go"
+    "sub": "And a coach note after each workout"
   },
   {
-    "file": "4-run.png",
+    "file": "5-friends.png",
+    "heading": "Train with your friends",
+    "accent": "friends",
+    "sub": "Workout photos with Pro, in the US"
+  },
+  {
+    "file": "6-run.png",
     "heading": "Track your runs with GPS",
     "accent": "GPS",
-    "sub": "Pace, splits and your route, screen locked"
+    "sub": "Distance, pace and your route"
   },
   {
-    "file": "5-food.png",
-    "heading": "Scan it, log it",
-    "accent": "log it",
+    "file": "7-food.png",
+    "heading": "Track what you eat",
+    "accent": "what you eat",
     "sub": "Food diary with Rust Strength Pro"
   },
   {
-    "file": "6-friends.png",
-    "heading": "Train with your friends",
-    "accent": "friends",
-    "sub": "Share sessions, react and compete"
-  },
-  {
-    "file": "7-progress.png",
+    "file": "8-progress.png",
     "heading": "Your progress at a glance",
     "accent": "at a glance",
     "sub": "Streaks, records and every muscle group"
