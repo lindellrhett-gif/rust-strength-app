@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Button } from './Button';
 import { ModalScreen } from './ModalScreen';
@@ -23,6 +23,7 @@ import {
   clampStep,
   daysLabel,
   initialAnswers,
+  offerCoachShare,
   planSummary,
   shouldAskQuestions,
   type Choice,
@@ -80,7 +81,8 @@ function startStage(mode: OnboardingMode, profile: ReturnType<typeof useProfile>
   if (mode === 'goal') return 'questions';
   if (mode === 'tour') return 'tour';
   if (profile.data) return shouldAskQuestions(profile.data) ? 'questions' : 'tour';
-  return profile.isLoading ? null : 'tour';
+  // Still being fetched; offline (paused) or failed goes straight to the cards.
+  return profile.fetchStatus === 'fetching' ? null : 'tour';
 }
 
 function FlowSteps({ mode, onDone, save }: { mode: OnboardingMode; onDone: () => void; save: SaveAnswers }) {
@@ -97,6 +99,9 @@ function FlowSteps({ mode, onDone, save }: { mode: OnboardingMode; onDone: () =>
     return (
       <View style={styles.waiting}>
         <ActivityIndicator color={colors.primary} />
+        <Pressable onPress={() => setStage('tour')} hitSlop={12} accessibilityRole="button">
+          <Text style={styles.link}>Skip</Text>
+        </Pressable>
       </View>
     );
   }
@@ -140,6 +145,10 @@ function Questions({
   const profile = useProfile();
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<TrainingAnswers>(() => initialAnswers(profile.data));
+  // Their coach is already on, under a consent that didn't list these: it
+  // reads them only if they say so here. Off until they do.
+  const [offerShare] = useState(() => offerCoachShare(profile.data));
+  const [share, setShare] = useState(false);
   const step = QUESTION_STEPS[index];
   const last = index === QUESTION_STEPS.length - 1;
 
@@ -156,7 +165,7 @@ function Questions({
     const { patch, repRange } = answersPatch(
       answers,
       current ?? { target_rep_low: 0, target_rep_high: 0 },
-      { now: new Date(), setRepRange: mode === 'first' && !!current },
+      { now: new Date(), setRepRange: mode === 'first' && !!current, shareWithCoach: offerShare && share },
     );
     onDone(answers, patch, repRange);
   };
@@ -222,6 +231,24 @@ function Questions({
             })}
           </View>
         )}
+
+        {last && offerShare ? (
+          <View style={styles.share}>
+            <View style={styles.shareText}>
+              <Text style={text.body}>Let the AI coach read these</Text>
+              <Text style={text.caption}>
+                Your answers go to Anthropic with your training summary, so the coach can aim its advice at your
+                goal. Turn the coach off to stop it.
+              </Text>
+            </View>
+            <Switch
+              value={share}
+              onValueChange={setShare}
+              trackColor={{ true: colors.primary, false: colors.border }}
+              accessibilityLabel="Let the AI coach read these answers"
+            />
+          </View>
+        ) : null}
       </ScrollView>
 
       <View style={styles.footer}>
@@ -309,8 +336,6 @@ function PlanPage({
   const plan = planSummary(answers, repRange);
   const canOffer = subscriptionsOn && hasFeature('coach');
   const offerPro = canOffer && status.data?.active === false;
-  // The button waits for the Pro status, so it doesn't change under a thumb
-  // when the trial appears.
   const checking = canOffer && status.isLoading;
 
   return (
@@ -332,9 +357,8 @@ function PlanPage({
         ) : null}
         {checking ? <ActivityIndicator color={colors.primary} /> : null}
       </ScrollView>
-      <View style={[styles.footer, checking && styles.hidden]}>
+      <View style={styles.footer}>
         <Button
-          disabled={checking}
           label={offerPro ? 'Not now' : 'Continue'}
           variant={offerPro ? 'secondary' : 'primary'}
           size="lg"
@@ -387,6 +411,15 @@ const styles = StyleSheet.create({
   chipTextOn: { color: colors.onPrimary },
 
   footer: { paddingHorizontal: spacing.lg, paddingBottom: spacing.lg },
-  hidden: { opacity: 0 },
-  waiting: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  waiting: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.lg },
+  share: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    marginTop: spacing.lg,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  shareText: { flex: 1, gap: 2 },
 });

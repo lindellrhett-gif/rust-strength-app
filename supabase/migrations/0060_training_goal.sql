@@ -19,6 +19,13 @@
 -- training_answered_at: when the questions were last answered. Null means
 -- never, and the app asks on first run; skipping leaves it null.
 --
+-- coach_goal_consented_at: when they agreed to the coach reading the
+-- answers: set by the coach's consent screen from app 1.5 (which lists them),
+-- or by "Let the AI coach read these" on the questions for someone whose
+-- coach was already on. The coach function sends the answers only while this
+-- is at or after coach_consented_at, so turning the coach on again from an
+-- older app, whose consent screen didn't list them, stops it.
+--
 -- Additive: an app that doesn't know the columns never writes them.
 -- Safe to re-run.
 
@@ -27,6 +34,7 @@ alter table profiles add column if not exists training_why text;
 alter table profiles add column if not exists training_experience text;
 alter table profiles add column if not exists training_days smallint;
 alter table profiles add column if not exists training_answered_at timestamptz;
+alter table profiles add column if not exists coach_goal_consented_at timestamptz;
 
 do $$ begin
   alter table profiles add constraint profiles_training_goal_known

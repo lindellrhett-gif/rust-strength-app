@@ -54,6 +54,7 @@ import {
   CUT_SHORT_NOTE,
   estimateCostUsd,
   formatContext,
+  goalConsentCovers,
   HISTORY_MESSAGES,
   historyMessages,
   kindTask,
@@ -204,6 +205,7 @@ Deno.serve(async (req) => {
 
   // --- The summary of their training, read as them. -------------------------
   // With it, the first-run answers (migration 0060), read from the profile.
+  // Sent only if they agreed to the coach reading them under this consent.
   // Optional: a database without the columns yet, or a failed read, leaves
   // them out rather than failing the answer.
   const [{ data: ctxData, error: ctxError }, { data: training, error: trainingError }] = await Promise.all([
@@ -213,9 +215,9 @@ Deno.serve(async (req) => {
     }),
     asUser
       .from('profiles')
-      .select('training_goal, training_why, training_experience, training_days')
+      .select('training_goal, training_why, training_experience, training_days, coach_goal_consented_at')
       .eq('user_id', userId)
-      .maybeSingle<CoachTraining>(),
+      .maybeSingle<CoachTraining & { coach_goal_consented_at: string | null }>(),
   ]);
   // 42703: no such column, before 0060 is applied. Anything else is worth a log line.
   if (trainingError && trainingError.code !== '42703') {
@@ -264,7 +266,16 @@ Deno.serve(async (req) => {
   const theirWords = [...recent.filter((m) => m.role === 'user').map((m) => m.content), ...(request.kind === 'chat' ? [request.message] : [])];
   const adult = context.adult === true && !saysUnder18(theirWords);
 
-  const summary = formatContext({ ...context, adult, training: training ?? null }, { reviewWeek });
+  const answers =
+    training && goalConsentCovers(consentedAt, training.coach_goal_consented_at)
+      ? {
+          training_goal: training.training_goal,
+          training_why: training.training_why,
+          training_experience: training.training_experience,
+          training_days: training.training_days,
+        }
+      : null;
+  const summary = formatContext({ ...context, adult, training: answers }, { reviewWeek });
   // The summary is cached only for the chat, where the next question often
   // follows within five minutes. A note or a check-in is made once, so a
   // cache write (1.25 times the input price) would never be read back.

@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { trainingLine } from '../supabase/functions/_shared/coach';
+import { goalConsentCovers, trainingLine } from '../supabase/functions/_shared/coach';
 import type { Profile } from '@/lib/database.types';
 import {
   DAY_CHOICES,
@@ -16,6 +16,8 @@ import {
   answersPatch,
   canContinue,
   clampStep,
+  coachReadsAnswers,
+  offerCoachShare,
   daysLabel,
   goalLabel,
   initialAnswers,
@@ -41,6 +43,9 @@ const profile = (over: Partial<Profile> = {}): Profile =>
     training_experience: null,
     training_days: null,
     training_answered_at: null,
+    created_at: '2026-12-13T12:00:00Z',
+    coach_consented_at: null,
+    coach_goal_consented_at: null,
     ...over,
   }) as Profile;
 
@@ -77,6 +82,7 @@ describe('the choices', () => {
     expect(Math.max(...DAY_CHOICES)).toBeLessThanOrEqual(7);
     expect(daysLabel(6)).toBe('6+');
     expect(daysLabel(3)).toBe('3');
+    expect(DAY_CHOICES[0]).toBe(1);
   });
 });
 
@@ -89,9 +95,17 @@ describe('when to ask', () => {
     expect(shouldAskQuestions(undefined)).toBe(false);
   });
 
+  const now = new Date('2026-12-14T12:00:00Z');
+
   test('and not again once answered', () => {
-    expect(shouldAskQuestions(profile())).toBe(true);
-    expect(shouldAskQuestions(profile({ training_answered_at: '2026-12-13T00:00:00Z' }))).toBe(false);
+    expect(shouldAskQuestions(profile(), now)).toBe(true);
+    expect(shouldAskQuestions(profile({ training_answered_at: '2026-12-13T00:00:00Z' }), now)).toBe(false);
+  });
+
+  test('and only for a new account, not an old one on a new phone', () => {
+    expect(shouldAskQuestions(profile({ created_at: '2026-12-01T12:00:00Z' }), now)).toBe(true);
+    expect(shouldAskQuestions(profile({ created_at: '2026-11-29T12:00:00Z' }), now)).toBe(false);
+    expect(shouldAskQuestions(profile({ created_at: 'garbage' }), now)).toBe(false);
   });
 });
 
@@ -111,7 +125,8 @@ describe('the questions', () => {
   test('show a saved 7 days as 6+, and a count no chip offers as unanswered', () => {
     expect(initialAnswers(profile({ training_days: 7 })).days).toBe(6);
     expect(initialAnswers(profile({ training_days: 4 })).days).toBe(4);
-    expect(initialAnswers(profile({ training_days: 1 })).days).toBeNull();
+    expect(initialAnswers(profile({ training_days: 1 })).days).toBe(1);
+    expect(initialAnswers(profile({ training_days: 0 })).days).toBeNull();
   });
 
   test('need an answer to go on, except equipment', () => {
@@ -140,6 +155,16 @@ describe('saving', () => {
       training_answered_at: '2026-12-13T18:00:00.000Z',
       equipment: ['dumbbell'],
     });
+  });
+
+  test('records the coach permission only when given', () => {
+    expect(answersPatch(answered, profile(), { now, setRepRange: false }).patch).not.toHaveProperty(
+      'coach_goal_consented_at',
+    );
+    expect(
+      answersPatch(answered, profile(), { now, setRepRange: false, shareWithCoach: true }).patch
+        .coach_goal_consented_at,
+    ).toBe('2026-12-13T18:00:00.000Z');
   });
 
   test('on first run, a goal sets the starting rep range', () => {
@@ -222,5 +247,34 @@ describe('what the coach reads', () => {
     for (const e of EXPERIENCE) {
       expect(trainingLine({ ...none, training_experience: e.id })).toMatch(/^Lifting experience: /);
     }
+  });
+});
+
+describe('the coach reading the answers', () => {
+  const on = '2026-12-10T00:00:00Z';
+
+  test('needs a permission given since the coach was turned on', () => {
+    expect(coachReadsAnswers(profile({ coach_consented_at: on, coach_goal_consented_at: on }))).toBe(true);
+    const later = profile({ coach_consented_at: on, coach_goal_consented_at: '2026-12-12T00:00:00Z' });
+    expect(coachReadsAnswers(later)).toBe(true);
+    // Turned on again from an older app, whose consent screen didn't list them.
+    const earlier = profile({ coach_consented_at: on, coach_goal_consented_at: '2026-12-01T00:00:00Z' });
+    expect(coachReadsAnswers(earlier)).toBe(false);
+    expect(coachReadsAnswers(profile({ coach_consented_at: on }))).toBe(false);
+    expect(coachReadsAnswers(profile({ coach_goal_consented_at: on }))).toBe(false);
+  });
+
+  test('the server applies the same rule', () => {
+    expect(goalConsentCovers(on, on)).toBe(true);
+    expect(goalConsentCovers(on, '2026-12-01T00:00:00Z')).toBe(false);
+    expect(goalConsentCovers(null, on)).toBe(false);
+    expect(goalConsentCovers(on, null)).toBe(false);
+    expect(goalConsentCovers(on, 'garbage')).toBe(false);
+  });
+
+  test('the questions offer it only to someone whose coach is on without it', () => {
+    expect(offerCoachShare(profile({ coach_consented_at: on }))).toBe(true);
+    expect(offerCoachShare(profile())).toBe(false);
+    expect(offerCoachShare(profile({ coach_consented_at: on, coach_goal_consented_at: on }))).toBe(false);
   });
 });

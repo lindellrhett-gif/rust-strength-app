@@ -559,6 +559,19 @@ const EXPERIENCE_TEXT: Record<string, string> = {
   over_3: 'more than 3 years',
 };
 
+/**
+ * Whether the coach may read the first-run answers: they agreed to it at or
+ * after the coach consent this call runs under (migration 0060). A consent
+ * given on an older app, whose screen didn't list the answers, doesn't cover
+ * them.
+ */
+export function goalConsentCovers(coachConsentedAt: string | null, goalConsentedAt: string | null): boolean {
+  if (!coachConsentedAt || !goalConsentedAt) return false;
+  const coach = Date.parse(coachConsentedAt);
+  const goal = Date.parse(goalConsentedAt);
+  return Number.isFinite(coach) && Number.isFinite(goal) && goal >= coach;
+}
+
 /** One line on what they told the app about their training, or null. */
 export function trainingLine(t: CoachTraining | null | undefined): string | null {
   if (!t) return null;

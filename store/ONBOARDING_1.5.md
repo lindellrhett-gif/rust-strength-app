@@ -4,14 +4,18 @@ New accounts answer five questions before the welcome cards: what they're traini
 matters to them, how long they've lifted, how many days a week they can train and their usual
 equipment. A plan page follows (their goal and reason, the rep range the goal set, and for anyone
 without Pro the coach and the trial), then the existing cards. Skip is in the corner throughout.
-Existing accounts aren't asked; they can set it under Profile > Your goal.
+Only new accounts (made in the last 14 days) are asked; older accounts, including one signed in on a new
+phone, can set it under Profile > Your goal.
 
 - Answers are picked from lists only (`src/domain/trainingGoal.ts`), never typed. No weight-loss
   goal: the app doesn't know yet whether someone is an adult.
 - On first run a goal sets the rep range, only over the starting 6 to 8: strength 3 to 6, muscle and
   fit-and-healthy 8 to 12, sport 4 to 8, getting back into lifting leaves it.
 - The coach reads the four answers (`trainingLine` in `supabase/functions/_shared/coach.ts`) and
-  the system prompt asks it to aim advice at the goal.
+  the system prompt asks it to aim advice at the goal, but only with permission given since the coach
+  was turned on (`coach_goal_consented_at` >= `coach_consented_at`): the 1.5 consent screen lists the
+  answers and gives it; someone whose coach was already on gets "Let the AI coach read these" (off by
+  default) on the last question.
 
 ## Going live, in this order
 
@@ -36,4 +40,6 @@ Existing accounts aren't asked; they can set it under Profile > Your goal.
       nothing.
 - [ ] Profile > How this app works shows the cards only.
 - [ ] Ask the coach "what should I focus on?" with a goal set: the answer points at the goal.
+- [ ] An account whose coach was on before 1.5: Profile > Your goal shows "Let the AI coach read these"
+      on the last question, off. Left off, the coach doesn't mention the goal; turned on, it does.
 - [ ] Android: same, and the back button closes the flow.

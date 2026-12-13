@@ -52,7 +52,7 @@ export const EXPERIENCE: Choice<TrainingExperience>[] = [
 ];
 
 /** Days a week on offer. The last one means "that many or more". */
-export const DAY_CHOICES = [2, 3, 4, 5, 6] as const;
+export const DAY_CHOICES = [1, 2, 3, 4, 5, 6] as const;
 
 export function daysLabel(days: number): string {
   return days >= DAY_CHOICES[DAY_CHOICES.length - 1] ? `${days}+` : String(days);
@@ -96,7 +96,7 @@ export const QUESTION_TITLE: Record<QuestionStep, string> = {
 };
 
 export const QUESTION_HINT: Partial<Record<QuestionStep, string>> = {
-  goal: 'The AI coach, if you use it, reads your answers so its advice fits.',
+  goal: 'You can let the AI coach read your answers, so its advice fits.',
   why: 'Your coach keeps this in mind.',
   equipment: 'Pick all that apply. Used when you generate a workout.',
 };
@@ -176,7 +176,7 @@ export function isDefaultRepRange(profile: Pick<Profile, 'target_rep_low' | 'tar
 export function answersPatch(
   a: TrainingAnswers,
   profile: Pick<Profile, 'target_rep_low' | 'target_rep_high'>,
-  opts: { now: Date; setRepRange: boolean },
+  opts: { now: Date; setRepRange: boolean; shareWithCoach?: boolean },
 ): { patch: ProfileUpdate; repRange: [number, number] | null } {
   const patch: ProfileUpdate = {
     training_goal: a.goal,
@@ -186,6 +186,7 @@ export function answersPatch(
     training_answered_at: opts.now.toISOString(),
     equipment: a.equipment,
   };
+  if (opts.shareWithCoach) patch.coach_goal_consented_at = opts.now.toISOString();
   const range = opts.setRepRange && isDefaultRepRange(profile) ? suggestedRepRange(a.goal) : null;
   if (range) {
     patch.target_rep_low = range[0];
@@ -194,14 +195,45 @@ export function answersPatch(
   return { patch, repRange: range };
 }
 
+/**
+ * Whether the coach may read the answers: it's on, and they agreed to it
+ * reading them since it was turned on (migration 0060). The coach function
+ * applies the same rule (goalConsentCovers in supabase/functions/_shared/coach.ts).
+ */
+export function coachReadsAnswers(
+  profile: Pick<Profile, 'coach_consented_at' | 'coach_goal_consented_at'> | undefined,
+): boolean {
+  const coach = profile?.coach_consented_at;
+  const goal = profile?.coach_goal_consented_at;
+  if (!coach || !goal) return false;
+  return Date.parse(goal) >= Date.parse(coach);
+}
+
+/** The coach is on but hasn't been allowed the answers: the questions offer it. */
+export function offerCoachShare(profile: Profile | undefined): boolean {
+  return !!profile?.coach_consented_at && profileHasTrainingGoal(profile) && !coachReadsAnswers(profile);
+}
+
 /** False on a server without migration 0060: the questions are left out there. */
 export function profileHasTrainingGoal(profile: Profile | undefined): boolean {
   return !!profile && 'training_answered_at' in profile;
 }
 
-/** Whether first run asks the questions: only if the server can keep the answers, and they're not answered yet. */
-export function shouldAskQuestions(profile: Profile | undefined): boolean {
-  return profileHasTrainingGoal(profile) && profile!.training_answered_at == null;
+/**
+ * How new an account must be for first run to ask the questions. Someone
+ * signing in to an older account on a new phone gets the cards alone, and
+ * finds the questions under Profile > Your goal.
+ */
+export const NEW_ACCOUNT_DAYS = 14;
+
+/**
+ * Whether first run asks the questions: only if the server can keep the
+ * answers, they're not answered yet, and the account is new.
+ */
+export function shouldAskQuestions(profile: Profile | undefined, now: Date = new Date()): boolean {
+  if (!profileHasTrainingGoal(profile) || profile!.training_answered_at != null) return false;
+  const created = Date.parse(profile!.created_at);
+  return Number.isFinite(created) && now.getTime() - created < NEW_ACCOUNT_DAYS * 86_400_000;
 }
 
 export function goalLabel(goal: TrainingGoal | null | undefined): string | null {

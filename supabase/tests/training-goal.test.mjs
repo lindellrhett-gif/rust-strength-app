@@ -55,6 +55,13 @@ check(
   (await errorOf(() => save({ goal: null, why: null, experience: null, days: 8 }))) !== null,
 );
 
+const allowed = await errorOf(() =>
+  asUser(db, pat, () =>
+    db.query(`update profiles set coach_goal_consented_at = now() where user_id = $1`, [pat]),
+  ),
+);
+check('someone can let the coach read their answers', allowed === null, allowed);
+
 const seen = await asUser(db, sam, () =>
   db.query(`select training_goal from profiles where user_id = $1`, [pat]),
 );

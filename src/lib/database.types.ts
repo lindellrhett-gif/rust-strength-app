@@ -147,6 +147,8 @@ export type Database = {
           training_experience?: 'new' | 'under_1' | 'one_to_3' | 'over_3' | null;
           training_days?: number | null;
           training_answered_at?: string | null;
+          /** Migration 0060: when they agreed to the coach reading the answers. */
+          coach_goal_consented_at?: string | null;
         };
         Insert: {
           user_id: string;
@@ -195,6 +197,8 @@ export type Database = {
           training_experience?: 'new' | 'under_1' | 'one_to_3' | 'over_3' | null;
           training_days?: number | null;
           training_answered_at?: string | null;
+          /** Migration 0060: when they agreed to the coach reading the answers. */
+          coach_goal_consented_at?: string | null;
         };
         Relationships: [];
       };
