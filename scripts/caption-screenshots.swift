@@ -19,6 +19,7 @@
 // macOS only (AppKit). No packages to install.
 import AppKit
 import Foundation
+import ImageIO
 
 struct Caption: Decodable {
   let file: String
@@ -73,6 +74,27 @@ func subText(_ text: String) -> NSAttributedString {
   ])
 }
 
+/**
+ * Both stores refuse screenshots with an alpha channel, even a fully opaque
+ * one, and AppKit only draws into bitmaps that have one. So the finished
+ * picture is copied onto a canvas with no alpha and written from there,
+ * which gives a 24-bit RGB PNG.
+ */
+func writeOpaquePNG(_ rep: NSBitmapImageRep, to url: URL) throws {
+  let fail = NSError(domain: "caption", code: 2, userInfo: [NSLocalizedDescriptionKey: "Can't write \(url.path)"])
+  // Same colour space as the drawing, so the pixels are copied, not converted.
+  guard let drawn = rep.cgImage, let space = drawn.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB),
+        let ctx = CGContext(data: nil, width: drawn.width, height: drawn.height, bitsPerComponent: 8, bytesPerRow: 0,
+                            space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+  else { throw fail }
+  ctx.draw(drawn, in: CGRect(x: 0, y: 0, width: drawn.width, height: drawn.height))
+  guard let opaque = ctx.makeImage(),
+        let dest = CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil)
+  else { throw fail }
+  CGImageDestinationAddImage(dest, opaque, nil)
+  if !CGImageDestinationFinalize(dest) { throw fail }
+}
+
 func render(_ c: Caption, index: Int) throws {
   let input = rawDir.appendingPathComponent(c.file)
   guard let shot = NSImage(contentsOf: input), let cg = shot.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
@@ -110,10 +132,9 @@ func render(_ c: Caption, index: Int) throws {
   path.stroke()
 
   NSGraphicsContext.restoreGraphicsState()
-  guard let png = rep.representation(using: .png, properties: [:]) else { return }
   let name = String(format: "%d-%@", index + 1, (c.file as NSString).deletingPathExtension.replacingOccurrences(
     of: "^[0-9]+-", with: "", options: .regularExpression)) + ".png"
-  try png.write(to: outDir.appendingPathComponent(name))
+  try writeOpaquePNG(rep, to: outDir.appendingPathComponent(name))
   print("Wrote store/screenshots/\(outDir.lastPathComponent)/\(name)")
 }
 
