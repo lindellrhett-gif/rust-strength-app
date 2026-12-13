@@ -58,8 +58,8 @@ exactly what was submitted.
 
 The listing's screenshots carry a heading above the screen. To make them:
 
-1. Capture on the **iPhone 18 Pro Max simulator** (1320 × 2868, no resizing
-   needed). First set a clean status bar:
+1. Capture on a **Pro Max simulator** (1.4.0 used the iPhone 17 Pro Max,
+   1320 × 2868, no resizing needed). First set a clean status bar:
    `xcrun simctl status_bar booted override --time 9:41 --batteryState discharging --batteryLevel 100`
    then save each screen with `xcrun simctl io booted screenshot raw/<name>.png`.
 2. Name the files as listed in `captions.json`, which also holds each heading,
@@ -76,3 +76,14 @@ and the bodyweight next to the BW button, and used a simulated run in Central
 Park instead of a real route.
 
 The pre-1.2 screenshots are kept in `appstore-old/`.
+
+## Google Play (from 1.4.0)
+
+Play gets the same headings at 1080 × 1920. Shoot the Android build on the
+Pixel emulator (`adb exec-out screencap -p > raw-play/<name>.png`, after
+`adb shell settings put global sysui_demo_allowed 1` and the demo-mode
+clock at 09:41), name the files as in `captions.json`, and run
+`swift scripts/caption-screenshots.swift play`. The finished images go to
+`play/`, with the whole screen shrunk to fit, since 9:16 is shorter than a
+phone. Clear out `appstore/` and `play/` first when the set changes, so
+old files with other names don't get uploaded with the new ones.
