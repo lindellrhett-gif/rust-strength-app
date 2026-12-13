@@ -560,16 +560,17 @@ const EXPERIENCE_TEXT: Record<string, string> = {
 };
 
 /**
- * Whether the coach may read the first-run answers: they agreed to it at or
- * after the coach consent this call runs under (migration 0060). A consent
- * given on an older app, whose screen didn't list the answers, doesn't cover
- * them.
+ * Whether the coach may read the first-run answers: they let it (migration
+ * 0060 clears that whenever the coach consent changes without it), and the
+ * coach consent read with the answers is still the one this call runs under,
+ * so turning the coach off and on again mid-call doesn't carry it over.
  */
-export function goalConsentCovers(coachConsentedAt: string | null, goalConsentedAt: string | null): boolean {
-  if (!coachConsentedAt || !goalConsentedAt) return false;
-  const coach = Date.parse(coachConsentedAt);
-  const goal = Date.parse(goalConsentedAt);
-  return Number.isFinite(coach) && Number.isFinite(goal) && goal >= coach;
+export function goalConsentCovers(
+  consentForCall: string | null,
+  consentNow: string | null | undefined,
+  goalConsentedAt: string | null | undefined,
+): boolean {
+  return !!consentForCall && consentNow === consentForCall && !!goalConsentedAt;
 }
 
 /** One line on what they told the app about their training, or null. */

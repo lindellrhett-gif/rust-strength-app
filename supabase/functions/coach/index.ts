@@ -205,7 +205,8 @@ Deno.serve(async (req) => {
 
   // --- The summary of their training, read as them. -------------------------
   // With it, the first-run answers (migration 0060), read from the profile.
-  // Sent only if they agreed to the coach reading them under this consent.
+  // Sent only if they let the coach read them, under the consent this call
+  // runs under (read again with them, in case it changed meanwhile).
   // Optional: a database without the columns yet, or a failed read, leaves
   // them out rather than failing the answer.
   const [{ data: ctxData, error: ctxError }, { data: training, error: trainingError }] = await Promise.all([
@@ -215,9 +216,11 @@ Deno.serve(async (req) => {
     }),
     asUser
       .from('profiles')
-      .select('training_goal, training_why, training_experience, training_days, coach_goal_consented_at')
+      .select(
+        'training_goal, training_why, training_experience, training_days, coach_goal_consented_at, coach_consented_at',
+      )
       .eq('user_id', userId)
-      .maybeSingle<CoachTraining & { coach_goal_consented_at: string | null }>(),
+      .maybeSingle<CoachTraining & { coach_goal_consented_at: string | null; coach_consented_at: string | null }>(),
   ]);
   // 42703: no such column, before 0060 is applied. Anything else is worth a log line.
   if (trainingError && trainingError.code !== '42703') {
@@ -267,7 +270,7 @@ Deno.serve(async (req) => {
   const adult = context.adult === true && !saysUnder18(theirWords);
 
   const answers =
-    training && goalConsentCovers(consentedAt, training.coach_goal_consented_at)
+    training && goalConsentCovers(consentedAt, training.coach_consented_at, training.coach_goal_consented_at)
       ? {
           training_goal: training.training_goal,
           training_why: training.training_why,

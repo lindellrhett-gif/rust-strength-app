@@ -22,9 +22,9 @@
 -- coach_goal_consented_at: when they agreed to the coach reading the
 -- answers: set by the coach's consent screen from app 1.5 (which lists them),
 -- or by "Let the AI coach read these" on the questions for someone whose
--- coach was already on. The coach function sends the answers only while this
--- is at or after coach_consented_at, so turning the coach on again from an
--- older app, whose consent screen didn't list them, stops it.
+-- coach was already on. The coach function sends the answers only while it
+-- is set; the trigger below clears it whenever the coach consent changes
+-- without it.
 --
 -- Additive: an app that doesn't know the columns never writes them.
 -- Safe to re-run.
@@ -59,3 +59,43 @@ do $$ begin
     check (training_days between 1 and 7);
 exception when duplicate_object then null;
 end $$;
+
+-- training_rep_if_default: a stamp the app sends with the first-run answers,
+-- never stored. With it, the rep range in the same change is kept only if
+-- the stored range is still the starting 6 to 8, decided here against the
+-- row rather than against the phone's copy: a save queued offline doesn't
+-- overwrite a range chosen on another phone meanwhile.
+alter table profiles add column if not exists training_rep_if_default boolean;
+
+-- Any change to the coach consent that doesn't also set the goal permission
+-- clears it: turning the coach off (rpc_coach_turn_off), or turning it on
+-- from an app older than 1.5, whose consent screen didn't list the answers.
+-- Decided here, so phone clocks never come into it.
+create or replace function private.profiles_training_goal_guard()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_catalog
+as $$
+begin
+  if new.training_rep_if_default
+     and (old.target_rep_low <> 6 or old.target_rep_high <> 8) then
+    new.target_rep_low := old.target_rep_low;
+    new.target_rep_high := old.target_rep_high;
+  end if;
+  new.training_rep_if_default := null;
+
+  if new.coach_consented_at is distinct from old.coach_consented_at
+     and new.coach_goal_consented_at is not distinct from old.coach_goal_consented_at then
+    new.coach_goal_consented_at := null;
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function private.profiles_training_goal_guard() from public, anon, authenticated;
+
+drop trigger if exists profiles_training_goal_guard on profiles;
+create trigger profiles_training_goal_guard
+  before update on profiles
+  for each row execute function private.profiles_training_goal_guard();

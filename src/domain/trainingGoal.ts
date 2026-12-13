@@ -191,22 +191,23 @@ export function answersPatch(
   if (range) {
     patch.target_rep_low = range[0];
     patch.target_rep_high = range[1];
+    // The server checks again against the stored range (migration 0060), for
+    // a save that waited offline while the range changed on another phone.
+    patch.training_rep_if_default = true;
   }
   return { patch, repRange: range };
 }
 
 /**
- * Whether the coach may read the answers: it's on, and they agreed to it
- * reading them since it was turned on (migration 0060). The coach function
- * applies the same rule (goalConsentCovers in supabase/functions/_shared/coach.ts).
+ * Whether the coach may read the answers: it's on, and they let it. The
+ * server clears the permission whenever the coach consent changes without it
+ * (migration 0060), and the coach function applies the same rule
+ * (goalConsentCovers in supabase/functions/_shared/coach.ts).
  */
 export function coachReadsAnswers(
   profile: Pick<Profile, 'coach_consented_at' | 'coach_goal_consented_at'> | undefined,
 ): boolean {
-  const coach = profile?.coach_consented_at;
-  const goal = profile?.coach_goal_consented_at;
-  if (!coach || !goal) return false;
-  return Date.parse(goal) >= Date.parse(coach);
+  return !!profile?.coach_consented_at && !!profile?.coach_goal_consented_at;
 }
 
 /** The coach is on but hasn't been allowed the answers: the questions offer it. */

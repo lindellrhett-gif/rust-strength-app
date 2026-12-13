@@ -12,14 +12,15 @@ phone, can set it under Profile > Your goal.
 - On first run a goal sets the rep range, only over the starting 6 to 8: strength 3 to 6, muscle and
   fit-and-healthy 8 to 12, sport 4 to 8, getting back into lifting leaves it.
 - The coach reads the four answers (`trainingLine` in `supabase/functions/_shared/coach.ts`) and
-  the system prompt asks it to aim advice at the goal, but only with permission given since the coach
-  was turned on (`coach_goal_consented_at` >= `coach_consented_at`): the 1.5 consent screen lists the
-  answers and gives it; someone whose coach was already on gets "Let the AI coach read these" (off by
-  default) on the last question.
+  the system prompt asks it to aim advice at the goal, but only with permission
+  (`coach_goal_consented_at`): the 1.5 consent screen lists the answers and gives it; someone whose
+  coach was already on gets "Let the AI coach read these" (off by default) on the last question. A
+  trigger in 0060 clears it whenever the coach consent changes without it (turned off, or turned on
+  from an older app), and sets a suggested rep range only over a stored 6 to 8.
 
 ## Going live, in this order
 
-1. Apply `supabase/migrations/0060_training_goal.sql` (additive, safe to re-run). Until it's
+1. Apply `supabase/migrations/0060_training_goal.sql` (adds columns and one profile trigger; safe to re-run). Until it's
    applied, the app shows the cards only and hides Profile > Your goal.
 2. Deploy the `coach` function. It reads the columns but carries on without them, so it can go
    before or after step 1.

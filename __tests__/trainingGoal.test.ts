@@ -170,7 +170,7 @@ describe('saving', () => {
   test('on first run, a goal sets the starting rep range', () => {
     const { patch, repRange } = answersPatch(answered, profile(), { now, setRepRange: true });
     expect(repRange).toEqual([8, 12]);
-    expect(patch).toMatchObject({ target_rep_low: 8, target_rep_high: 12 });
+    expect(patch).toMatchObject({ target_rep_low: 8, target_rep_high: 12, training_rep_if_default: true });
   });
 
   test('but never one someone chose themselves', () => {
@@ -180,6 +180,7 @@ describe('saving', () => {
     });
     expect(repRange).toBeNull();
     expect(patch).not.toHaveProperty('target_rep_low');
+    expect(patch).not.toHaveProperty('training_rep_if_default');
   });
 
   test('and getting back into lifting leaves it alone', () => {
@@ -253,23 +254,22 @@ describe('what the coach reads', () => {
 describe('the coach reading the answers', () => {
   const on = '2026-12-10T00:00:00Z';
 
-  test('needs a permission given since the coach was turned on', () => {
+  test('needs the coach on and the permission given (the server clears it on any other consent change)', () => {
     expect(coachReadsAnswers(profile({ coach_consented_at: on, coach_goal_consented_at: on }))).toBe(true);
-    const later = profile({ coach_consented_at: on, coach_goal_consented_at: '2026-12-12T00:00:00Z' });
-    expect(coachReadsAnswers(later)).toBe(true);
-    // Turned on again from an older app, whose consent screen didn't list them.
-    const earlier = profile({ coach_consented_at: on, coach_goal_consented_at: '2026-12-01T00:00:00Z' });
-    expect(coachReadsAnswers(earlier)).toBe(false);
+    // Phone clocks don't come into it.
+    const skewed = profile({ coach_consented_at: on, coach_goal_consented_at: '2026-12-01T00:00:00Z' });
+    expect(coachReadsAnswers(skewed)).toBe(true);
     expect(coachReadsAnswers(profile({ coach_consented_at: on }))).toBe(false);
     expect(coachReadsAnswers(profile({ coach_goal_consented_at: on }))).toBe(false);
   });
 
-  test('the server applies the same rule', () => {
-    expect(goalConsentCovers(on, on)).toBe(true);
-    expect(goalConsentCovers(on, '2026-12-01T00:00:00Z')).toBe(false);
-    expect(goalConsentCovers(null, on)).toBe(false);
-    expect(goalConsentCovers(on, null)).toBe(false);
-    expect(goalConsentCovers(on, 'garbage')).toBe(false);
+  test('the server also needs the consent unchanged since the call began', () => {
+    expect(goalConsentCovers(on, on, on)).toBe(true);
+    // Turned off and on again while the call was running.
+    expect(goalConsentCovers(on, '2026-12-13T00:00:00Z', on)).toBe(false);
+    expect(goalConsentCovers(on, null, on)).toBe(false);
+    expect(goalConsentCovers(null, null, on)).toBe(false);
+    expect(goalConsentCovers(on, on, null)).toBe(false);
   });
 
   test('the questions offer it only to someone whose coach is on without it', () => {

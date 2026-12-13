@@ -199,6 +199,11 @@ export type Database = {
           training_answered_at?: string | null;
           /** Migration 0060: when they agreed to the coach reading the answers. */
           coach_goal_consented_at?: string | null;
+          /**
+           * Migration 0060: keep the rep range in this change only if the
+           * stored one is still 6 to 8. Never stored.
+           */
+          training_rep_if_default?: boolean | null;
         };
         Relationships: [];
       };
