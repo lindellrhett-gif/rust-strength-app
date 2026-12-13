@@ -1,16 +1,17 @@
 import { createContext, useContext, type ReactNode } from 'react';
 
-import { OnboardingCards } from '@/components/OnboardingCards';
+import { OnboardingFlow } from '@/components/OnboardingFlow';
 import { useOnboarding, type OnboardingState } from '@/data/onboarding';
 
 const OnboardingContext = createContext<OnboardingState | null>(null);
 
 /**
- * Owns the welcome cards and the one piece of state behind them.
+ * Owns first run (the questions, the plan page and the welcome cards) and the
+ * state behind it.
  *
  * A context rather than a bare hook, because two screens need the same
- * instance: this provider decides whether to show the cards on first sign-in,
- * and the Profile screen has a row that puts them back.
+ * instance: this provider decides whether to show first run on first sign-in,
+ * and the Profile screen has rows that put the cards or the questions back.
  */
 export function OnboardingProvider({ children }: { children: ReactNode }) {
   const state = useOnboarding();
@@ -18,7 +19,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
   return (
     <OnboardingContext.Provider value={state}>
       {children}
-      <OnboardingCards visible={state.show} onDone={state.dismiss} />
+      <OnboardingFlow visible={state.show} mode={state.mode} onDone={state.dismiss} />
     </OnboardingContext.Provider>
   );
 }

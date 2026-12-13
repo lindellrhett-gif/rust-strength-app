@@ -157,12 +157,18 @@ export const LEGAL = {
   // use) and, in the Privacy Policy, the link between inviter and invited and
   // the months granted through RevenueCat. A minor bump: new terms, so
   // everyone accepts again.
-  version: '1.9.0',
+  // 1.9.1: the starting questions (migration 0060, app 1.5): goal, why it
+  // matters, experience and days a week, kept with the preferences and sent to
+  // the coach with the rest of the summary. A patch: optional answers picked
+  // from lists, of the same kind as the preferences already listed, sent to
+  // the coach only once someone has answered them, and the coach's own
+  // consent screen lists them for anyone turning it on.
+  version: '1.9.1',
 
   /** Last substantive edit to the documents. */
-  lastUpdated: 'December 9, 2026',
+  lastUpdated: 'December 13, 2026',
   /** The same date, as the French translations write it. A test keeps the two in step. */
-  lastUpdatedFr: '9 décembre 2026',
+  lastUpdatedFr: '13 décembre 2026',
 
   /** Where the app is offered. Drives which privacy laws the documents address. */
   region: 'United States, New Zealand, Australia, Canada, the United Kingdom and the European Economic Area',

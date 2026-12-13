@@ -4,12 +4,22 @@ import { useCallback, useEffect, useState } from 'react';
 import { onboardingKey } from '@/domain/onboarding';
 import { useAuth } from '@/providers/AuthProvider';
 
+/**
+ * What's on screen: `first` is first run (the questions, if the server can
+ * keep the answers and they aren't answered yet, then the plan page and the
+ * cards), `tour` the cards alone and `goal` the questions alone, from Profile.
+ */
+export type OnboardingMode = 'first' | 'tour' | 'goal';
+
 export interface OnboardingState {
-  /** True once we know the answer and the cards should be on screen. */
+  /** True once we know the answer and the flow should be on screen. */
   show: boolean;
+  mode: OnboardingMode;
   dismiss: () => void;
   /** Puts the cards back, for the "How this app works" row in Profile. */
   replay: () => void;
+  /** The questions again, for the "Your goal" row in Profile. */
+  editGoal: () => void;
 }
 
 /** `unknown` until storage answers, so nothing flashes on screen meanwhile. */
@@ -30,6 +40,7 @@ type Decision = 'unknown' | 'show' | 'hide';
 export function useOnboarding(): OnboardingState {
   const { userId } = useAuth();
   const [decision, setDecision] = useState<Decision>('unknown');
+  const [mode, setMode] = useState<OnboardingMode>('first');
 
   useEffect(() => {
     if (!userId) return;
@@ -37,7 +48,9 @@ export function useOnboarding(): OnboardingState {
     let cancelled = false;
     AsyncStorage.getItem(onboardingKey(userId))
       .then((seen) => {
-        if (!cancelled) setDecision(seen == null ? 'show' : 'hide');
+        if (cancelled) return;
+        if (seen == null) setMode('first');
+        setDecision(seen == null ? 'show' : 'hide');
       })
       .catch(() => {
         if (!cancelled) setDecision('hide');
@@ -56,13 +69,23 @@ export function useOnboarding(): OnboardingState {
     AsyncStorage.setItem(onboardingKey(userId), new Date().toISOString()).catch(() => {});
   }, [userId]);
 
-  const replay = useCallback(() => setDecision('show'), []);
+  const replay = useCallback(() => {
+    setMode('tour');
+    setDecision('show');
+  }, []);
+
+  const editGoal = useCallback(() => {
+    setMode('goal');
+    setDecision('show');
+  }, []);
 
   return {
     // Derived rather than stored, so signing out hides the cards without an
     // effect having to reach in and reset anything.
     show: !!userId && decision === 'show',
+    mode,
     dismiss,
     replay,
+    editGoal,
   };
 }

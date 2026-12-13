@@ -127,6 +127,19 @@ describe('parseCoachRequest', () => {
 });
 
 describe('formatContext', () => {
+  test('carries the starting answers when there are some', () => {
+    const out = formatContext(
+      context({
+        training: { training_goal: 'strength', training_why: 'prove', training_experience: 'over_3', training_days: 4 },
+      }),
+    );
+    expect(out).toContain(
+      'Training goal: get stronger. Why it matters to them: proving it to themselves. Lifting experience: more than 3 years. Days a week they can train: 4.',
+    );
+    expect(formatContext(context())).not.toContain('Training goal');
+    expect(COACH_SYSTEM).toContain('If the data gives their training goal, aim your advice at it');
+  });
+
   test('wraps the data so the AI treats it as data', () => {
     const out = formatContext(context());
     expect(out.startsWith('<training_data>\n')).toBe(true);

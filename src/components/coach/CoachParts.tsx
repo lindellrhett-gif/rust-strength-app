@@ -148,6 +148,7 @@ export function CoachConsent() {
         <Row icon="trophy-outline" label="Your best lift ever on each exercise, and its date" />
         <Row icon="walk-outline" label="Your runs and other activities, last 8 weeks" />
         <Row icon="nutrition-outline" label="Your food diary averages and weigh-ins" />
+        <Row icon="flag-outline" label="Your goal and why it matters, if you set them" />
         <Text style={text.caption}>
           Names you give workouts, exercises and activities go as you typed them. Never your email, your friends’
           data or your {Platform.OS === 'ios' ? 'Apple Health steps' : 'steps'}.
