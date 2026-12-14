@@ -429,6 +429,17 @@ Deno.serve(async (req) => {
     await keepButFree();
     return refuse(REFUSED.no_consent.status, REFUSED.no_consent.message, { reason: 'no_consent' });
   }
+  // A saved note: the one free note without Pro is used up (migration 0061),
+  // even if its workout is deleted later. Before 0061 there's no column
+  // (42703), which needs no log line.
+  const delivered = async () => {
+    if (request.kind !== 'workout_note') return;
+    const { error } = await admin
+      .from('coach_usage')
+      .update({ delivered_at: new Date().toISOString() })
+      .eq('id', usageId);
+    if (error && error.code !== '42703') console.error('coach: delivery not stamped', error.code, error.message);
+  };
   if (outcome === 'duplicate') {
     // Two at once: the other one was saved first, so show that.
     const first = await findSaved();
@@ -437,11 +448,13 @@ Deno.serve(async (req) => {
   if (saveError || outcome !== 'saved') {
     // 'cleared' (the chat was deleted while it answered) or a failed save:
     // the answer is still shown, and the app keeps it on screen. It stays
-    // counted; a note or check-in can be made again.
+    // counted; a note or check-in can be made again, and since nothing kept
+    // it, it isn't stamped delivered: without Pro, the free note is still there.
     if (saveError) console.error('coach: could not save', saveError.message);
     await keepButFree();
     return reply(200, { reply: text, saved: false, stored: false });
   }
 
+  await delivered();
   return reply(200, { reply: text, saved: false, stored: true });
 });

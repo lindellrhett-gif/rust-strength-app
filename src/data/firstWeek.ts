@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert } from 'react-native';
 
 import { qk } from '@/lib/queryClient';
+import { newId } from '@/lib/ids';
 import { supabase } from '@/lib/supabase';
 import type { StarterPreset } from '@/domain/firstWeek';
 import { useAuth } from '@/providers/AuthProvider';
@@ -21,13 +22,27 @@ export function useFirstWeekSaved(): boolean {
   );
 }
 
+/** The row ids for a setup, kept between tries (see useSetUpFirstWeek). */
+const FIRST_WEEK_IDS = ['first-week', 'ids'] as const;
+interface FirstWeekIds {
+  /** By preset name, which is unique per account. */
+  templates: Record<string, string>;
+  /** By position in the week. */
+  plans: string[];
+}
+
 /**
  * Saves the starter presets from the first-run answers and plans them on the
  * calendar (src/domain/firstWeek.ts). Needs a connection, like saving any
  * preset: with none it fails at once rather than waiting, and it is never
- * retried by itself, since a retry after a lost answer would save the presets
- * twice. If a step fails, the presets it already made are deleted again
- * (their exercises go with them), so trying again starts clean. A preset with
+ * retried by itself.
+ *
+ * Every row's id is decided here and kept for the next try (presets by name,
+ * sessions by place in the week), and each write replaces rows by id. So a
+ * try whose answer was lost (saved, but the phone never heard) is finished by
+ * the next one, even on another day, rather than doubled or stopped by the
+ * preset names already being taken. A failed try removes everything any try
+ * wrote, where it can, so giving up leaves no half-made week. A preset with
  * no exercises is skipped, with its sessions.
  *
  * The error is shown from here rather than from the button's own callback,
@@ -43,51 +58,91 @@ export function useSetUpFirstWeek() {
       presets: StarterPreset[];
       sessions: { date: string; preset: number }[];
     }): Promise<void> => {
-      const ids: (string | null)[] = [];
-      const made: string[] = [];
+      const before = client.getQueryData<FirstWeekIds>(FIRST_WEEK_IDS);
+      const keys: FirstWeekIds = {
+        templates: { ...before?.templates },
+        plans: input.sessions.map((_, i) => before?.plans[i] ?? newId()),
+      };
+      for (const p of input.presets) keys.templates[p.name] ??= newId();
+      // Rows an earlier try may have written that this one won't: their ids
+      // stay remembered, so a failure below can still remove them.
+      const stalePlans = (before?.plans ?? []).slice(input.sessions.length);
+      keys.plans.push(...stalePlans);
+      client.setQueryData(FIRST_WEEK_IDS, keys);
+
+      const ids = input.presets.map((p) => (p.items.length > 0 ? keys.templates[p.name] : null));
+      const used = new Set(ids.filter((id): id is string => id != null));
+      const allTemplates = Object.values(keys.templates);
       try {
-        for (const preset of input.presets) {
-          if (preset.items.length === 0) {
-            ids.push(null);
-            continue;
-          }
-          const { data, error } = await supabase
-            .from('workout_templates')
-            .insert({ user_id: userId!, name: preset.name, note: null })
-            .select('id')
-            .single();
-          if (error) throw error;
-          made.push(data.id);
-          const rows = preset.items.map((item, i) => ({
-            template_id: data.id,
-            exercise_id: item.exerciseId,
-            order_index: i,
-            target_sets: item.targetSets,
-            target_rep_low: item.targetRepLow,
-            target_rep_high: item.targetRepHigh,
-          }));
-          const ins = await supabase.from('template_exercises').insert(rows);
-          if (ins.error) throw ins.error;
-          ids.push(data.id);
+        const unusedTemplates = allTemplates.filter((id) => !used.has(id));
+        if (unusedTemplates.length > 0) {
+          const gone = await supabase.from('workout_templates').delete().in('id', unusedTemplates);
+          if (gone.error) throw gone.error;
+        }
+        if (stalePlans.length > 0) {
+          const gone = await supabase.from('planned_sessions').delete().in('id', stalePlans);
+          if (gone.error) throw gone.error;
         }
 
-        // One insert, so the sessions are planned all together or not at all.
-        const plans = input.sessions.flatMap((s) => {
+        const templates = input.presets.flatMap((p, i) =>
+          ids[i] ? [{ id: ids[i], user_id: userId!, name: p.name, note: null }] : [],
+        );
+        if (templates.length > 0) {
+          const t = await supabase.from('workout_templates').upsert(templates, { onConflict: 'id' });
+          if (t.error) throw t.error;
+          // A try that got this far before has its exercises replaced, not doubled.
+          const cleared = await supabase.from('template_exercises').delete().in('template_id', [...used]);
+          if (cleared.error) throw cleared.error;
+          const rows = input.presets.flatMap((preset, p) =>
+            ids[p]
+              ? preset.items.map((item, i) => ({
+                  template_id: ids[p]!,
+                  exercise_id: item.exerciseId,
+                  order_index: i,
+                  target_sets: item.targetSets,
+                  target_rep_low: item.targetRepLow,
+                  target_rep_high: item.targetRepHigh,
+                }))
+              : [],
+          );
+          const ins = await supabase.from('template_exercises').insert(rows);
+          if (ins.error) throw ins.error;
+        }
+
+        // One write, so the sessions are planned all together or not at all.
+        const plans = input.sessions.flatMap((s, i) => {
           const templateId = ids[s.preset];
           return templateId
-            ? [{ user_id: userId!, scheduled_for: s.date, title: input.presets[s.preset].name, template_id: templateId }]
+            ? [
+                {
+                  id: keys.plans[i],
+                  user_id: userId!,
+                  scheduled_for: s.date,
+                  title: input.presets[s.preset].name,
+                  template_id: templateId,
+                },
+              ]
             : [];
         });
+        const unplanned = keys.plans.slice(0, input.sessions.length).filter((_, i) => !ids[input.sessions[i].preset]);
+        if (unplanned.length > 0) {
+          const gone = await supabase.from('planned_sessions').delete().in('id', unplanned);
+          if (gone.error) throw gone.error;
+        }
         if (plans.length > 0) {
-          const { error } = await supabase.from('planned_sessions').insert(plans);
+          const { error } = await supabase.from('planned_sessions').upsert(plans, { onConflict: 'id' });
           if (error) throw error;
         }
       } catch (e) {
-        if (made.length > 0) await supabase.from('workout_templates').delete().in('id', made);
+        await supabase.from('planned_sessions').delete().in('id', keys.plans);
+        if (allTemplates.length > 0) await supabase.from('workout_templates').delete().in('id', allTemplates);
         throw e;
       }
     },
-    onSuccess: () => client.setQueryData(FIRST_WEEK_SAVED, true),
+    onSuccess: () => {
+      client.setQueryData(FIRST_WEEK_SAVED, true);
+      client.removeQueries({ queryKey: FIRST_WEEK_IDS, exact: true });
+    },
     onError: () =>
       Alert.alert(
         'Couldn’t set up your week',

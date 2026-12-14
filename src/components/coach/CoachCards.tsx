@@ -199,12 +199,17 @@ function FreeCoachNote({ workoutId, empty }: { workoutId: string; empty: boolean
   const offered = !empty;
   const free = useFreeCoachNote(offered);
   const note = useFreeWorkoutNote(workoutId, offered && asked && consented);
-  const saved = useSavedCoachMessage({ kind: 'workout_note', workoutId }, !!note.data);
+  // The server's copy, read straight from the account's notes: for the Report
+  // link, and for a note written on another phone (or whose copy on this one
+  // has gone). Shown as it is, with no call to the coach.
+  const saved = useSavedCoachMessage({ kind: 'workout_note', workoutId }, offered && (asked || free.data === false));
+  const fromServer = !note.data && !!saved.data?.content;
+  const shown = note.data ?? (fromServer ? saved.data!.content : null);
   const notReady = note.error instanceof CoachError && note.error.reason === 'not_ready';
 
   if (!offered || loading) return null;
-  // A note written earlier stays (it's kept on the phone for a day).
-  if (!asked && !note.data && free.data !== true) return null;
+  // A note written earlier stays (on the phone for a day, and on the server).
+  if (!asked && !shown && free.data !== true) return null;
   if (note.isError && !notReady) {
     // Used up meanwhile (on another phone): the summary stands on its own.
     if (note.error instanceof CoachError && note.error.reason === 'not_pro') return null;
@@ -225,7 +230,7 @@ function FreeCoachNote({ workoutId, empty }: { workoutId: string; empty: boolean
     if (!consented) router.push({ pathname: '/coach', params: { free: '1' } });
   };
 
-  if (!note.data && (!asked || !consented)) {
+  if (!shown && (!asked || !consented)) {
     return (
       <CoachCard title="Try your coach, free">
         <Text style={text.bodyMuted}>
@@ -243,25 +248,29 @@ function FreeCoachNote({ workoutId, empty }: { workoutId: string; empty: boolean
     <CoachCard
       title="Coach note"
       footer={
-        note.data ? (
+        shown ? (
           <>
-            <Text style={text.caption}>
-              That was your free note. With Pro, the coach writes one after every workout and answers your questions.
-            </Text>
+            {/* Not said of a note read back from the server: it may be from a time with Pro. */}
+            {note.data ? (
+              <Text style={text.caption}>
+                That was your free note. With Pro, the coach writes one after every workout and answers your
+                questions.
+              </Text>
+            ) : null}
             {saved.data !== undefined ? (
               <ReportLink
                 messageId={saved.data?.id ?? null}
                 reported={!!saved.data?.reported_at}
                 what="note"
-                content={note.data}
+                content={shown}
               />
             ) : null}
           </>
         ) : null
       }
     >
-      {note.data ? (
-        <Text style={text.bodyMuted}>{note.data}</Text>
+      {shown ? (
+        <Text style={text.bodyMuted}>{shown}</Text>
       ) : notReady && !note.isFetching ? (
         <Text style={text.caption}>No note yet: this workout hasn’t finished syncing. Your free note is still there.</Text>
       ) : (

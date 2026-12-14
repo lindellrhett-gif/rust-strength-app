@@ -40,8 +40,19 @@ await db.query(`update coach_usage set workout_id = null where user_id = $1`, [f
 const again = await reserve(free, 'workout_note', await workout(free));
 check('still there when the call failed without an answer', again.status === 'ok', again);
 
-// A delivered note records its cost; deleting its workout later doesn't free another.
+// Billed, but the answer failed (an empty reply, a failed safety retry): the
+// cost is kept and the workout taken off. The free note is still there.
 await db.query(`update coach_usage set cost_usd = 0.01, workout_id = null where id = $1`, [again.usage_id]);
+const billed = await reserve(free, 'workout_note', await workout(free));
+check('still there when a billed call failed', billed.status === 'ok', billed);
+
+// A delivered note is stamped; deleting its workout later doesn't free another.
+await db.query(`update coach_usage set cost_usd = 0.01, delivered_at = now() where id = $1`, [billed.usage_id]);
+await db.query(`delete from workouts where id = (select workout_id from coach_usage where id = $1)`, [billed.usage_id]);
+check(
+  'the workout comes off the row when it is deleted',
+  (await db.query(`select workout_id from coach_usage where id = $1`, [billed.usage_id])).rows[0].workout_id === null,
+);
 check('used once a note was delivered, even if its workout is deleted', (await reserve(free, 'workout_note', await workout(free))).status === 'not_pro');
 
 for (let i = 0; i < 3; i++) {

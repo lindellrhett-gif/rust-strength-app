@@ -24,10 +24,12 @@ phone, can set it under Profile > Your goal.
    applied, the app shows the cards only and hides Profile > Your goal.
 2. Deploy the `coach` function. It reads the columns but carries on without them, so it can go
    before or after step 1.
-3. Apply `supabase/migrations/0061_coach_free_note.sql` (replaces coach_reserve only; safe to re-run).
-   Without Pro, one workout note per account goes through; chat and check-ins still need Pro. The
-   coach function needs no new deploy for it. Older apps never ask for a note without Pro, so it can
-   go in any time before 1.5 ships.
+3. Apply `supabase/migrations/0061_coach_free_note.sql` (replaces coach_reserve and adds
+   `coach_usage.delivered_at`; safe to re-run). Without Pro, one workout note per account goes
+   through; chat and check-ins still need Pro. The step 2 coach function stamps `delivered_at` once a
+   note reaches the person, so a billed call that failed doesn't use the free note up; before 0061 that
+   stamp just fails quietly. Older apps never ask for a note without Pro, so it can go in any time
+   before 1.5 ships.
 4. Publish legal 1.9.1 (Privacy Policy, Health Data, French privacy: the starting questions, and that
    the coach reads them; Privacy, Health Data, Terms and Coach safety, English and French: the one
    free coach note without Pro). A patch, so nobody is asked to accept again.

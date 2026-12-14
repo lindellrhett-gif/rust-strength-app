@@ -15,7 +15,7 @@ let mockNote: { data?: string; error: unknown; isError: boolean; isFetching: boo
   isError: false,
   isFetching: false,
 };
-let mockSaved: { data: { id: string; reported_at: string | null } | null | undefined } = { data: undefined };
+let mockSaved: { data: { id: string; reported_at: string | null; content?: string } | null | undefined } = { data: undefined };
 let mockFree: { data?: boolean } = { data: undefined };
 const mockFreeNoteArgs = jest.fn();
 const mockSavedArgs = jest.fn();
@@ -399,6 +399,18 @@ describe('the free workout note, without Pro', () => {
     expect(note().toJSON()).toBeNull();
     mockFree = { data: true };
     expect(note(true).toJSON()).toBeNull();
+  });
+
+  test('a note written on another phone is read back from the server, without the free-note line', () => {
+    Object.assign(mockReady, { locked: true, consented: true });
+    mockFree = { data: false };
+    mockSaved = { data: { id: 'm-other', reported_at: null, content: 'Squat depth looked good.' } };
+    const tree = note();
+    expect(mockSavedArgs).toHaveBeenLastCalledWith({ kind: 'workout_note', workoutId: 'w1' }, true);
+    expect(mockFreeNoteArgs).toHaveBeenLastCalledWith('w1', false);
+    expect(words(tree)).toContain('Squat depth looked good.');
+    expect(words(tree)).not.toContain('That was your free note');
+    expect(tree.root.findAllByProps({ accessibilityLabel: 'Report this note' }).length).toBeGreaterThan(0);
   });
 
   test('says so if the note couldn’t be written', () => {

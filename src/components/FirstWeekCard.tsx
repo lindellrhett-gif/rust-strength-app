@@ -89,8 +89,7 @@ export function FirstWeekCard({
       ))}
       {saved ? (
         <Text style={styles.done} accessibilityLiveRegion="polite">
-          Added to your calendar. Start workout on Today loads each day’s session, and you can change the presets
-          any time.
+          Added to your calendar. Each day’s session shows on Today, and you can change the presets any time.
         </Text>
       ) : (
         <>

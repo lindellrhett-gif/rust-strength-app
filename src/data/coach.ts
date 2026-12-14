@@ -213,7 +213,7 @@ export function useFreeCoachNote(enabled: boolean) {
         .from('coach_usage')
         .select('id')
         .eq('kind', 'workout_note')
-        .or('workout_id.not.is.null,cost_usd.not.is.null')
+        .or('workout_id.not.is.null,delivered_at.not.is.null')
         .limit(1);
       if (error) throw error;
       return (data ?? []).length === 0;
@@ -232,8 +232,11 @@ export function useFreeWorkoutNote(workoutId: string, enabled: boolean) {
   const notReady = note.error instanceof CoachError && note.error.reason === 'not_ready';
   const settled = note.isSuccess || (note.isError && !notReady);
   useEffect(() => {
-    if (settled) void client.invalidateQueries({ queryKey: qk.coachFreeNote });
-  }, [settled, client]);
+    if (!settled) return;
+    void client.invalidateQueries({ queryKey: qk.coachFreeNote });
+    // Read before the note was written, the saved copy was "none".
+    void client.invalidateQueries({ queryKey: qk.coachSaved('workout_note', workoutId) });
+  }, [settled, client, workoutId]);
   return note;
 }
 
@@ -306,12 +309,13 @@ export function useTurnOnCoach() {
 export type CoachReportReason = 'unsafe' | 'wrong' | 'other';
 
 /** A saved note or check-in: what its Report link needs. */
-export type SavedCoachMessage = Pick<CoachMessage, 'id' | 'reported_at' | 'report_reason'>;
+export type SavedCoachMessage = Pick<CoachMessage, 'id' | 'reported_at' | 'report_reason' | 'content'>;
 
 /**
- * The server's copy of a note or check-in, for its Report link. The note and
- * check-in queries keep only the text, as the coach function returns it, so
- * the id comes from here. Null if it wasn't saved.
+ * The server's copy of a note or check-in, for its Report link (and, for the
+ * free note, its text when this phone has none). The note and check-in
+ * queries keep only the text, as the coach function returns it, so the id
+ * comes from here. Null if it wasn't saved.
  */
 export function useSavedCoachMessage(
   target: { kind: 'workout_note'; workoutId: string } | { kind: 'weekly'; week: string },
@@ -325,7 +329,7 @@ export function useSavedCoachMessage(
     queryFn: async (): Promise<SavedCoachMessage | null> => {
       const query = supabase
         .from('coach_messages')
-        .select('id, reported_at, report_reason')
+        .select('id, reported_at, report_reason, content')
         .eq('kind', target.kind)
         .eq('role', 'assistant');
       const { data, error } = await (target.kind === 'workout_note'

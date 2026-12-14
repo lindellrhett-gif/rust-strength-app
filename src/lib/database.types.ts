@@ -240,6 +240,7 @@ export type Database = {
           workout_id: string | null;
           week_start: string | null;
           cost_usd: number | null;
+          delivered_at: string | null;
         };
         Insert: never;
         Update: never;

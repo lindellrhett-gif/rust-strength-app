@@ -5,9 +5,18 @@
 -- for it. Everything else about the coach still needs Pro, and the note goes
 -- through the same consent, caps and spending ceiling as any other.
 --
--- Only coach_reserve changes (last defined in 0053); the coach function
--- already asks it before every call, so it needs no deploy for this.
--- Safe to run again.
+-- coach_reserve changes (last defined in 0053), and coach_usage gets
+-- delivered_at, which the coach function (1.5 deploy) stamps once an answer
+-- reaches the person. Safe to run again.
+
+alter table coach_usage add column if not exists delivered_at timestamptz;
+
+-- Notes delivered before this: a row that still names its workout and
+-- records a cost was answered and kept.
+update coach_usage
+   set delivered_at = created_at
+ where kind = 'workout_note' and delivered_at is null
+   and workout_id is not null and cost_usd is not null;
 
 create or replace function coach_reserve(
   p_user    uuid,
@@ -37,17 +46,17 @@ begin
   perform pg_advisory_xact_lock(hashtext('coach:' || p_user::text));
 
   -- Without Pro: one workout note, ever, to try the coach on real training.
-  -- A workout note counts once it's under way or done: its row still names
-  -- the workout, or records what the answer cost (a delivered note whose
-  -- workout was deleted since). A call that failed before anything came back
-  -- doesn't: its row is deleted (nothing billed) or kept with neither (it may
-  -- have been billed, and the spending ceiling still counts it), so the
-  -- person still gets their note. Chat and check-ins need Pro.
+  -- A workout note counts once it's under way or delivered: its row still
+  -- names the workout, or was stamped delivered_at (so deleting the workout
+  -- later doesn't free another). A call that failed doesn't: its row is
+  -- deleted (nothing billed) or kept with neither (it may have been billed,
+  -- and the spending ceiling still counts it), so the person still gets
+  -- their note. Chat and check-ins need Pro.
   if not has_pro(p_user) and (
        p_kind <> 'workout_note'
        or exists (select 1 from coach_usage u
                   where u.user_id = p_user and u.kind = 'workout_note'
-                    and (u.workout_id is not null or u.cost_usd is not null))) then
+                    and (u.workout_id is not null or u.delivered_at is not null))) then
     return query select 'not_pro'::text, null::uuid;
     return;
   end if;
