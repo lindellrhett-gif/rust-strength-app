@@ -55,6 +55,15 @@ check(
 );
 check('used once a note was delivered, even if its workout is deleted', (await reserve(free, 'workout_note', await workout(free))).status === 'not_pro');
 
+// A call that never finished (the function stopped after reserving) holds
+// the free note for 10 minutes, not forever.
+const stuck = await createUser(db, 'stuck@example.com');
+await db.query(`update profiles set coach_consented_at = now(), coach_adult = true where user_id = $1`, [stuck]);
+const held = await reserve(stuck, 'workout_note', await workout(stuck));
+check('a reservation in progress holds the free note', (await reserve(stuck, 'workout_note', await workout(stuck))).status === 'not_pro');
+await db.query(`update coach_usage set created_at = now() - interval '11 minutes' where id = $1`, [held.usage_id]);
+check('an abandoned one lets it go', (await reserve(stuck, 'workout_note', await workout(stuck))).status === 'ok');
+
 for (let i = 0; i < 3; i++) {
   check(`Pro notes are not limited to one (${i + 1})`, (await reserve(pro, 'workout_note', await workout(pro))).status === 'ok');
 }

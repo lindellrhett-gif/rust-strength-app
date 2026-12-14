@@ -210,7 +210,8 @@ function FreeCoachNote({ workoutId, empty }: { workoutId: string; empty: boolean
   if (!offered || loading) return null;
   // A note written earlier stays (on the phone for a day, and on the server).
   if (!asked && !shown && free.data !== true) return null;
-  if (note.isError && !notReady) {
+  // A note the server saved shows even if its answer was lost on the way.
+  if (note.isError && !notReady && !shown) {
     // Used up meanwhile (on another phone): the summary stands on its own.
     if (note.error instanceof CoachError && note.error.reason === 'not_pro') return null;
     // Warm-ups only: nothing to write about, and the free note is still there.

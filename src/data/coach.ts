@@ -208,12 +208,14 @@ export function useFreeCoachNote(enabled: boolean) {
     queryKey: qk.coachFreeNote,
     enabled: enabled && !!userId,
     queryFn: async (): Promise<boolean> => {
-      // The same test as coach_reserve: a note under way or delivered.
+      // The same test as coach_reserve: a note delivered, or one under way
+      // (under 10 minutes old).
+      const recent = new Date(Date.now() - 10 * 60_000).toISOString();
       const { data, error } = await supabase
         .from('coach_usage')
         .select('id')
         .eq('kind', 'workout_note')
-        .or('workout_id.not.is.null,delivered_at.not.is.null')
+        .or(`delivered_at.not.is.null,and(workout_id.not.is.null,created_at.gt.${recent})`)
         .limit(1);
       if (error) throw error;
       return (data ?? []).length === 0;

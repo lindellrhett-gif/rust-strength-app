@@ -46,17 +46,19 @@ begin
   perform pg_advisory_xact_lock(hashtext('coach:' || p_user::text));
 
   -- Without Pro: one workout note, ever, to try the coach on real training.
-  -- A workout note counts once it's under way or delivered: its row still
-  -- names the workout, or was stamped delivered_at (so deleting the workout
-  -- later doesn't free another). A call that failed doesn't: its row is
-  -- deleted (nothing billed) or kept with neither (it may have been billed,
-  -- and the spending ceiling still counts it), so the person still gets
-  -- their note. Chat and check-ins need Pro.
+  -- A workout note counts once it was delivered (stamped delivered_at, so
+  -- deleting the workout later doesn't free another), or while one is under
+  -- way: its row names the workout and is under 10 minutes old (a call that
+  -- never finished doesn't hold it forever). A call that failed doesn't
+  -- count: its row is deleted (nothing billed) or kept with no workout (it
+  -- may have been billed, and the spending ceiling still counts it), so the
+  -- person still gets their note. Chat and check-ins need Pro.
   if not has_pro(p_user) and (
        p_kind <> 'workout_note'
        or exists (select 1 from coach_usage u
                   where u.user_id = p_user and u.kind = 'workout_note'
-                    and (u.workout_id is not null or u.delivered_at is not null))) then
+                    and (u.delivered_at is not null
+                         or (u.workout_id is not null and u.created_at > now() - interval '10 minutes')))) then
     return query select 'not_pro'::text, null::uuid;
     return;
   end if;

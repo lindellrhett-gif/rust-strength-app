@@ -73,6 +73,23 @@ export function useSetUpFirstWeek() {
       const ids = input.presets.map((p) => (p.items.length > 0 ? keys.templates[p.name] : null));
       const used = new Set(ids.filter((id): id is string => id != null));
       const allTemplates = Object.values(keys.templates);
+
+      // A preset of theirs may already have one of these names (unique per
+      // account, any case): theirs stays, and the starter one gets a number.
+      const { data: existing, error: namesError } = await supabase
+        .from('workout_templates')
+        .select('id, name')
+        .eq('user_id', userId!);
+      if (namesError) throw namesError;
+      const taken = new Set(
+        (existing ?? []).filter((t) => !allTemplates.includes(t.id)).map((t) => t.name.toLowerCase()),
+      );
+      const names = input.presets.map((p) => {
+        let name = p.name;
+        for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${p.name} ${n}`;
+        taken.add(name.toLowerCase());
+        return name;
+      });
       try {
         const unusedTemplates = allTemplates.filter((id) => !used.has(id));
         if (unusedTemplates.length > 0) {
@@ -84,8 +101,8 @@ export function useSetUpFirstWeek() {
           if (gone.error) throw gone.error;
         }
 
-        const templates = input.presets.flatMap((p, i) =>
-          ids[i] ? [{ id: ids[i], user_id: userId!, name: p.name, note: null }] : [],
+        const templates = input.presets.flatMap((_, i) =>
+          ids[i] ? [{ id: ids[i], user_id: userId!, name: names[i], note: null }] : [],
         );
         if (templates.length > 0) {
           const t = await supabase.from('workout_templates').upsert(templates, { onConflict: 'id' });
@@ -118,7 +135,7 @@ export function useSetUpFirstWeek() {
                   id: keys.plans[i],
                   user_id: userId!,
                   scheduled_for: s.date,
-                  title: input.presets[s.preset].name,
+                  title: names[s.preset],
                   template_id: templateId,
                 },
               ]
