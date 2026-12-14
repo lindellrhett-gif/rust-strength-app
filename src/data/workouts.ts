@@ -4,6 +4,7 @@ import { Alert } from 'react-native';
 
 import { mk, ms, qk } from '@/lib/queryClient';
 import { supabase } from '@/lib/supabase';
+import { toLocalDateString } from '@/lib/dates';
 import { newId } from '@/lib/ids';
 import type { Workout } from '@/lib/database.types';
 import type { SetPatch } from '@/domain/workoutEdit';
@@ -169,16 +170,27 @@ export function useEndWorkout() {
       client.invalidateQueries({ queryKey: qk.workoutDates });
       // The finished session is now a post of its own.
       client.invalidateQueries({ queryKey: qk.feed });
+      // The summary can open before a session logged offline reaches the
+      // server; the finish lands after its sets (one queue), so its records
+      // are right once it does.
+      client.invalidateQueries({ queryKey: qk.workoutSummary(input.id) });
     },
   });
 
   const end = useCallback(
     (id: string): void => {
       const endedAt = new Date().toISOString();
+      const startedAt = client.getQueryData<Workout | null>(qk.workout(id))?.started_at;
       client.setQueryData<Workout | null>(qk.workout(id), (current) =>
         current ? { ...current, ended_at: endedAt } : current,
       );
       client.setQueryData(qk.openWorkout, null);
+      // Today's lifting counts at once, signal or not: Start workout on Today
+      // then starts empty instead of offering the day's plan again.
+      if (startedAt) {
+        const day = toLocalDateString(startedAt);
+        client.setQueryData<string[]>(qk.workoutDates, (dates) => (dates ? [...dates, day] : dates));
+      }
       mutation.mutate({ id, endedAt });
     },
     [client, mutation],
@@ -248,11 +260,27 @@ export async function settleQueuedWrites(client: QueryClient, timeoutMs = 30_000
     const busy =
       client.isMutating({ mutationKey: mk.startWorkout }) +
       client.isMutating({ mutationKey: mk.addSet }) +
+      client.isMutating({ mutationKey: mk.updateSet }) +
+      client.isMutating({ mutationKey: mk.deleteSet }) +
       client.isMutating({ mutationKey: mk.endWorkout });
     if (busy === 0) return;
     await new Promise((r) => setTimeout(r, 250));
   }
   throw new Error('Your workout is still syncing. Check your connection and try again.');
+}
+
+/**
+ * Wait for a queued Finish to reach the server. Only the Finish: other writes
+ * stuck retrying (an open-workout conflict can retry for a day) don't hold up
+ * a new session.
+ */
+export async function settleQueuedFinish(client: QueryClient, timeoutMs = 15_000): Promise<void> {
+  void client.resumePausedMutations();
+  const deadline = Date.now() + timeoutMs;
+  while (client.isMutating({ mutationKey: mk.endWorkout }) > 0) {
+    if (Date.now() >= deadline) throw new Error('Your last workout is still syncing. Check your connection and try again.');
+    await new Promise((r) => setTimeout(r, 250));
+  }
 }
 
 /**

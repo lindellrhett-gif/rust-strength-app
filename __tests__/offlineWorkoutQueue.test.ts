@@ -114,7 +114,7 @@ afterEach(() => onlineManager.setOnline(true));
 describe('Bug 1: a workout finished offline', () => {
   it('start, set and finish share one queue', () => {
     const client = newClient();
-    for (const key of [mk.startWorkout, mk.addSet, mk.endWorkout]) {
+    for (const key of [mk.startWorkout, mk.addSet, mk.updateSet, mk.deleteSet, mk.endWorkout]) {
       expect(client.getMutationDefaults(key).scope).toEqual(ms.workout);
     }
   });

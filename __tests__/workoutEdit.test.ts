@@ -2,9 +2,12 @@ import {
   editableValue,
   endedAtFor,
   isChanged,
+  isLiveChanged,
   lengthProblem,
+  liveEditProblem,
   normalizeWorkoutName,
   patchForEdit,
+  patchForLiveEdit,
   patchToAssisted,
   setKind,
   workoutLengthSeconds,
@@ -139,5 +142,57 @@ describe('patchToAssisted', () => {
     expect(patchToAssisted(set({ added_weight: 25, weight: 199 }), 174)).toBeNull();
     expect(patchToAssisted(set({ duration_seconds: 60, weight: 0, reps: 1 }), 174)).toBeNull();
     expect(patchToAssisted(typed, 0)).toBeNull();
+  });
+});
+
+describe('fixing a set mid-workout', () => {
+  it('writes the RPE too, and prices the e1RM with it', () => {
+    const patch = patchForLiveEdit(base, { value: 195, reps: 6, rpe: 9 });
+    expect(patch).toMatchObject({ weight: 195, reps: 6, rpe: 9 });
+    expect(patch.e1rm).toBe(Math.round(e1rmFromSet({ weight: 195, reps: 6, rpe: 9 }) * 10) / 10);
+  });
+
+  it('keeps a warmup without an RPE', () => {
+    expect(patchForLiveEdit(set({ is_warmup: true, rpe: null }), { value: 95, reps: 10, rpe: 8 })).toMatchObject({
+      rpe: null,
+      e1rm: 0,
+    });
+  });
+
+  it('counts an RPE change as a change', () => {
+    expect(isLiveChanged(base, { value: 185, reps: 8, rpe: 8 })).toBe(false);
+    expect(isLiveChanged(base, { value: 185, reps: 8, rpe: 9.5 })).toBe(true);
+    expect(isLiveChanged(set({ is_warmup: true, rpe: null }), { value: 185, reps: 8, rpe: 7 })).toBe(false);
+  });
+
+  it('leaves a load alone when only the reps or RPE change', () => {
+    // 225 lb stored in kg.
+    const kg = set({ weight: 102.06 });
+    expect(patchForLiveEdit(kg, { value: 102.06, reps: 8, rpe: 9 }).weight).toBe(102.06);
+    expect(patchForLiveEdit(kg, { value: 102.1, reps: 7, rpe: 8 }).weight).toBe(102.06);
+    expect(patchForLiveEdit(kg, { value: 102.06, reps: 7, rpe: 8 }).e1rm).toBe(
+      Math.round(e1rmFromSet({ weight: 102.06, reps: 7, rpe: 8 }) * 10) / 10,
+    );
+    expect(isLiveChanged(kg, { value: 102.1, reps: 8, rpe: 8 })).toBe(false);
+    // 24.95 shows as 24.9 (toFixed), so leaving the field at 24.9 changes nothing.
+    expect(isLiveChanged(set({ weight: 24.95 }), { value: 24.9, reps: 8, rpe: 8 })).toBe(false);
+    const assisted = set({ weight: 134.06, assist_weight: 40 });
+    expect(patchForLiveEdit(assisted, { value: 40, reps: 6, rpe: 8 })).toMatchObject({
+      weight: 134.06,
+      assist_weight: 40,
+      reps: 6,
+    });
+    expect(patchForLiveEdit(kg, { value: 110, reps: 8, rpe: 8 }).weight).toBe(110);
+  });
+
+  it('holds a fix to the Add set rules', () => {
+    expect(liveEditProblem(base, { value: 0, reps: 8 })).toMatch(/weight/);
+    expect(liveEditProblem(base, { value: 185, reps: 8 })).toBeNull();
+    // Logged at 180 lb bodyweight: 140 moved + 40 assist.
+    const assisted = set({ weight: 140, assist_weight: 40 });
+    expect(liveEditProblem(assisted, { value: 200, reps: 8 })).toMatch(/less than your bodyweight/);
+    expect(liveEditProblem(assisted, { value: 180, reps: 8 })).toMatch(/less than your bodyweight/);
+    expect(liveEditProblem(assisted, { value: 60, reps: 8 })).toBeNull();
+    expect(liveEditProblem(set({ added_weight: 0, weight: 180 }), { value: 0, reps: 8 })).toBeNull();
   });
 });
