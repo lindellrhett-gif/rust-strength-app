@@ -47,7 +47,7 @@ import {
   repRangeOrDefault,
 } from '@/domain/recommender';
 import { roundToIncrement } from '@/domain/rounding';
-import { carriedRpe, saveBlocker } from '@/domain/setEntry';
+import { carriedRpe, nextOrderIndex, saveBlocker } from '@/domain/setEntry';
 import { formatDate, todayLocal, toLocalDateString } from '@/lib/dates';
 import { trimWeight } from '@/lib/format';
 import { useAuth } from '@/providers/AuthProvider';
@@ -406,7 +406,7 @@ export default function NewSet() {
       isWarmup,
       targetRepLow: repLow,
       targetRepHigh: repHigh,
-      orderIndex: existingSets.data?.length ?? 0,
+      orderIndex: nextOrderIndex(existingSets.data ?? []),
     });
 
     // Rest starts the moment the set is in, not when the user next looks at

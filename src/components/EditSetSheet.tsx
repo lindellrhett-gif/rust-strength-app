@@ -84,8 +84,11 @@ function EditSetBody({
   const kind = setKind(set);
   const [edit, setEdit] = useState<LiveSetEdit>({ value: editableValue(set), reps: set.reps, rpe: set.rpe });
   const changed = isLiveChanged(set, edit);
+  // As on the Add set screen, a weighted set needs a weight.
+  const invalid = kind === 'weighted' && !(edit.value > 0);
 
   const save = () => {
+    if (invalid) return;
     if (changed) onSave(patchForLiveEdit(set, edit));
     onClose();
   };
@@ -126,7 +129,7 @@ function EditSetBody({
           ) : null}
         </View>
         {!set.is_warmup ? <RpeSelector value={edit.rpe} onChange={(rpe) => setEdit({ ...edit, rpe })} /> : null}
-        <Button label={changed ? 'Save changes' : 'Done'} size="lg" onPress={save} />
+        <Button label={changed ? 'Save changes' : 'Done'} size="lg" onPress={save} disabled={invalid} />
         <Button label="Delete set" variant="danger" onPress={onDelete} />
       </ScrollView>
     </>

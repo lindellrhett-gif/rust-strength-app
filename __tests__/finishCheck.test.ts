@@ -52,3 +52,14 @@ describe('when Review opens after Finish', () => {
     expect(reviewReasons(start, after(60), [set(100), set(400), set(450), set(10)], 'lb')).toHaveLength(1);
   });
 });
+
+describe('assisted and bodyweight sets', () => {
+  it('compares only the reps, since their load is worked out, not typed', () => {
+    const assisted = (load: number, assist: number) =>
+      set(load, 8, { exerciseId: 'pull', exerciseName: 'Assisted Pull-up', assistWeight: assist });
+    expect(reviewReasons(start, after(60), [assisted(50, 100), assisted(10, 140)], 'lb')).toEqual([]);
+    const dips = (load: number, added: number) => set(load, 8, { exerciseId: 'dip', exerciseName: 'Dip', addedWeight: added });
+    expect(reviewReasons(start, after(60), [dips(10, 10), dips(45, 45)], 'lb')).toEqual([]);
+    expect(reviewReasons(start, after(60), [dips(0, 0), set(0, 80, { exerciseId: 'dip', exerciseName: 'Dip', addedWeight: 0 })], 'lb')[0]).toMatch(/80 reps/);
+  });
+});

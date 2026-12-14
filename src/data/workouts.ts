@@ -4,6 +4,7 @@ import { Alert } from 'react-native';
 
 import { mk, ms, qk } from '@/lib/queryClient';
 import { supabase } from '@/lib/supabase';
+import { toLocalDateString } from '@/lib/dates';
 import { newId } from '@/lib/ids';
 import type { Workout } from '@/lib/database.types';
 import type { SetPatch } from '@/domain/workoutEdit';
@@ -179,10 +180,17 @@ export function useEndWorkout() {
   const end = useCallback(
     (id: string): void => {
       const endedAt = new Date().toISOString();
+      const startedAt = client.getQueryData<Workout | null>(qk.workout(id))?.started_at;
       client.setQueryData<Workout | null>(qk.workout(id), (current) =>
         current ? { ...current, ended_at: endedAt } : current,
       );
       client.setQueryData(qk.openWorkout, null);
+      // Today's lifting counts at once, signal or not: Start workout on Today
+      // then starts empty instead of offering the day's plan again.
+      if (startedAt) {
+        const day = toLocalDateString(startedAt);
+        client.setQueryData<string[]>(qk.workoutDates, (dates) => (dates ? [...dates, day] : dates));
+      }
       mutation.mutate({ id, endedAt });
     },
     [client, mutation],

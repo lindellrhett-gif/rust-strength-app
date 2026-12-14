@@ -1,4 +1,4 @@
-import { carriedRpe, saveBlocker, type SaveState } from '../src/domain/setEntry';
+import { carriedRpe, nextOrderIndex, saveBlocker, type SaveState } from '../src/domain/setEntry';
 
 describe('the RPE a new set starts on', () => {
   const sets = [
@@ -53,5 +53,13 @@ describe('why Save is off', () => {
     expect(
       saveBlocker({ ...ready, loadType: 'assisted', loadOk: false, assistError: 'Assistance has to be less than your bodyweight.' }),
     ).toBe('Assistance has to be less than your bodyweight.');
+  });
+});
+
+describe('where a new set goes', () => {
+  it('after the last set, even once a set in the middle is deleted', () => {
+    expect(nextOrderIndex([])).toBe(0);
+    expect(nextOrderIndex([{ order_index: 0 }, { order_index: 1 }, { order_index: 2 }])).toBe(3);
+    expect(nextOrderIndex([{ order_index: 0 }, { order_index: 2 }])).toBe(3);
   });
 });

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
+import { Alert } from 'react-native';
 
 import { mk, ms, qk } from '@/lib/queryClient';
 import { supabase } from '@/lib/supabase';
@@ -10,7 +11,7 @@ import { e1rmFromSet, type LoggedSet } from '@/domain/recommender';
 import type { SessionSet } from '@/domain/lastSession';
 import type { MachineSet } from '@/domain/machines';
 import type { ProgressSet } from '@/domain/progress';
-import { recentExerciseIds } from '@/domain/recentExercises';
+import { RECENT_EXERCISE_COUNT, recentExerciseIds } from '@/domain/recentExercises';
 import { deleteSetRow, insertSetRow, updateSetRow, type SetUpdate } from './mutationDefaults';
 import { useAuth } from '@/providers/AuthProvider';
 
@@ -18,6 +19,9 @@ export interface SetWithRefs extends SetRow {
   exercise: { name: string; muscle_group: MuscleGroup } | null;
   machine: { label: string; increment: number } | null;
 }
+
+/** The exercise picker's Recent list (useRecentExerciseIds). */
+const RECENT_EXERCISES_KEY = ['sets', 'recent-exercises'] as const;
 
 const SELECT_WITH_REFS =
   '*, exercise:exercises(name, muscle_group), machine:machines(label, increment)';
@@ -184,7 +188,8 @@ export function useAddSet() {
     mutationFn: insertSetRow,
     scope: ms.workout,
     onSettled: (_data, _error, row) => {
-      client.invalidateQueries({ queryKey: qk.setsForWorkout(row.workout_id) });
+      refreshWorkoutSets(client, row.workout_id);
+      client.invalidateQueries({ queryKey: RECENT_EXERCISES_KEY });
       client.invalidateQueries({ queryKey: qk.exerciseHistory(row.exercise_id) });
       client.invalidateQueries({ queryKey: qk.exerciseProgress(row.exercise_id) });
       client.invalidateQueries({ queryKey: qk.machineHistory });
@@ -243,6 +248,11 @@ export function useAddSet() {
           .getQueryData<{ id: string; label: string; increment: number }[]>(qk.machines)
           ?.find((m) => m.id === input.machineId) ?? null;
 
+      // Straight to the top of the exercise picker's Recent list, signal or not.
+      client.setQueryData<string[]>(RECENT_EXERCISES_KEY, (ids) =>
+        ids ? [input.exerciseId, ...ids.filter((id) => id !== input.exerciseId)].slice(0, RECENT_EXERCISE_COUNT) : ids,
+      );
+
       client.setQueryData<SetWithRefs[]>(qk.setsForWorkout(input.workoutId), (current) => [
         ...(current ?? []),
         {
@@ -261,9 +271,32 @@ export function useAddSet() {
   return { add, isPending: mutation.isPending, error: mutation.error };
 }
 
+/**
+ * A fix or delete the server refused (a dropped connection waits and tries
+ * again instead). The set goes back to how it was on the next refetch.
+ */
+function notSaved(title: string, e: unknown) {
+  Alert.alert(title, e instanceof Error && e.message ? e.message : 'Please try again.');
+}
+
+/** The set writes that change a workout's list of sets. */
+const SET_WRITES = [mk.addSet, mk.updateSet, mk.deleteSet];
+
+/**
+ * Refetch a workout's sets once the last queued set write has landed. Called
+ * from a write's onSettled, where that write still counts as running. An
+ * earlier refetch would bring back a set deleted on the phone, or a set's old
+ * numbers, until the delete or the fix behind it reaches the server.
+ */
+function refreshWorkoutSets(client: QueryClient, workoutId: string) {
+  const running = SET_WRITES.reduce((n, key) => n + client.isMutating({ mutationKey: key }), 0);
+  if (running <= 1) client.invalidateQueries({ queryKey: qk.setsForWorkout(workoutId) });
+}
+
 /** What changes after a set is fixed or deleted. */
 function refreshAfterSetChange(client: QueryClient, workoutId: string, exerciseId?: string) {
-  client.invalidateQueries({ queryKey: qk.setsForWorkout(workoutId) });
+  refreshWorkoutSets(client, workoutId);
+  client.invalidateQueries({ queryKey: RECENT_EXERCISES_KEY });
   if (exerciseId) {
     client.invalidateQueries({ queryKey: qk.exerciseHistory(exerciseId) });
     client.invalidateQueries({ queryKey: qk.exerciseProgress(exerciseId) });
@@ -288,10 +321,13 @@ export function useDeleteSet(workoutId: string) {
     mutationKey: mk.deleteSet,
     mutationFn: deleteSetRow,
     scope: ms.workout,
+    onError: (e) => notSaved('Couldn’t delete that set', e),
     onSettled: (_data, _error, vars) => refreshAfterSetChange(client, workoutId, vars.exerciseId),
   });
   const remove = useCallback(
     (set: { id: string; exercise_id: string }) => {
+      // A refetch already on its way would put the set back.
+      void client.cancelQueries({ queryKey: qk.setsForWorkout(workoutId) });
       client.setQueryData<SetWithRefs[]>(qk.setsForWorkout(workoutId), (current) =>
         current?.filter((s) => s.id !== set.id),
       );
@@ -314,10 +350,12 @@ export function useUpdateSet(workoutId: string) {
     mutationKey: mk.updateSet,
     mutationFn: updateSetRow,
     scope: ms.workout,
+    onError: (e) => notSaved('Couldn’t save that change', e),
     onSettled: (_data, _error, vars) => refreshAfterSetChange(client, workoutId, vars.exerciseId),
   });
   const update = useCallback(
     (set: { id: string; exercise_id: string }, patch: SetUpdate) => {
+      void client.cancelQueries({ queryKey: qk.setsForWorkout(workoutId) });
       const enteredUnit = client.getQueryData<Profile>(qk.profile)?.unit ?? null;
       const { entered_unit: _ignored, ...shown } = patch;
       client.setQueryData<SetWithRefs[]>(qk.setsForWorkout(workoutId), (current) =>
@@ -338,7 +376,7 @@ export function useUpdateSet(workoutId: string) {
 export function useRecentExerciseIds() {
   const { userId } = useAuth();
   return useQuery({
-    queryKey: ['sets', 'recent-exercises'],
+    queryKey: RECENT_EXERCISES_KEY,
     enabled: !!userId,
     queryFn: async (): Promise<string[]> => {
       const { data, error } = await supabase

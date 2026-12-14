@@ -64,3 +64,14 @@ export function saveBlocker(s: SaveState): string | null {
   if (!s.isWarmup && s.rpe == null) return 'Rate how hard it felt (RPE, below) to save this set.';
   return null;
 }
+
+/**
+ * Where a new set goes in the workout: after the last one. Not the count of
+ * sets, which a deleted set makes smaller, so the next set would share a
+ * position with one already logged and the two could swap places.
+ */
+export function nextOrderIndex(sets: readonly { order_index: number }[]): number {
+  let last = -1;
+  for (const s of sets) if (s.order_index > last) last = s.order_index;
+  return last + 1;
+}

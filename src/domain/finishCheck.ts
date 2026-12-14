@@ -25,6 +25,10 @@ export interface FinishSet {
   reps: number;
   isWarmup: boolean;
   durationSeconds?: number | null;
+  /** Set for assisted sets, whose load is bodyweight minus this. */
+  assistWeight?: number | null;
+  /** Set for bodyweight sets, whose load is bodyweight plus this. */
+  addedWeight?: number | null;
 }
 
 function median(values: number[]): number {
@@ -52,7 +56,11 @@ export function reviewReasons(
     );
   }
 
+  // Holds have no weight to compare, and assisted and bodyweight loads are
+  // worked out from the bodyweight rather than typed (high assistance makes
+  // a tiny load), so only reps are checked for those.
   const working = sets.filter((s) => !s.isWarmup && s.durationSeconds == null);
+  const typedLoad = (s: FinishSet) => s.assistWeight == null && s.addedWeight == null;
   const byExercise = new Map<string, FinishSet[]>();
   for (const s of working) {
     const list = byExercise.get(s.exerciseId);
@@ -67,7 +75,7 @@ export function reviewReasons(
       reasons.push(`${name}: ${manyReps.reps} reps in one set. Check it isn’t a typo.`);
       continue;
     }
-    const loaded = list.filter((s) => s.weight > 0);
+    const loaded = list.filter((s) => s.weight > 0 && typedLoad(s));
     if (loaded.length < 2) continue;
     const weights = loaded.map((s) => s.weight);
     if (Math.max(...weights) < Math.min(...weights) * OUTLIER_FACTOR) continue;

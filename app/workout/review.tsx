@@ -89,6 +89,8 @@ export default function ReviewWorkout() {
           reps: s.reps,
           isWarmup: s.is_warmup,
           durationSeconds: s.duration_seconds ?? null,
+          assistWeight: s.assist_weight ?? null,
+          addedWeight: s.added_weight ?? null,
         })),
         unit,
       )
