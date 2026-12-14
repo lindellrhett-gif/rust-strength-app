@@ -174,6 +174,8 @@ describe('fixing a set mid-workout', () => {
       Math.round(e1rmFromSet({ weight: 102.06, reps: 7, rpe: 8 }) * 10) / 10,
     );
     expect(isLiveChanged(kg, { value: 102.1, reps: 8, rpe: 8 })).toBe(false);
+    // 24.95 shows as 24.9 (toFixed), so leaving the field at 24.9 changes nothing.
+    expect(isLiveChanged(set({ weight: 24.95 }), { value: 24.9, reps: 8, rpe: 8 })).toBe(false);
     const assisted = set({ weight: 134.06, assist_weight: 40 });
     expect(patchForLiveEdit(assisted, { value: 40, reps: 6, rpe: 8 })).toMatchObject({
       weight: 134.06,

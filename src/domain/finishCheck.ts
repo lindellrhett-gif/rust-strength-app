@@ -79,6 +79,12 @@ export function reviewReasons(
     if (loaded.length < 2) continue;
     const weights = loaded.map((s) => s.weight);
     if (Math.max(...weights) < Math.min(...weights) * OUTLIER_FACTOR) continue;
+    // Two sets give no baseline: either could be the typo.
+    if (loaded.length === 2) {
+      const [low, high] = [Math.min(...weights), Math.max(...weights)];
+      reasons.push(`${name}: ${trim(low)} and ${trim(high)} ${unit} are far apart. Check neither is a typo.`);
+      continue;
+    }
     // The odd one out is the set furthest from the middle, by ratio.
     const middle = median(weights);
     const odd = loaded.reduce((a, b) =>

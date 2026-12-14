@@ -233,9 +233,16 @@ export function liveEditProblem(s: StoredSet, edit: SetEdit): string | null {
   }
 }
 
-/** Compared at the one decimal the field shows, so focusing it changes nothing. */
+/**
+ * Compared at the one decimal the field shows, rounded the way it shows it
+ * (toFixed), so focusing it and leaving changes nothing.
+ */
 function valueChanged(s: StoredSet, edit: SetEdit): boolean {
-  return Math.abs(round1(editableValue(s)) - round1(edit.value)) > 0.001;
+  return Math.abs(shown1(editableValue(s)) - shown1(edit.value)) > 0.001;
+}
+
+function shown1(n: number): number {
+  return Number(n.toFixed(1));
 }
 
 /** Whether an edit changes anything worth writing. */

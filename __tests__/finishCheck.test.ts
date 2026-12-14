@@ -28,6 +28,10 @@ describe('when Review opens after Finish', () => {
     expect(reviewReasons(start, after(60), [set(100), set(100), set(25)], 'kg')[0]).toMatch(/25 kg/);
   });
 
+  it('names both loads when two sets are all there is to compare', () => {
+    expect(reviewReasons(start, after(60), [set(225), set(2250)], 'lb')[0]).toMatch(/225 and 2250 lb are far apart/);
+  });
+
   it('opens for a set with a typo-sized rep count', () => {
     expect(reviewReasons(start, after(60), [set(135, 120)], 'lb')[0]).toMatch(/120 reps/);
   });

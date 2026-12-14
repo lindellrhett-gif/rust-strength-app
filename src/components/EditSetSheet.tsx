@@ -84,7 +84,16 @@ function EditSetBody({
   onClose: () => void;
 }) {
   const kind = setKind(set);
-  const [edit, setEdit] = useState<LiveSetEdit>({ value: editableValue(set), reps: set.reps, rpe: set.rpe });
+  // The set as it was when the sheet opened. Only what was changed here is
+  // written, over the latest copy, so a fix that synced in from another phone
+  // meanwhile isn't overwritten by the numbers this sheet opened with.
+  const [opened] = useState(set);
+  const [draft, setEdit] = useState<LiveSetEdit>({ value: editableValue(set), reps: set.reps, rpe: set.rpe });
+  const edit: LiveSetEdit = {
+    value: isLiveChanged(opened, { ...draft, reps: opened.reps, rpe: opened.rpe }) ? draft.value : editableValue(set),
+    reps: draft.reps !== opened.reps ? draft.reps : set.reps,
+    rpe: draft.rpe !== opened.rpe ? draft.rpe : set.rpe,
+  };
   const changed = isLiveChanged(set, edit);
   // As on the Add set screen: a weighted set needs a weight, and assistance
   // has to stay under the bodyweight the set was logged at.
@@ -100,7 +109,7 @@ function EditSetBody({
   // so what's typed is kept as it's typed.
   // A field emptied with backspace goes back to the saved number, as the
   // stepper does when it loses focus.
-  const saved = { value: editableValue(set), reps: set.reps };
+  const saved = { value: editableValue(opened), reps: opened.reps };
   const typed = (field: 'value' | 'reps', rules: typeof repRules) => (raw: string) => {
     const n = parseInlineNumber(raw, rules);
     setEdit((e) => ({ ...e, [field]: n ?? saved[field] }));
