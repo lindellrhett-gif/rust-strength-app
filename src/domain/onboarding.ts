@@ -43,18 +43,19 @@ export const ONBOARDING_CARDS: OnboardingCard[] = [
       'Gyms label weight differently and stacks move in different steps. Pick the machine you used and every suggestion gets rounded to a weight that machine can actually be set to.',
   },
   {
-    id: 'session',
-    glyph: 'calendar',
-    title: 'Presets, rest and rest days',
+    id: 'coach',
+    glyph: 'star',
+    title: 'Ask your coach',
     body:
-      'Save a session as a preset to start it pre-loaded next time. A rest timer runs between sets, and the calendar takes planned sessions and rest days.',
+      'The AI coach reads your own workouts: a note after each session, a check-in every Monday, and answers to questions like why your bench is stuck. It comes with Pro, and your first workout note is free.',
+    footnote: 'The coach is an AI. It can be wrong, and it isn’t medical advice.',
   },
   {
-    id: 'progress',
+    id: 'more',
     glyph: 'crown',
-    title: 'Trophies, levels and friends',
+    title: 'Presets, runs and friends',
     body:
-      'Training earns XP and climbs nine trophy tiers. Add friends to see a feed of their sessions, and tap any personal record to chart it over time.',
+      'Save a session as a preset to start it pre-loaded, and plan your week on the calendar. Track runs with GPS, climb nine trophy tiers, and add friends to see their workouts and records.',
     footnote:
       'Rust Strength is a training log, not medical or coaching advice. Warm up, use your judgement, and stop if something hurts.',
   },

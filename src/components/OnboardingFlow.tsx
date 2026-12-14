@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Button } from './Button';
+import { FirstWeekCard } from './FirstWeekCard';
 import { ModalScreen } from './ModalScreen';
 import { OnboardingTour } from './OnboardingCards';
 import { ProUpsell } from './ProUpsell';
@@ -349,6 +350,7 @@ function PlanPage({
         </Text>
         {plan.because ? <Text style={styles.because}>{plan.because}</Text> : null}
         {plan.repRange ? <Text style={text.bodyMuted}>{plan.repRange}</Text> : null}
+        <FirstWeekCard answers={answers} repRange={repRange} />
         {offerPro ? (
           <>
             <Text style={text.body}>{plan.coach}</Text>

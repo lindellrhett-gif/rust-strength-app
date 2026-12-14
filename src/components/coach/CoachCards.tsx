@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
@@ -7,6 +8,8 @@ import { ReportLink } from './CoachReport';
 import {
   CoachError,
   useCoachReady,
+  useFreeCoachNote,
+  useFreeWorkoutNote,
   useReviewWeek,
   useSavedCoachMessage,
   useWeeklyCheckIn,
@@ -137,6 +140,11 @@ export function WeeklyCheckIn({ onAsk }: { onAsk: (question: string) => void }) 
  * summary stands on its own.
  */
 export function WorkoutCoachNote({ workoutId, empty }: { workoutId: string; empty: boolean }) {
+  const { locked } = useCoachReady();
+  return locked ? <FreeCoachNote workoutId={workoutId} empty={empty} /> : <ProCoachNote workoutId={workoutId} empty={empty} />;
+}
+
+function ProCoachNote({ workoutId, empty }: { workoutId: string; empty: boolean }) {
   const router = useRouter();
   const { ready } = useCoachReady();
   const note = useWorkoutNote(workoutId, ready && !empty);
@@ -175,7 +183,84 @@ export function WorkoutCoachNote({ workoutId, empty }: { workoutId: string; empt
   );
 }
 
+/**
+ * Without Pro: one note after a workout, free, to try the coach on real
+ * training (migration 0061). Offered only while it's unused, asked for with a
+ * tap (the coach has to be turned on first, on the coach's own consent
+ * screen), and the note stays on this summary once it's written. No Pro
+ * button here: the summary's own Pro card is the one pitch on this screen.
+ */
+function FreeCoachNote({ workoutId, empty }: { workoutId: string; empty: boolean }) {
+  const router = useRouter();
+  // Only shown while locked, which means subscriptions are on and this
+  // account has no Pro (useCoachReady).
+  const { consented, loading } = useCoachReady();
+  const [asked, setAsked] = useState(false);
+  const offered = !empty;
+  const free = useFreeCoachNote(offered);
+  const note = useFreeWorkoutNote(workoutId, offered && asked && consented);
+  const saved = useSavedCoachMessage({ kind: 'workout_note', workoutId }, !!note.data);
+  const notReady = note.error instanceof CoachError && note.error.reason === 'not_ready';
+
+  if (!offered || loading) return null;
+  if (!asked && free.data !== true) return null;
+  // Used up meanwhile (another phone), or no note this time: the summary stands on its own.
+  if (note.isError && !notReady) return null;
+
+  const ask = () => {
+    setAsked(true);
+    if (!consented) router.push({ pathname: '/coach', params: { free: '1' } });
+  };
+
+  if (!asked || !consented) {
+    return (
+      <CoachCard title="Try your coach, free">
+        <Text style={text.bodyMuted}>
+          Get a note on this workout from the AI coach: what went well and what to aim for next time, from your own
+          training. Your first note is free; after that, the coach comes with Pro.
+        </Text>
+        <Pressable onPress={ask} accessibilityRole="button" hitSlop={8} style={styles.freeLink}>
+          <Text style={styles.freeLinkText}>Get my free note ›</Text>
+        </Pressable>
+      </CoachCard>
+    );
+  }
+
+  return (
+    <CoachCard
+      title="Coach note"
+      footer={
+        note.data ? (
+          <>
+            <Text style={text.caption}>
+              That was your free note. With Pro, the coach writes one after every workout and answers your questions.
+            </Text>
+            {saved.data !== undefined ? (
+              <ReportLink
+                messageId={saved.data?.id ?? null}
+                reported={!!saved.data?.reported_at}
+                what="note"
+                content={note.data}
+              />
+            ) : null}
+          </>
+        ) : null
+      }
+    >
+      {note.data ? (
+        <Text style={text.bodyMuted}>{note.data}</Text>
+      ) : notReady && !note.isFetching ? (
+        <Text style={text.caption}>No note yet: this workout hasn’t finished syncing. Your free note is still there.</Text>
+      ) : (
+        <CoachThinking label="Your coach is reading this workout…" />
+      )}
+    </CoachCard>
+  );
+}
+
 const styles = StyleSheet.create({
+  freeLink: { marginTop: spacing.xs },
+  freeLinkText: { color: colors.primary, fontSize: 15, fontWeight: '700' },
   askRow: {
     flexDirection: 'row',
     alignItems: 'center',

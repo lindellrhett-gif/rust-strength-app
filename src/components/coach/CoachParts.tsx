@@ -123,7 +123,7 @@ export function CoachLocked({ consented = false }: { consented?: boolean }) {
  * Before the coach reads anything: what it reads, who runs the AI, and the
  * age question. Nothing is sent until "Turn on coach".
  */
-export function CoachConsent() {
+export function CoachConsent({ onTurnedOn }: { onTurnedOn?: () => void } = {}) {
   const router = useRouter();
   const { turnOn, isPending } = useTurnOnCoach();
   const [adult, setAdult] = useState<boolean | null>(null);
@@ -131,6 +131,7 @@ export function CoachConsent() {
   const accept = () => {
     if (adult == null) return;
     turnOn(adult, {
+      onSuccess: onTurnedOn,
       onError: (e) => Alert.alert('Couldn’t turn on the coach', e.message || 'Check your connection and try again.'),
     });
   };

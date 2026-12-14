@@ -27,15 +27,22 @@ import { radius, spacing, text } from '@/theme/typography';
  * Before consent: what it reads and the age question. Then the chat.
  * `?ask=` starts the box with a question, from "Ask about this workout". The
  * weekly check-in sits at the top of the chat; its "Talk it through" fills the box.
+ * `?free=1` (without Pro) is the consent screen for the one free workout note.
  * Crisis contacts are a tap away in every state (CrisisLink), and a message
  * about self-harm that can't be answered (no signal, signed out, out of
  * messages, any error) gets them on the phone, not only from the server.
  */
 export default function CoachScreen() {
   const { ready, locked, loading, consented } = useCoachReady();
+  const router = useRouter();
+  // From a workout summary's free note offer, without Pro: turn the coach on,
+  // then back to the summary, which asks for the note (migration 0061).
+  const { free } = useLocalSearchParams<{ free?: string }>();
   return (
     <SafeAreaView style={styles.safe} edges={['left', 'right', 'bottom']}>
-      {locked ? (
+      {locked && free === '1' && !consented ? (
+        <CoachConsent onTurnedOn={() => router.back()} />
+      ) : locked ? (
         <CoachLocked consented={consented} />
       ) : loading ? (
         <LoadingView />

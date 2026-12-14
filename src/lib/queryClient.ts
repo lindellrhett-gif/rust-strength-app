@@ -340,6 +340,8 @@ export const qk = {
   coachChat: ['coach', 'chat'] as const,
   coachQuota: ['coach', 'quota'] as const,
   coachNote: (workoutId: string) => ['coach', 'note', workoutId] as const,
+  /** Whether the one free workout note is still there, without Pro (migration 0061). */
+  coachFreeNote: ['coach', 'free-note'] as const,
   coachWeekly: (weekStart: string) => ['coach', 'weekly', weekStart] as const,
   /** The saved copy of a note or check-in, for its Report link. */
   coachSaved: (kind: 'workout_note' | 'weekly', key: string) => ['coach', 'saved', kind, key] as const,

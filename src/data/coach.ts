@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { FunctionsHttpError } from '@supabase/supabase-js';
 
 import { useProfile } from './profile';
@@ -196,6 +197,40 @@ export function useWorkoutNote(workoutId: string | undefined, enabled: boolean) 
   });
 }
 
+/**
+ * Without Pro, the coach writes one workout note, ever (migration 0061): true
+ * while this account has never had one. Read from the account's own coach
+ * usage, which the server checks again before writing it.
+ */
+export function useFreeCoachNote(enabled: boolean) {
+  const { userId } = useAuth();
+  return useQuery({
+    queryKey: qk.coachFreeNote,
+    enabled: enabled && !!userId,
+    queryFn: async (): Promise<boolean> => {
+      const { data, error } = await supabase.from('coach_usage').select('id').eq('kind', 'workout_note').limit(1);
+      if (error) throw error;
+      return (data ?? []).length === 0;
+    },
+  });
+}
+
+/**
+ * The free note itself: the usual workout note, and once it's written (or
+ * refused), the free-note answer is looked up again so the offer doesn't come
+ * back on the next summary.
+ */
+export function useFreeWorkoutNote(workoutId: string, enabled: boolean) {
+  const client = useQueryClient();
+  const note = useWorkoutNote(workoutId, enabled);
+  const notReady = note.error instanceof CoachError && note.error.reason === 'not_ready';
+  const settled = note.isSuccess || (note.isError && !notReady);
+  useEffect(() => {
+    if (settled) void client.invalidateQueries({ queryKey: qk.coachFreeNote });
+  }, [settled, client]);
+  return note;
+}
+
 /** The Monday of the week the current check-in covers, as the coach function works it out. */
 export function useReviewWeek(): string {
   return reviewWeekStart(useToday());
@@ -253,7 +288,11 @@ export function useTurnOnCoach() {
     },
   });
   return {
-    turnOn: (adult: boolean, callbacks?: { onError?: (e: Error) => void }) => mutation.mutate(adult, callbacks),
+    turnOn: (adult: boolean, callbacks?: { onSuccess?: () => void; onError?: (e: Error) => void }) =>
+      mutation.mutate(adult, {
+        onSuccess: () => callbacks?.onSuccess?.(),
+        onError: (e) => callbacks?.onError?.(e),
+      }),
     isPending: mutation.isPending,
   };
 }
