@@ -10,7 +10,8 @@ import {
 } from '@/domain/restAlert';
 
 /**
- * The only file that talks to expo-notifications.
+ * The rest alert, and asking for notification permission. The other file that
+ * talks to expo-notifications is reminderNotifications.ts (workout reminders).
  *
  * Local notifications only. Nothing here asks for a push token, so no device
  * identifier is created, sent or stored anywhere.

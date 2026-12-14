@@ -5,6 +5,7 @@ import { Button } from '../Button';
 import { Field } from '../Field';
 import { NumberStepper } from '../NumberStepper';
 import { ProCard } from '../ProCard';
+import { ReminderControls, reminderTime } from '../ReminderControls';
 import { RestAlertToggle } from '../RestAlertToggle';
 import { SettingRow } from '../SettingRow';
 import { SettingsSheet } from '../SettingsSheet';
@@ -12,8 +13,10 @@ import { useUpdateProfile } from '@/data/profile';
 import { useCustomerCenter, useProStatus } from '@/data/subscription';
 import { EQUIPMENT_OPTIONS } from '@/domain/generator';
 import { parseInlineNumber } from '@/domain/inlineEdit';
+import { reminderSummary } from '@/domain/reminders';
 import { REST_PRESETS, clampRest, restLabel } from '@/domain/restTimer';
 import type { EquipmentKind, Profile } from '@/lib/database.types';
+import { useReminderSettings } from '@/lib/reminderNotifications';
 import { colors } from '@/theme/colors';
 import { radius, spacing, text } from '@/theme/typography';
 
@@ -184,6 +187,25 @@ export function RestTimerRow({ profile }: { profile: Profile }) {
           />
         </View>
         <RestAlertToggle />
+      </SettingsSheet>
+    </>
+  );
+}
+
+/** Workout and streak reminders, kept on this phone (src/domain/reminders.ts). */
+export function RemindersRow() {
+  const settings = useReminderSettings();
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <SettingRow
+        label="Reminders"
+        value={settings ? reminderSummary(settings, reminderTime) : undefined}
+        onPress={() => setOpen(true)}
+      />
+      <SettingsSheet visible={open} title="Reminders" onClose={() => setOpen(false)}>
+        <ReminderControls />
       </SettingsSheet>
     </>
   );

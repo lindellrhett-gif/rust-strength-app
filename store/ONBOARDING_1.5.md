@@ -47,6 +47,20 @@ phone, can set it under Profile > Your goal.
   account has never had a workout note. Coach off: it opens the coach's consent screen first, then
   comes back. No Pro button on that card: the summary's own Pro card stays the one pitch.
 
+## Reminders and Getting started (December 14, 2026)
+
+From the product-psychology reel Rhett sent: give people a reason to come back, and a head start.
+
+- **Reminders** (Profile > Training > Reminders, and a card on the plan page): training-day reminders on
+  the weekdays and time picked (half-hour steps), and a streak reminder at 8 PM only on a day a streak of
+  2+ would end. Local notifications, like the rest alert: planned two weeks ahead on the phone and
+  planned again whenever the app opens or something is logged. A day already logged gets none; the text
+  names that day's plan. On the plan page, switching them on picks the first week's days. Android puts
+  them in their own "Workout reminders" channel. Privacy 1.9.1 says so (Notifications, EN and FR).
+- **Getting started** on Today for accounts under 14 days old: Create your account (done), Set your
+  goal (done after the questions), Log your first workout, Turn on reminders, Add a friend, with a bar
+  that starts part-filled. Hide puts it away for that account on that phone.
+
 ## Test on a phone
 
 - [ ] A new account gets the questions, then the plan page, then the cards. Continue stays off until
@@ -70,3 +84,14 @@ phone, can set it under Profile > Your goal.
       offer it again. Coach on but no Pro (Pro ended): the note is written straight away.
 - [ ] With Pro: the summary note is as before, no free-note wording.
 - [ ] Android: same, and the back button closes the flow.
+- [ ] Plan page > Reminders > Training-day reminders: the system prompt appears once; days match the
+      first week; - and + move the time by 30 minutes. Set it 2 minutes ahead (Profile > Reminders) on
+      today's weekday and lock the phone: "Time to train" arrives, naming today's plan if there is one.
+      Log a workout first and it doesn't come.
+- [ ] Streak reminder: with a 2+ day streak and nothing logged today, it arrives at 8 PM. Mark today
+      as a rest day in Progress and it doesn't.
+- [ ] Notifications refused in Settings: the switches show off with "Notifications are turned off";
+      tapping opens Settings.
+- [ ] Sign out: no reminders arrive afterwards.
+- [ ] Today shows Getting started on a new account ("2 of 5 done" after the questions); each open step
+      leads to its place; Hide removes it for good; it disappears once everything is done.

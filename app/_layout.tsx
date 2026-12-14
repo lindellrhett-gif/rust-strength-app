@@ -10,12 +10,14 @@ import { AndroidKeyboardRoom } from '@/components/AndroidKeyboardRoom';
 import { AppErrorBoundary } from '@/components/AppErrorBoundary';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { PendingPhotoRecovery } from '@/components/PendingPhotoRecovery';
+import { RemindersSignedOut } from '@/components/ReminderScheduler';
 import { StartupSkeleton } from '@/components/StartupSkeleton';
 import { registerMutationDefaults } from '@/data/mutationDefaults';
 import { useProfile } from '@/data/profile';
 import { authTitle, tabTitle } from '@/domain/tabs';
 import { persistOptions, queryClient, resumeRestoredWrites } from '@/lib/queryClient';
 import { startNetworkWatcher } from '@/lib/network';
+import { loadReminderSettings } from '@/lib/reminderNotifications';
 import {
   installNotificationHandler,
   loadRestAlertSetting,
@@ -38,6 +40,7 @@ startNetworkWatcher();
 registerMutationDefaults(queryClient);
 installNotificationHandler();
 loadRestAlertSetting();
+loadReminderSettings();
 
 // Dev builds only: a test run takes the phone out of Wi-Fi range of the dev
 // server. The app keeps working, and this warning would otherwise sit over
@@ -80,6 +83,8 @@ function RootNavigator() {
     <ConsentGateProvider>
       {/* Android: a workout photo picked just before the app was closed. */}
       <PendingPhotoRecovery />
+      {/* Signing out must not leave workout reminders waiting on the phone. */}
+      <RemindersSignedOut />
       <AppStack />
     </ConsentGateProvider>
   );

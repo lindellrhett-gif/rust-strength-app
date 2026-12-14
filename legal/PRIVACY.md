@@ -45,7 +45,7 @@ We do not collect your real name, phone number, videos, contacts, microphone dat
 
 The app can ask for these device permissions, each only when you use the feature that needs it, and each can be turned off in your phone's settings at any time:
 
-- **Notifications**, only if you switch on "Alert when rest is over" in your profile. That alert is scheduled on your phone by your phone. No push token or device identifier is created, and nothing about it is sent to us.
+- **Notifications**, only if you switch on "Alert when rest is over" or Reminders (training-day reminders and the streak reminder) in your profile. These are scheduled on your phone by your phone, from what the app already shows you, such as the days you picked, what you planned and whether you have trained today. No push token or device identifier is created, and nothing about them is sent to us.
 - **Location**, only while you use the app ("While Using the App" on iPhone), when you start recording a run, or if you choose to place a privacy zone where you are standing. The app never asks for "Always" or "Allow all the time".
 - **Motion & Fitness** (iPhone only), when you start a run, choose to show today's steps, or turn on Share daily steps.
 - **Photos, add only**, the first time you tap Save to Photos on a share card (see Section 4). The app can add the card to your library; it cannot see or read your library. When you add a workout photo from your library, you pick it in your phone's own photo picker, which gives the app only the photo you pick and needs no permission. Nothing else in your library is uploaded.
