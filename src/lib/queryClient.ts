@@ -245,6 +245,9 @@ export const mk = {
   addSet: ['mutation', 'add-set'] as const,
   startWorkout: ['mutation', 'start-workout'] as const,
   endWorkout: ['mutation', 'end-workout'] as const,
+  /** A set fixed or deleted mid-workout, from the workout screen. */
+  updateSet: ['mutation', 'update-set'] as const,
+  deleteSet: ['mutation', 'delete-set'] as const,
   /** A finished run, often saved right where the signal dropped. */
   saveRun: ['mutation', 'save-run'] as const,
   // The food diary: logged at the table or the counter, signal or not.

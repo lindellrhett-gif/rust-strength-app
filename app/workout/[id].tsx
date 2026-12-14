@@ -4,19 +4,21 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, EmptyState, LoadingView } from '@/components';
+import { EditSetSheet } from '@/components/EditSetSheet';
 import { WorkoutPhotoCard } from '@/components/WorkoutPhotoCard';
 import { CoachHeaderButton } from '@/components/coach/CoachCards';
 import { RestTimerBar } from '@/components/RestTimerBar';
 import { SaveTemplateModal } from '@/components/SaveTemplateModal';
 import { WorkoutTimer } from '@/components/WorkoutTimer';
 import { useProfile } from '@/data/profile';
-import { useDeleteSet, useSetsForWorkout } from '@/data/sets';
+import { useDeleteSet, useSetsForWorkout, useUpdateSet } from '@/data/sets';
 import {
   useRemoveWorkoutExercise,
   useSaveWorkoutAsTemplate,
   useWorkoutExercises,
 } from '@/data/templates';
 import { useDeleteWorkout, useEndWorkout, useWorkout } from '@/data/workouts';
+import { reviewReasons } from '@/domain/finishCheck';
 import { type GroupableSet } from '@/domain/grouping';
 import { formatHold, formatSetLoad } from '@/domain/loadType';
 import {
@@ -40,11 +42,15 @@ export default function WorkoutScreen() {
   const endWorkout = useEndWorkout();
   const cancelWorkout = useDeleteWorkout();
   const deleteSet = useDeleteSet(id!);
+  const updateSet = useUpdateSet(id!);
   const removeSlot = useRemoveWorkoutExercise(id!);
   const saveAsTemplate = useSaveWorkoutAsTemplate();
   const restTimer = useRestTimer();
 
   const [showSave, setShowSave] = useState(false);
+  // The set open in the edit sheet, and a count of openings (EditSetSheet).
+  const [editing, setEditing] = useState<{ id: string; title: string } | null>(null);
+  const [openings, setOpenings] = useState(0);
 
   const unit = profile.data?.unit ?? 'lb';
 
@@ -122,8 +128,20 @@ export default function WorkoutScreen() {
             // notification, after the session is already over.
             restTimer.stop();
             endWorkout.end(id!);
-            // Review first: fix the length, name or a mistyped set, then the summary.
-            router.replace({ pathname: '/workout/review', params: { id, from: 'finish' } });
+            // Review only when something looks off (a forgotten Finish, a set
+            // far from the others); otherwise straight to the summary, which
+            // has Edit workout for anything else (src/domain/finishCheck.ts).
+            const reasons = reviewReasons(
+              workout.data!.started_at,
+              new Date().toISOString(),
+              groupable,
+              unit,
+            );
+            router.replace(
+              reasons.length > 0
+                ? { pathname: '/workout/review', params: { id, from: 'finish' } }
+                : { pathname: '/workout/summary', params: { id } },
+            );
           },
         },
       ],
@@ -173,11 +191,27 @@ export default function WorkoutScreen() {
     );
   };
 
-  const confirmDelete = (setId: string) =>
+  const openSet = (setId: string, title: string) => {
+    setOpenings((n) => n + 1);
+    setEditing({ id: setId, title });
+  };
+  const editingSet = editing ? ((sets.data ?? []).find((s) => s.id === editing.id) ?? null) : null;
+
+  const confirmDelete = () => {
+    const set = editingSet;
+    if (!set) return;
     Alert.alert('Delete set?', undefined, [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => deleteSet.mutate(setId) },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => {
+          setEditing(null);
+          deleteSet.remove(set);
+        },
+      },
     ]);
+  };
 
   const confirmRemoveSlot = (block: WorkoutBlock) => {
     const slot = (slots.data ?? []).find((s) => s.exerciseId === block.exerciseId);
@@ -268,7 +302,7 @@ export default function WorkoutScreen() {
               block={b}
               unit={unit}
               inProgress={inProgress}
-              onDeleteSet={confirmDelete}
+              onOpenSet={openSet}
               onAddSet={() => addSetFor(b.exerciseId)}
               onRemoveSlot={() => confirmRemoveSlot(b)}
             />
@@ -326,6 +360,18 @@ export default function WorkoutScreen() {
         )}
       </View>
 
+      <EditSetSheet
+        set={inProgress ? editingSet : null}
+        openKey={openings}
+        title={editing?.title ?? ''}
+        unit={unit}
+        onSave={(patch) => {
+          if (editingSet) updateSet.update(editingSet, patch);
+        }}
+        onDelete={confirmDelete}
+        onClose={() => setEditing(null)}
+      />
+
       <SaveTemplateModal
         visible={showSave}
         busy={saveAsTemplate.isPending}
@@ -349,14 +395,15 @@ function ExerciseBlock({
   block,
   unit,
   inProgress,
-  onDeleteSet,
+  onOpenSet,
   onAddSet,
   onRemoveSlot,
 }: {
   block: WorkoutBlock;
   unit: string;
   inProgress: boolean;
-  onDeleteSet: (id: string) => void;
+  /** Tap a set mid-workout to fix or delete it. */
+  onOpenSet: (id: string, title: string) => void;
   onAddSet: () => void;
   onRemoveSlot: () => void;
 }) {
@@ -405,7 +452,10 @@ function ExerciseBlock({
         rows.map(({ set: s, badge }) => (
           <Pressable
             key={s.id}
-            onLongPress={() => inProgress && onDeleteSet(s.id)}
+            onPress={() => onOpenSet(s.id, `${badge === 'W' ? 'Warmup' : `Set ${badge}`} · ${block.exerciseName}`)}
+            disabled={!inProgress}
+            accessibilityRole={inProgress ? 'button' : undefined}
+            accessibilityHint={inProgress ? 'Opens this set to fix or delete it' : undefined}
             style={({ pressed }) => [styles.setRow, pressed && styles.setRowPressed]}
           >
             <Text style={styles.setNum}>{badge}</Text>

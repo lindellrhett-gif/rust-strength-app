@@ -20,6 +20,7 @@ import {
   useAddSet,
   useExerciseHistory,
   useMachineSetHistory,
+  useRecentExerciseIds,
   useSetsForWorkout,
 } from '@/data/sets';
 import { useWorkoutExercises } from '@/data/templates';
@@ -46,6 +47,7 @@ import {
   repRangeOrDefault,
 } from '@/domain/recommender';
 import { roundToIncrement } from '@/domain/rounding';
+import { carriedRpe, nextOrderIndex, saveBlocker } from '@/domain/setEntry';
 import { formatDate, todayLocal, toLocalDateString } from '@/lib/dates';
 import { trimWeight } from '@/lib/format';
 import { useAuth } from '@/providers/AuthProvider';
@@ -64,6 +66,7 @@ export default function NewSet() {
   const machines = useMachines();
   const profile = useProfile();
   const existingSets = useSetsForWorkout(workoutId);
+  const recentExercises = useRecentExerciseIds();
   const slots = useWorkoutExercises(workoutId);
   const machineSets = useMachineSetHistory();
   const createExercise = useCreateExercise();
@@ -334,8 +337,20 @@ export default function NewSet() {
         : loadType === 'timed'
           ? displayHold > 0
           : true;
-  const canSave =
-    !!exerciseId && loadOk && (loadType === 'timed' || displayReps > 0) && (isWarmup || rpe != null);
+  // The RPE picked here, or else the last working set of this exercise in this
+  // workout: the next set usually feels about the same (src/domain/setEntry.ts).
+  const lastRpe = carriedRpe(existingSets.data ?? [], exerciseId);
+  const displayRpe = rpe ?? lastRpe;
+  const blocker = saveBlocker({
+    hasExercise: !!exerciseId,
+    loadType,
+    loadOk,
+    assistError,
+    reps: displayReps,
+    rpe: displayRpe,
+    isWarmup,
+  });
+  const canSave = blocker == null;
 
   const save = (thenAddAnother: boolean) => {
     if (!canSave || !workoutId || !exerciseId) return;
@@ -387,11 +402,11 @@ export default function NewSet() {
       ...load,
       // A hold is stored as one rep of its duration.
       reps: loadType === 'timed' ? 1 : displayReps,
-      rpe: isWarmup ? null : rpe,
+      rpe: isWarmup ? null : displayRpe,
       isWarmup,
       targetRepLow: repLow,
       targetRepHigh: repHigh,
-      orderIndex: existingSets.data?.length ?? 0,
+      orderIndex: nextOrderIndex(existingSets.data ?? []),
     });
 
     // Rest starts the moment the set is in, not when the user next looks at
@@ -763,10 +778,18 @@ export default function NewSet() {
           />
         </View>
 
-        {!isWarmup ? <RpeSelector value={rpe} onChange={setRpe} /> : null}
+        {!isWarmup ? <RpeSelector value={displayRpe} onChange={setRpe} /> : null}
+        {!isWarmup && rpe == null && lastRpe != null ? (
+          <Text style={[text.caption, styles.rpeCarried]}>Same as your last set. Slide to change it.</Text>
+        ) : null}
       </ScrollView>
 
-      <View style={styles.footer}>
+      {blocker && exerciseId ? (
+        <Text style={[text.caption, styles.blocker]} accessibilityLiveRegion="polite">
+          {blocker}
+        </Text>
+      ) : null}
+      <View style={[styles.footer, blocker && exerciseId ? styles.footerUnderBlocker : null]}>
         <Button
           label="Save & add another"
           variant="secondary"
@@ -786,6 +809,7 @@ export default function NewSet() {
         visible={showExercisePicker}
         title="Pick an exercise"
         options={exerciseOptions}
+        pinned={{ title: 'RECENT', ids: recentExercises.data ?? [], restTitle: 'ALL EXERCISES' }}
         onSelect={pickExercise}
         onClose={() => setShowExercisePicker(false)}
         createLabel="New exercise"
@@ -1057,6 +1081,15 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
   },
   footerBtn: { flex: 1 },
+  blocker: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    textAlign: 'center',
+  },
+  footerUnderBlocker: { borderTopWidth: 0, paddingTop: spacing.sm },
+  rpeCarried: { marginTop: -spacing.sm },
   bwRow: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase';
 import type { MuscleGroup, WorkoutTemplate } from '@/lib/database.types';
 import type { PlannedSlot, TemplateDraftItem } from '@/domain/templates';
 import { useAuth } from '@/providers/AuthProvider';
+import { settleQueuedFinish } from './workouts';
 
 export interface TemplateItem {
   id: string;
@@ -173,6 +174,9 @@ export function useStartWorkoutFromTemplate() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (templateId: string): Promise<string> => {
+      // The RPC reuses an open workout. A Finish still queued would leave the
+      // last session open on the server, and the preset would land in it.
+      await settleQueuedFinish(client);
       const { data, error } = await supabase.rpc('rpc_start_workout_from_template', {
         p_template_id: templateId,
       });

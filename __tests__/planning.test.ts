@@ -1,4 +1,4 @@
-import { canPlanOn } from '../src/domain/planning';
+import { canPlanOn, presetPlanForToday } from '../src/domain/planning';
 
 describe('which days can be planned', () => {
   const today = '2026-10-10';
@@ -12,5 +12,25 @@ describe('which days can be planned', () => {
   it('refuses a day that has already passed', () => {
     expect(canPlanOn('2026-10-09', today)).toBe(false);
     expect(canPlanOn('2025-12-31', today)).toBe(false);
+  });
+});
+
+describe('what Start workout loads on Today', () => {
+  const today = '2026-12-14';
+  const plans = [
+    { id: '1', scheduled_for: '2026-12-13', template_id: 't0', title: 'Legs' },
+    { id: '2', scheduled_for: today, template_id: null, title: 'Cardio' },
+    { id: '3', scheduled_for: today, template_id: 't1', title: 'Push day' },
+    { id: '4', scheduled_for: today, template_id: 't2', title: 'Pull day' },
+  ];
+
+  it('is the first preset planned for today', () => {
+    expect(presetPlanForToday(plans, today, false)?.id).toBe('3');
+  });
+
+  it('is nothing once a workout is logged today, or with no preset planned', () => {
+    expect(presetPlanForToday(plans, today, true)).toBeNull();
+    expect(presetPlanForToday(plans, '2026-12-15', false)).toBeNull();
+    expect(presetPlanForToday([plans[1]], today, false)).toBeNull();
   });
 });
