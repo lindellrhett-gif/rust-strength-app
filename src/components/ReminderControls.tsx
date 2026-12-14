@@ -58,9 +58,9 @@ const openSettings = () => {
 /**
  * Switching on a reminder: asks for notification permission first (never on
  * launch, the same as the rest alert), and saves the change only once it's
- * granted. Exported for the Today checklist, which turns reminders on in one tap.
+ * granted.
  */
-export async function turnOnReminders(
+async function turnOnReminders(
   change: Partial<ReminderSettings>,
   onPermission?: (p: AlertPermission) => void,
 ): Promise<boolean> {
@@ -97,9 +97,11 @@ export function ReminderControls({ suggestedDays }: { suggestedDays?: Weekday[] 
 
   if (!settings) return null;
 
+  // The switches show what's saved, so one can still be turned off while
+  // notifications are blocked; the line below says they won't arrive.
   const blocked = permission === 'blocked';
-  const trainingOn = settings.training && !blocked;
-  const streakOn = settings.streak && !blocked;
+  const trainingOn = settings.training;
+  const streakOn = settings.streak;
 
   const toggle = async (change: Partial<ReminderSettings>, on: boolean) => {
     if (!on) {

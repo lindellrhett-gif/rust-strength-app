@@ -35,8 +35,9 @@ export const STREAK_REMINDER_MINUTES = 20 * 60;
 export const MIN_STREAK_FOR_REMINDER = 2;
 
 /**
- * A training-day reminder this close before the streak reminder, or after it,
- * carries the streak line itself rather than arriving as a second notification.
+ * A training-day reminder this close before the streak reminder carries the
+ * streak line itself rather than arriving as a second notification. One after
+ * 8 PM doesn't: the warning still comes at 8, while there's time to train.
  */
 export const MERGE_WINDOW_MINUTES = 120;
 
@@ -215,7 +216,11 @@ export function reminderPlan(input: ReminderInput): PlannedReminder[] {
       !(isToday && settings.minutes <= nowMinutes);
     const streak = atRisk.get(date);
     const streakDue = streak != null && !(isToday && STREAK_REMINDER_MINUTES <= nowMinutes);
-    const merge = training && streakDue && settings.minutes >= STREAK_REMINDER_MINUTES - MERGE_WINDOW_MINUTES;
+    const merge =
+      training &&
+      streakDue &&
+      settings.minutes >= STREAK_REMINDER_MINUTES - MERGE_WINDOW_MINUTES &&
+      settings.minutes <= STREAK_REMINDER_MINUTES;
 
     if (training) {
       const titles = planned.filter((p) => p.scheduled_for === date).map((p) => p.title);

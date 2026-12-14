@@ -3,7 +3,7 @@ import { AppState } from 'react-native';
 
 import { usePlannedSessions } from '@/data/planned';
 import { useRestDays } from '@/data/restDays';
-import { useTrainedDates } from '@/data/stats';
+import { useActivityDates, useWorkoutDates } from '@/data/stats';
 import { reminderPlan, remindersOn } from '@/domain/reminders';
 import { todayLocal } from '@/lib/dates';
 import { applyReminderPlan, useReminderSettings } from '@/lib/reminderNotifications';
@@ -17,7 +17,8 @@ import { useAuth } from '@/providers/AuthProvider';
  */
 export function ReminderScheduler() {
   const settings = useReminderSettings();
-  const dates = useTrainedDates();
+  const workouts = useWorkoutDates();
+  const activities = useActivityDates();
   const rest = useRestDays();
   const planned = usePlannedSessions();
   // Bumped when the app comes back, so today and "already past" are fresh.
@@ -30,9 +31,6 @@ export function ReminderScheduler() {
     return () => sub.remove();
   }, []);
 
-  const trainedDates = dates.data;
-  const datesFailed = !dates.data && !dates.isLoading;
-
   useEffect(() => {
     if (!settings) return;
     if (!remindersOn(settings)) {
@@ -41,10 +39,12 @@ export function ReminderScheduler() {
     }
     // A read that failed with nothing cached counts as nothing logged or
     // planned: better a reminder on a day already trained than none at all.
-    const trained = trainedDates ?? (datesFailed ? [] : undefined);
+    // One still loading, or waiting for a signal, keeps what's on the phone.
+    const workoutDates = workouts.data ?? (workouts.isError ? [] : undefined);
+    const activityDates = activities.data ?? (activities.isError ? [] : undefined);
+    const trained = workoutDates && activityDates ? [...workoutDates, ...activityDates] : undefined;
     const restDates = rest.data ?? (rest.isError ? [] : undefined);
     const plannedSessions = planned.data ?? (planned.isError ? [] : undefined);
-    // Still loading: keep what's on the phone until there's something to plan from.
     if (!trained || !restDates || !plannedSessions) return;
     const now = new Date();
     applyReminderPlan(
@@ -58,7 +58,18 @@ export function ReminderScheduler() {
         planned: plannedSessions,
       }),
     );
-  }, [settings, trainedDates, datesFailed, rest.data, rest.isError, planned.data, planned.isError, opened]);
+  }, [
+    settings,
+    workouts.data,
+    workouts.isError,
+    activities.data,
+    activities.isError,
+    rest.data,
+    rest.isError,
+    planned.data,
+    planned.isError,
+    opened,
+  ]);
 
   return null;
 }

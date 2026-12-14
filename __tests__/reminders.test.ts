@@ -181,6 +181,17 @@ describe('the reminder plan', () => {
     expect(morning.filter((r) => r.date === MONDAY).map((r) => r.minutes)).toEqual([7 * 60, 20 * 60]);
   });
 
+  it('keeps the 8 PM warning when the reminder is later than that', () => {
+    const plan = reminderPlan(
+      input({
+        settings: settings({ training: true, days: [1], minutes: 22 * 60, streak: true }),
+        trainedDates: ['2026-12-12', '2026-12-13'],
+      }),
+    );
+    expect(plan.filter((r) => r.date === MONDAY).map((r) => r.minutes)).toEqual([22 * 60, 20 * 60]);
+    expect(plan[0].body).toBe('Today is one of your training days.');
+  });
+
   it('still warns about the streak when the evening reminder has passed', () => {
     const plan = reminderPlan(
       input({

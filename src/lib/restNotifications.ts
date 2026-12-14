@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import { useSyncExternalStore } from 'react';
 
+import { REMINDER_ID_PREFIX } from '@/domain/reminders';
 import {
   REST_ALERT_ID,
   REST_ALERT_SETTING_KEY,
@@ -20,19 +21,25 @@ import {
 let handlerInstalled = false;
 
 /**
- * While the app is open the timer already buzzes and changes state on screen,
- * so a banner on top would say the same thing twice. Called once at startup.
+ * While the app is open the rest timer already buzzes and changes state on
+ * screen, so a rest alert banner would say the same thing twice. Reminders
+ * still show. Called once at startup.
  */
 export function installNotificationHandler(): void {
   if (handlerInstalled) return;
   handlerInstalled = true;
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowBanner: false,
-      shouldShowList: false,
-      shouldPlaySound: false,
-      shouldSetBadge: false,
-    }),
+    handleNotification: async (notification) => {
+      // A workout or streak reminder that comes due with the app open still
+      // shows, quietly: nothing else on screen says the same thing.
+      const reminder = notification.request.identifier.startsWith(REMINDER_ID_PREFIX);
+      return {
+        shouldShowBanner: reminder,
+        shouldShowList: reminder,
+        shouldPlaySound: false,
+        shouldSetBadge: false,
+      };
+    },
   });
 }
 
