@@ -38,10 +38,16 @@ export default function CoachScreen() {
   // From a workout summary's free note offer, without Pro: turn the coach on,
   // then back to the summary, which asks for the note (migration 0061).
   const { free } = useLocalSearchParams<{ free?: string }>();
+  // Latched, so the consent screen stays up from "Turn on coach" until the
+  // screen has gone, rather than the Pro page showing for a moment.
+  const [askingFree, setAskingFree] = useState(false);
+  if (!askingFree && free === '1' && locked && !loading && !consented) setAskingFree(true);
   return (
     <SafeAreaView style={styles.safe} edges={['left', 'right', 'bottom']}>
-      {locked && free === '1' && !consented ? (
+      {askingFree ? (
         <CoachConsent onTurnedOn={() => router.back()} />
+      ) : free === '1' && loading ? (
+        <LoadingView />
       ) : locked ? (
         <CoachLocked consented={consented} />
       ) : loading ? (

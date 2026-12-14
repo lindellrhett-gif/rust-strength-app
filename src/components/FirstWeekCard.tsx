@@ -1,10 +1,10 @@
 import { useMemo } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from './Button';
 import { Card } from './Card';
 import { useExercises } from '@/data/exercises';
-import { useSetUpFirstWeek } from '@/data/firstWeek';
+import { useFirstWeekSaved, useSetUpFirstWeek } from '@/data/firstWeek';
 import { useProfile } from '@/data/profile';
 import { buildStarterPresets, firstWeekDates, firstWeekSplit } from '@/domain/firstWeek';
 import type { Equipment, GeneratorExercise } from '@/domain/generator';
@@ -38,6 +38,7 @@ export function FirstWeekCard({
   const exercises = useExercises();
   const profile = useProfile();
   const setUp = useSetUpFirstWeek();
+  const saved = useFirstWeekSaved();
   // Fixed for this page, so the days shown are the days saved.
   const today = useMemo(() => todayLocal(), []);
 
@@ -71,17 +72,7 @@ export function FirstWeekCard({
   const sessions = firstWeekDates(split, today).filter((s) => presets[s.preset].items.length > 0);
   if (sessions.length === 0) return null;
 
-  const save = () =>
-    setUp.mutate(
-      { presets, sessions },
-      {
-        onError: () =>
-          Alert.alert(
-            'Couldn’t set up your week',
-            'Check your connection and try again. You can also build presets any time from Today.',
-          ),
-      },
-    );
+  const save = () => setUp.mutate({ presets, sessions });
 
   return (
     <Card title="Your first week">
@@ -96,7 +87,7 @@ export function FirstWeekCard({
           </View>
         </View>
       ))}
-      {setUp.isSuccess ? (
+      {saved ? (
         <Text style={styles.done} accessibilityLiveRegion="polite">
           Added to your calendar. Start workout on Today loads each day’s session, and you can change the presets
           any time.

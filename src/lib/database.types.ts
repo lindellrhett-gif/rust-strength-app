@@ -239,6 +239,7 @@ export type Database = {
           created_at: string;
           workout_id: string | null;
           week_start: string | null;
+          cost_usd: number | null;
         };
         Insert: never;
         Update: never;

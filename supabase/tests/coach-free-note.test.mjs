@@ -34,9 +34,15 @@ check('the same workout again is still the one note', (await reserve(free, 'work
 await db.query(`delete from coach_usage where id = $1`, [given.usage_id]);
 check('given back when the call is released', (await reserve(free, 'workout_note', await workout(free))).status === 'ok');
 
-// One the AI may have billed keeps its row with the workout taken off: still used.
+// A call that may have been billed but came back with nothing keeps its row
+// with the workout taken off and no cost: the note is still there to have.
 await db.query(`update coach_usage set workout_id = null where user_id = $1`, [free]);
-check('kept when the call may have been billed', (await reserve(free, 'workout_note', await workout(free))).status === 'not_pro');
+const again = await reserve(free, 'workout_note', await workout(free));
+check('still there when the call failed without an answer', again.status === 'ok', again);
+
+// A delivered note records its cost; deleting its workout later doesn't free another.
+await db.query(`update coach_usage set cost_usd = 0.01, workout_id = null where id = $1`, [again.usage_id]);
+check('used once a note was delivered, even if its workout is deleted', (await reserve(free, 'workout_note', await workout(free))).status === 'not_pro');
 
 for (let i = 0; i < 3; i++) {
   check(`Pro notes are not limited to one (${i + 1})`, (await reserve(pro, 'workout_note', await workout(pro))).status === 'ok');

@@ -37,12 +37,17 @@ begin
   perform pg_advisory_xact_lock(hashtext('coach:' || p_user::text));
 
   -- Without Pro: one workout note, ever, to try the coach on real training.
-  -- Any workout note this account has had counts, kept even if the AI may
-  -- have billed it and the note wasn't saved; only a call nothing was billed
-  -- for gives it back (its row is deleted). Chat and check-ins need Pro.
+  -- A workout note counts once it's under way or done: its row still names
+  -- the workout, or records what the answer cost (a delivered note whose
+  -- workout was deleted since). A call that failed before anything came back
+  -- doesn't: its row is deleted (nothing billed) or kept with neither (it may
+  -- have been billed, and the spending ceiling still counts it), so the
+  -- person still gets their note. Chat and check-ins need Pro.
   if not has_pro(p_user) and (
        p_kind <> 'workout_note'
-       or exists (select 1 from coach_usage u where u.user_id = p_user and u.kind = 'workout_note')) then
+       or exists (select 1 from coach_usage u
+                  where u.user_id = p_user and u.kind = 'workout_note'
+                    and (u.workout_id is not null or u.cost_usd is not null))) then
     return query select 'not_pro'::text, null::uuid;
     return;
   end if;

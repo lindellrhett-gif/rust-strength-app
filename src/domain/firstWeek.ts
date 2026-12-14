@@ -9,7 +9,7 @@
  * the first sets are in.
  */
 
-import { addDays } from './stats';
+import { addDays, type MuscleGroup } from './stats';
 import {
   generateWorkout,
   type Equipment,
@@ -73,6 +73,25 @@ export function firstWeekSplit(days: number | null, experience: TrainingExperien
   };
 }
 
+/**
+ * The generator fills the least-trained muscle groups first. A new account
+ * has trained none, so this stands in for a week of training to put the big
+ * groups first: a full body session starts with chest, back and legs rather
+ * than whatever a coin flip picks (calves and core, say). Lower is sooner.
+ */
+const STARTER_PRIORITY: Partial<Record<MuscleGroup, number>> = {
+  chest: 0,
+  back: 0,
+  quads: 0,
+  hamstrings: 1,
+  glutes: 1,
+  shoulders: 1,
+  biceps: 2,
+  triceps: 2,
+  core: 3,
+  calves: 3,
+};
+
 export interface StarterPreset {
   name: string;
   items: {
@@ -113,7 +132,7 @@ export function buildStarterPresets(input: {
         setsPerExercise: 3,
         targetRepLow: input.repRange[0],
         targetRepHigh: input.repRange[1],
-        weekCoverage: {},
+        weekCoverage: STARTER_PRIORITY,
         historyByExercise: {},
         seed: i + 1,
       });

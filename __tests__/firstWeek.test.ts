@@ -84,3 +84,40 @@ describe('the starter presets', () => {
     expect(presets[1].items).toHaveLength(4);
   });
 });
+
+describe('what goes in a starter session', () => {
+  const groups: MuscleGroup[] = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'quads', 'hamstrings', 'glutes', 'calves', 'core'];
+  const catalogue: GeneratorExercise[] = groups.flatMap((g) =>
+    [1, 2, 3].map((n) => ({ id: `${g}${n}`, name: `${g} ${n}`, muscleGroup: g, equipment: null })),
+  );
+  const groupOf = (id: string) => id.replace(/\d$/, '');
+
+  it('leads full body with chest, back and legs, every time', () => {
+    for (const days of [1, 2, 3]) {
+      const presets = buildStarterPresets({
+        split: firstWeekSplit(days, 'new')!,
+        exercises: catalogue,
+        equipment: [],
+        repRange: [8, 12],
+        experience: 'new',
+      });
+      for (const preset of presets) {
+        const picked = preset.items.map((i) => groupOf(i.exerciseId));
+        expect(picked).toEqual(expect.arrayContaining(['chest', 'back', 'quads']));
+        expect(picked).not.toContain('calves');
+        expect(picked).not.toContain('core');
+      }
+    }
+  });
+
+  it('puts the big muscles before arms in an upper body day', () => {
+    const [upper] = buildStarterPresets({
+      split: firstWeekSplit(4, 'over_3')!,
+      exercises: catalogue,
+      equipment: [],
+      repRange: [6, 8],
+      experience: 'over_3',
+    });
+    expect(upper.items.slice(0, 3).map((i) => groupOf(i.exerciseId)).sort()).toEqual(['back', 'chest', 'shoulders']);
+  });
+});

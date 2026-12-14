@@ -47,7 +47,7 @@ export const ONBOARDING_CARDS: OnboardingCard[] = [
     glyph: 'star',
     title: 'Ask your coach',
     body:
-      'The AI coach reads your own workouts: a note after each session, a check-in every Monday, and answers to questions like why your bench is stuck. It comes with Pro, and your first workout note is free.',
+      'The AI coach reads your own workouts: a note after each session, a check-in every Monday, and answers to questions like why your bench is stuck. Tap the chat bubble at the top of Today.',
     footnote: 'The coach is an AI. It can be wrong, and it isn’t medical advice.',
   },
   {

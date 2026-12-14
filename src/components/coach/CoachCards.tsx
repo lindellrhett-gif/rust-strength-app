@@ -203,16 +203,29 @@ function FreeCoachNote({ workoutId, empty }: { workoutId: string; empty: boolean
   const notReady = note.error instanceof CoachError && note.error.reason === 'not_ready';
 
   if (!offered || loading) return null;
-  if (!asked && free.data !== true) return null;
-  // Used up meanwhile (another phone), or no note this time: the summary stands on its own.
-  if (note.isError && !notReady) return null;
+  // A note written earlier stays (it's kept on the phone for a day).
+  if (!asked && !note.data && free.data !== true) return null;
+  if (note.isError && !notReady) {
+    // Used up meanwhile (on another phone): the summary stands on its own.
+    if (note.error instanceof CoachError && note.error.reason === 'not_pro') return null;
+    // Warm-ups only: nothing to write about, and the free note is still there.
+    if (note.error instanceof CoachError && note.error.reason === 'no_working_sets') return null;
+    return (
+      <CoachCard title="Coach note">
+        <Text style={text.caption}>
+          Your coach couldn’t write this note. If nothing came back, your free note is still there for your next
+          workout.
+        </Text>
+      </CoachCard>
+    );
+  }
 
   const ask = () => {
     setAsked(true);
     if (!consented) router.push({ pathname: '/coach', params: { free: '1' } });
   };
 
-  if (!asked || !consented) {
+  if (!note.data && (!asked || !consented)) {
     return (
       <CoachCard title="Try your coach, free">
         <Text style={text.bodyMuted}>

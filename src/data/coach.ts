@@ -208,7 +208,13 @@ export function useFreeCoachNote(enabled: boolean) {
     queryKey: qk.coachFreeNote,
     enabled: enabled && !!userId,
     queryFn: async (): Promise<boolean> => {
-      const { data, error } = await supabase.from('coach_usage').select('id').eq('kind', 'workout_note').limit(1);
+      // The same test as coach_reserve: a note under way or delivered.
+      const { data, error } = await supabase
+        .from('coach_usage')
+        .select('id')
+        .eq('kind', 'workout_note')
+        .or('workout_id.not.is.null,cost_usd.not.is.null')
+        .limit(1);
       if (error) throw error;
       return (data ?? []).length === 0;
     },

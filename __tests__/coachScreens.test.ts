@@ -401,6 +401,15 @@ describe('the free workout note, without Pro', () => {
     expect(note(true).toJSON()).toBeNull();
   });
 
+  test('says so if the note couldn’t be written', () => {
+    Object.assign(mockReady, { locked: true, consented: true });
+    mockFree = { data: true };
+    const tree = note();
+    mockNote = { error: new CoachError('x', 'server'), isError: true, isFetching: false };
+    getIt(tree);
+    expect(words(tree)).toContain('couldn’t write this note');
+  });
+
   test('gone quietly if it was used meanwhile', () => {
     Object.assign(mockReady, { locked: true, consented: true });
     mockFree = { data: true };
