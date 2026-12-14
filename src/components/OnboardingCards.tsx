@@ -11,7 +11,6 @@ import {
 } from 'react-native';
 
 import { Button } from './Button';
-import { ModalScreen } from './ModalScreen';
 import { TrophyIcon } from './TrophyIcon';
 import {
   ONBOARDING_CARDS,
@@ -22,18 +21,14 @@ import {
 import { colors } from '@/theme/colors';
 import { radius, spacing, text } from '@/theme/typography';
 
-interface OnboardingCardsProps {
-  visible: boolean;
-  onDone: () => void;
-}
-
 /**
- * The welcome cards, shown once after the first sign-in.
+ * The welcome cards, shown inside OnboardingFlow: after the questions on first
+ * run, or on their own from "How this app works" in Profile.
  *
  * Swipe or tap through. There is a Skip in the corner throughout, because an
  * intro someone cannot escape is worse than one they never read.
  */
-export function OnboardingCards({ visible, onDone }: OnboardingCardsProps) {
+export function OnboardingTour({ onDone }: { onDone: () => void }) {
   // Measured rather than taken from the window: the modal is inset from the
   // screen edges, so a page is narrower than the device and window width would
   // leave the pager a few points off on every swipe.
@@ -61,55 +56,55 @@ export function OnboardingCards({ visible, onDone }: OnboardingCardsProps) {
   };
 
   return (
-    <ModalScreen visible={visible} animationType="fade" onRequestClose={finish}>
-        <View style={styles.topBar}>
-          <Text style={text.label}>WELCOME TO RUST STRENGTH</Text>
-          <Pressable onPress={finish} hitSlop={12} accessibilityRole="button">
-            <Text style={styles.skip}>Skip</Text>
-          </Pressable>
-        </View>
+    <>
+      <View style={styles.topBar}>
+        <Text style={text.label}>WELCOME TO RUST STRENGTH</Text>
+        <Pressable onPress={finish} hitSlop={12} accessibilityRole="button">
+          <Text style={styles.skip}>Skip</Text>
+        </Pressable>
+      </View>
 
-        <ScrollView
-          ref={scroller}
-          horizontal
-          pagingEnabled
-          showsHorizontalScrollIndicator={false}
-          onMomentumScrollEnd={onScrollEnd}
-          onLayout={onPagerLayout}
-          style={styles.pager}
-        >
-          {ONBOARDING_CARDS.map((card) => (
-            <View key={card.id} style={[styles.card, { width }]}>
-              <TrophyIcon glyph={card.glyph} tier="silver" size={86} />
-              <Text style={styles.title}>{card.title}</Text>
-              <Text style={styles.body}>{card.body}</Text>
-              {card.footnote ? <Text style={styles.footnote}>{card.footnote}</Text> : null}
-            </View>
-          ))}
-        </ScrollView>
+      <ScrollView
+        ref={scroller}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        onMomentumScrollEnd={onScrollEnd}
+        onLayout={onPagerLayout}
+        style={styles.pager}
+      >
+        {ONBOARDING_CARDS.map((card) => (
+          <View key={card.id} style={[styles.card, { width }]}>
+            <TrophyIcon glyph={card.glyph} tier="silver" size={86} />
+            <Text style={styles.title}>{card.title}</Text>
+            <Text style={styles.body}>{card.body}</Text>
+            {card.footnote ? <Text style={styles.footnote}>{card.footnote}</Text> : null}
+          </View>
+        ))}
+      </ScrollView>
 
-        <View style={styles.dots}>
-          {ONBOARDING_CARDS.map((card, i) => (
-            <Pressable
-              key={card.id}
-              onPress={() => goTo(i)}
-              hitSlop={10}
-              accessibilityRole="button"
-              accessibilityLabel={`Card ${i + 1} of ${ONBOARDING_CARDS.length}`}
-              accessibilityState={{ selected: i === index }}
-              style={[styles.dot, i === index && styles.dotActive]}
-            />
-          ))}
-        </View>
-
-        <View style={styles.footer}>
-          <Button
-            label={primaryLabel(index)}
-            size="lg"
-            onPress={() => (isLastCard(index) ? finish() : goTo(index + 1))}
+      <View style={styles.dots}>
+        {ONBOARDING_CARDS.map((card, i) => (
+          <Pressable
+            key={card.id}
+            onPress={() => goTo(i)}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel={`Card ${i + 1} of ${ONBOARDING_CARDS.length}`}
+            accessibilityState={{ selected: i === index }}
+            style={[styles.dot, i === index && styles.dotActive]}
           />
-        </View>
-    </ModalScreen>
+        ))}
+      </View>
+
+      <View style={styles.footer}>
+        <Button
+          label={primaryLabel(index)}
+          size="lg"
+          onPress={() => (isLastCard(index) ? finish() : goTo(index + 1))}
+        />
+      </View>
+    </>
   );
 }
 

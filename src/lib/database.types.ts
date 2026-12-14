@@ -138,6 +138,17 @@ export type Database = {
           time_zone?: string | null;
           /** Migration 0053: when the coach chat was last deleted, so a late answer isn't saved into it. */
           coach_chat_cleared_at?: string | null;
+          /**
+           * Migration 0060: the first-run questions (src/domain/trainingGoal.ts).
+           * Optional like share_choice_at; null answered_at means never answered.
+           */
+          training_goal?: 'strength' | 'muscle' | 'health' | 'sport' | 'comeback' | null;
+          training_why?: 'confidence' | 'longevity' | 'energy' | 'sport' | 'prove' | null;
+          training_experience?: 'new' | 'under_1' | 'one_to_3' | 'over_3' | null;
+          training_days?: number | null;
+          training_answered_at?: string | null;
+          /** Migration 0060: when they agreed to the coach reading the answers. */
+          coach_goal_consented_at?: string | null;
         };
         Insert: {
           user_id: string;
@@ -181,6 +192,18 @@ export type Database = {
            * the stamp.
            */
           body_weight_entered_unit?: 'lb' | 'kg' | null;
+          training_goal?: 'strength' | 'muscle' | 'health' | 'sport' | 'comeback' | null;
+          training_why?: 'confidence' | 'longevity' | 'energy' | 'sport' | 'prove' | null;
+          training_experience?: 'new' | 'under_1' | 'one_to_3' | 'over_3' | null;
+          training_days?: number | null;
+          training_answered_at?: string | null;
+          /** Migration 0060: when they agreed to the coach reading the answers. */
+          coach_goal_consented_at?: string | null;
+          /**
+           * Migration 0060: keep the rep range in this change only if the
+           * stored one is still 6 to 8. Never stored.
+           */
+          training_rep_if_default?: boolean | null;
         };
         Relationships: [];
       };

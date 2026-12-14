@@ -4,6 +4,7 @@ import { FunctionsHttpError } from '@supabase/supabase-js';
 import { useProfile } from './profile';
 import { useAccess, useProStatus } from './subscription';
 import { coachConsented, deviceTimeZone, reviewWeekStart, type CoachQuota } from '@/domain/coach';
+import { profileHasTrainingGoal } from '@/domain/trainingGoal';
 import { hasFeature } from '@/domain/entitlements';
 import type { Database, Profile } from '@/lib/database.types';
 import { qk } from '@/lib/queryClient';
@@ -233,7 +234,15 @@ export function useTurnOnCoach() {
     networkMode: 'always',
     retry: false,
     mutationFn: async (adult: boolean) => {
-      const patch = { coach_consented_at: new Date().toISOString(), coach_adult: adult };
+      const now = new Date().toISOString();
+      // The consent screen lists the first-run answers too, so it covers them
+      // (migration 0060), on a server that has the column.
+      const hasGoal = profileHasTrainingGoal(client.getQueryData<Profile>(qk.profile));
+      const patch = {
+        coach_consented_at: now,
+        coach_adult: adult,
+        ...(hasGoal ? { coach_goal_consented_at: now } : {}),
+      };
       const { error } = await supabase.from('profiles').update(patch).eq('user_id', userId!);
       if (error) throw error;
       return patch;

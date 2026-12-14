@@ -50,9 +50,11 @@ import {
   COACH_MODEL,
   COACH_SYSTEM,
   type CoachContext,
+  type CoachTraining,
   CUT_SHORT_NOTE,
   estimateCostUsd,
   formatContext,
+  goalConsentCovers,
   HISTORY_MESSAGES,
   historyMessages,
   kindTask,
@@ -202,10 +204,28 @@ Deno.serve(async (req) => {
       : admin.from('coach_usage').update({ workout_id: null, week_start: null }).eq('id', usageId);
 
   // --- The summary of their training, read as them. -------------------------
-  const { data: ctxData, error: ctxError } = await asUser.rpc('rpc_coach_context', {
-    p_tz: request.timeZone,
-    p_workout: request.kind === 'workout_note' ? request.workoutId : null,
-  });
+  // With it, the first-run answers (migration 0060), read from the profile.
+  // Sent only if they let the coach read them, under the consent this call
+  // runs under (read again with them, in case it changed meanwhile).
+  // Optional: a database without the columns yet, or a failed read, leaves
+  // them out rather than failing the answer.
+  const [{ data: ctxData, error: ctxError }, { data: training, error: trainingError }] = await Promise.all([
+    asUser.rpc('rpc_coach_context', {
+      p_tz: request.timeZone,
+      p_workout: request.kind === 'workout_note' ? request.workoutId : null,
+    }),
+    asUser
+      .from('profiles')
+      .select(
+        'training_goal, training_why, training_experience, training_days, coach_goal_consented_at, coach_consented_at',
+      )
+      .eq('user_id', userId)
+      .maybeSingle<CoachTraining & { coach_goal_consented_at: string | null; coach_consented_at: string | null }>(),
+  ]);
+  // 42703: no such column, before 0060 is applied. Anything else is worth a log line.
+  if (trainingError && trainingError.code !== '42703') {
+    console.error('coach: training answers not read', trainingError.code, trainingError.message);
+  }
   if (ctxError || !ctxData) {
     await release();
     return refuse(500, 'Couldn’t read your training. Try again.');
@@ -249,7 +269,16 @@ Deno.serve(async (req) => {
   const theirWords = [...recent.filter((m) => m.role === 'user').map((m) => m.content), ...(request.kind === 'chat' ? [request.message] : [])];
   const adult = context.adult === true && !saysUnder18(theirWords);
 
-  const summary = formatContext({ ...context, adult }, { reviewWeek });
+  const answers =
+    training && goalConsentCovers(consentedAt, training.coach_consented_at, training.coach_goal_consented_at)
+      ? {
+          training_goal: training.training_goal,
+          training_why: training.training_why,
+          training_experience: training.training_experience,
+          training_days: training.training_days,
+        }
+      : null;
+  const summary = formatContext({ ...context, adult, training: answers }, { reviewWeek });
   // The summary is cached only for the chat, where the next question often
   // follows within five minutes. A note or a check-in is made once, so a
   // cache write (1.25 times the input price) would never be read back.

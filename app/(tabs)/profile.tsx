@@ -28,6 +28,7 @@ import { hasFeature } from '@/domain/entitlements';
 import { editRepRange } from '@/domain/inlineEdit';
 import { MAX_REPS, repRangeOrDefault } from '@/domain/recommender';
 import { shareChoice } from '@/domain/sharePrompt';
+import { goalLabel, profileHasTrainingGoal } from '@/domain/trainingGoal';
 import { currentStreak } from '@/domain/stats';
 import { STEP_GOAL_MAX, STEP_GOAL_MIN, cleanStepGoal } from '@/domain/todayTiles';
 import { LEGAL } from '@/legal/config';
@@ -187,6 +188,13 @@ export default function ProfileScreen() {
       </SettingGroup>
 
       <SettingGroup title="Training">
+        {onboarding && profileHasTrainingGoal(p) ? (
+          <SettingRow
+            label="Your goal"
+            value={goalLabel(p.training_goal) ?? 'Not set'}
+            onPress={() => onboarding.editGoal()}
+          />
+        ) : null}
         <SettingRow
           label="Bodyweight"
           help={HELP.bodyweight}
