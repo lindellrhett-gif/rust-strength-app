@@ -59,7 +59,9 @@ function localDate(date: string, minutes: number): Date {
  * reminder is cancelled and these are scheduled. An empty plan clears them.
  */
 export function applyReminderPlan(plan: PlannedReminder[]): void {
-  const key = JSON.stringify(plan);
+  // Keyed on the moments they go off, not just the local dates and times: after
+  // a time-zone change the same plan means new moments, so it's scheduled again.
+  const key = JSON.stringify(plan.map((r) => [r.id, localDate(r.date, r.minutes).getTime(), r.title, r.body]));
   if (key === lastApplied) return;
   lastApplied = key;
   enqueue(async () => {
