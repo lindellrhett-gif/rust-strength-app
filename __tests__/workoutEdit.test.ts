@@ -4,6 +4,7 @@ import {
   isChanged,
   isLiveChanged,
   lengthProblem,
+  liveEditProblem,
   normalizeWorkoutName,
   patchForEdit,
   patchForLiveEdit,
@@ -162,5 +163,34 @@ describe('fixing a set mid-workout', () => {
     expect(isLiveChanged(base, { value: 185, reps: 8, rpe: 8 })).toBe(false);
     expect(isLiveChanged(base, { value: 185, reps: 8, rpe: 9.5 })).toBe(true);
     expect(isLiveChanged(set({ is_warmup: true, rpe: null }), { value: 185, reps: 8, rpe: 7 })).toBe(false);
+  });
+
+  it('leaves a load alone when only the reps or RPE change', () => {
+    // 225 lb stored in kg.
+    const kg = set({ weight: 102.06 });
+    expect(patchForLiveEdit(kg, { value: 102.06, reps: 8, rpe: 9 }).weight).toBe(102.06);
+    expect(patchForLiveEdit(kg, { value: 102.1, reps: 7, rpe: 8 }).weight).toBe(102.06);
+    expect(patchForLiveEdit(kg, { value: 102.06, reps: 7, rpe: 8 }).e1rm).toBe(
+      Math.round(e1rmFromSet({ weight: 102.06, reps: 7, rpe: 8 }) * 10) / 10,
+    );
+    expect(isLiveChanged(kg, { value: 102.1, reps: 8, rpe: 8 })).toBe(false);
+    const assisted = set({ weight: 134.06, assist_weight: 40 });
+    expect(patchForLiveEdit(assisted, { value: 40, reps: 6, rpe: 8 })).toMatchObject({
+      weight: 134.06,
+      assist_weight: 40,
+      reps: 6,
+    });
+    expect(patchForLiveEdit(kg, { value: 110, reps: 8, rpe: 8 }).weight).toBe(110);
+  });
+
+  it('holds a fix to the Add set rules', () => {
+    expect(liveEditProblem(base, { value: 0, reps: 8 })).toMatch(/weight/);
+    expect(liveEditProblem(base, { value: 185, reps: 8 })).toBeNull();
+    // Logged at 180 lb bodyweight: 140 moved + 40 assist.
+    const assisted = set({ weight: 140, assist_weight: 40 });
+    expect(liveEditProblem(assisted, { value: 200, reps: 8 })).toMatch(/less than your bodyweight/);
+    expect(liveEditProblem(assisted, { value: 180, reps: 8 })).toMatch(/less than your bodyweight/);
+    expect(liveEditProblem(assisted, { value: 60, reps: 8 })).toBeNull();
+    expect(liveEditProblem(set({ added_weight: 0, weight: 180 }), { value: 0, reps: 8 })).toBeNull();
   });
 });

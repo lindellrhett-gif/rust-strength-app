@@ -289,7 +289,21 @@ const SET_WRITES = [mk.addSet, mk.updateSet, mk.deleteSet];
  * numbers, until the delete or the fix behind it reaches the server.
  */
 function refreshWorkoutSets(client: QueryClient, workoutId: string) {
-  const running = SET_WRITES.reduce((n, key) => n + client.isMutating({ mutationKey: key }), 0);
+  const running = SET_WRITES.reduce(
+    (n, key) =>
+      n +
+      client.isMutating({
+        mutationKey: key,
+        // Only this workout's writes hold its refetch back. One from before
+        // writes named their workout counts too, to be safe.
+        predicate: (m) => {
+          const v = m.state.variables as { workout_id?: string; workoutId?: string } | undefined;
+          const id = v?.workout_id ?? v?.workoutId;
+          return id == null || id === workoutId;
+        },
+      }),
+    0,
+  );
   if (running <= 1) client.invalidateQueries({ queryKey: qk.setsForWorkout(workoutId) });
 }
 
@@ -331,7 +345,7 @@ export function useDeleteSet(workoutId: string) {
       client.setQueryData<SetWithRefs[]>(qk.setsForWorkout(workoutId), (current) =>
         current?.filter((s) => s.id !== set.id),
       );
-      mutation.mutate({ id: set.id, exerciseId: set.exercise_id });
+      mutation.mutate({ id: set.id, exerciseId: set.exercise_id, workoutId });
     },
     [client, mutation, workoutId],
   );
@@ -361,7 +375,12 @@ export function useUpdateSet(workoutId: string) {
       client.setQueryData<SetWithRefs[]>(qk.setsForWorkout(workoutId), (current) =>
         current?.map((s) => (s.id === set.id ? { ...s, ...shown } : s)),
       );
-      mutation.mutate({ id: set.id, exerciseId: set.exercise_id, patch: { ...patch, entered_unit: enteredUnit } });
+      mutation.mutate({
+        id: set.id,
+        exerciseId: set.exercise_id,
+        workoutId,
+        patch: { ...patch, entered_unit: enteredUnit },
+      });
     },
     [client, mutation, workoutId],
   );

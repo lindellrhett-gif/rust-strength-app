@@ -18,6 +18,7 @@ import {
   endedAtFor,
   isChanged,
   lengthProblem,
+  liveEditProblem,
   normalizeWorkoutName,
   patchForEdit,
   setKind,
@@ -108,6 +109,9 @@ export default function ReviewWorkout() {
     name !== (w.name ?? null) ||
     draft.lengthSeconds !== workoutLengthSeconds(w.started_at, w.ended_at);
   const anyChange = workoutChanged || changedSets.length > 0;
+  // The same rules as Add set and the mid-workout editor.
+  const setProblem =
+    changedSets.map((s) => liveEditProblem(s, draft.edits[s.id])).find((p) => p != null) ?? null;
 
   const leave = () => {
     if (afterFinish) router.replace({ pathname: '/workout/summary', params: { id } });
@@ -121,7 +125,7 @@ export default function ReviewWorkout() {
     setDraft({ ...draft, edits: { ...draft.edits, [setId]: { ...draft.edits[setId], ...patch } } });
 
   const submit = () => {
-    if (problem) return;
+    if (problem || setProblem) return;
     if (!anyChange) {
       leave();
       return;
@@ -264,12 +268,13 @@ export default function ReviewWorkout() {
       </ScrollView>
 
       <View style={styles.footer}>
+        {setProblem ? <Text style={[text.caption, styles.problem, styles.setProblem]}>{setProblem}</Text> : null}
         <Button
           label={afterFinish ? 'Save workout' : anyChange ? 'Save changes' : 'Done'}
           size="lg"
           onPress={submit}
           loading={save.isPending}
-          disabled={problem != null}
+          disabled={problem != null || setProblem != null}
         />
       </View>
     </SafeAreaView>
@@ -305,8 +310,10 @@ const styles = StyleSheet.create({
   cell: { flex: 1 },
   set: { gap: spacing.xs, paddingVertical: spacing.xs },
   problem: { color: colors.danger },
+  setProblem: { textAlign: 'center' },
   footer: {
     padding: spacing.lg,
+    gap: spacing.sm,
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },

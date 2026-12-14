@@ -3,6 +3,7 @@
  * Pure, so the arithmetic can be tested without a database.
  */
 
+import { assistProblem } from './loadType';
 import { e1rmFromSet } from './recommender';
 
 /** Longest a session can be set to. Anything longer is a forgotten Finish. */
@@ -94,8 +95,22 @@ export function patchForEdit(s: StoredSet, edit: SetEdit): SetPatch {
   const value = Math.max(0, round1(edit.value));
   const reps = Math.max(1, Math.round(edit.reps));
   let patch: Omit<SetPatch, 'e1rm'>;
+  const kind = setKind(s);
 
-  switch (setKind(s)) {
+  // A load left alone keeps its stored precision (a 225 lb set is 102.06 kg),
+  // so fixing only the reps or the RPE doesn't nudge the weight.
+  if (kind !== 'timed' && !valueChanged(s, edit)) {
+    patch = {
+      weight: s.weight,
+      reps,
+      assist_weight: s.assist_weight,
+      added_weight: s.added_weight,
+      duration_seconds: null,
+    };
+    return { ...patch, e1rm: e1rmFor(s, patch) };
+  }
+
+  switch (kind) {
     case 'timed':
       patch = {
         weight: s.weight,
@@ -132,10 +147,11 @@ export function patchForEdit(s: StoredSet, edit: SetEdit): SetPatch {
       break;
   }
 
-  const e1rm = s.is_warmup
-    ? 0
-    : Math.round(e1rmFromSet({ weight: patch.weight, reps: patch.reps, rpe: s.rpe }) * 10) / 10;
-  return { ...patch, e1rm };
+  return { ...patch, e1rm: e1rmFor(s, patch) };
+}
+
+function e1rmFor(s: StoredSet, patch: { weight: number; reps: number }): number {
+  return s.is_warmup ? 0 : Math.round(e1rmFromSet({ weight: patch.weight, reps: patch.reps, rpe: s.rpe }) * 10) / 10;
 }
 
 /**
@@ -199,9 +215,32 @@ export function editValueLabel(kind: SetKind, unit: string): string {
   }
 }
 
+/**
+ * Why a fixed set can't be saved, or null when it can. The same rules as the
+ * Add set screen: a weighted set needs a weight, and assistance has to be less
+ * than the bodyweight the set was logged at (recovered from the row: load +
+ * assistance). Only a number that was changed is checked, so an old row can
+ * still have its reps or RPE fixed.
+ */
+export function liveEditProblem(s: StoredSet, edit: SetEdit): string | null {
+  switch (setKind(s)) {
+    case 'weighted':
+      return edit.value > 0 || !valueChanged(s, edit) ? null : 'Enter a weight to save this set.';
+    case 'assisted':
+      return valueChanged(s, edit) ? assistProblem(s.weight + (s.assist_weight ?? 0), edit.value) : null;
+    default:
+      return null;
+  }
+}
+
+/** Compared at the one decimal the field shows, so focusing it changes nothing. */
+function valueChanged(s: StoredSet, edit: SetEdit): boolean {
+  return Math.abs(round1(editableValue(s)) - round1(edit.value)) > 0.001;
+}
+
 /** Whether an edit changes anything worth writing. */
 export function isChanged(s: StoredSet, edit: SetEdit): boolean {
-  if (Math.abs(editableValue(s) - edit.value) > 0.001) return true;
+  if (valueChanged(s, edit)) return true;
   return setKind(s) !== 'timed' && Math.round(edit.reps) !== s.reps;
 }
 

@@ -232,8 +232,9 @@ export default function WorkoutSummaryScreen() {
           )}
         </Card>
 
-        {/* Review is skipped after Finish unless something looked off. */}
-        {!summary.empty ? (
+        {/* Review is skipped after Finish unless something looked off. Shown
+            for a warmup-only session too: its name and length can still be wrong. */}
+        {id && workout.data ? (
           <Pressable
             onPress={() => router.push({ pathname: '/workout/review', params: { id } })}
             accessibilityRole="button"

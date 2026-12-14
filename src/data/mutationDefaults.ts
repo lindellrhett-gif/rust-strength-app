@@ -80,6 +80,8 @@ export type SetUpdate = Database['public']['Tables']['sets']['Update'];
 export interface SetChange {
   id: string;
   exerciseId?: string;
+  /** The set's workout, so a refetch waits only for that workout's writes. */
+  workoutId?: string;
 }
 
 /**

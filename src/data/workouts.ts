@@ -270,6 +270,20 @@ export async function settleQueuedWrites(client: QueryClient, timeoutMs = 30_000
 }
 
 /**
+ * Wait for a queued Finish to reach the server. Only the Finish: other writes
+ * stuck retrying (an open-workout conflict can retry for a day) don't hold up
+ * a new session.
+ */
+export async function settleQueuedFinish(client: QueryClient, timeoutMs = 15_000): Promise<void> {
+  void client.resumePausedMutations();
+  const deadline = Date.now() + timeoutMs;
+  while (client.isMutating({ mutationKey: mk.endWorkout }) > 0) {
+    if (Date.now() >= deadline) throw new Error('Your last workout is still syncing. Check your connection and try again.');
+    await new Promise((r) => setTimeout(r, 250));
+  }
+}
+
+/**
  * Save the review of a finished workout: its name, its length (as an end
  * time) and any sets whose weight or reps were corrected.
  *

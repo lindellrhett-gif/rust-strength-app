@@ -51,11 +51,14 @@ export default function Today() {
 
   // A preset planned for today loads with Start workout: no extra button
   // (Rhett, December 13, 2026). src/domain/planning.ts.
-  const presetPlan = presetPlanForToday(
-    planned.data ?? [],
-    todayStr,
-    (liftingDates.data ?? []).includes(todayStr),
-  );
+  // While it's still loading whether a workout was already done today, Start
+  // waits, so a cold start can't load the preset a second time. With no
+  // answer coming (no signal, or the read failed), the preset is offered.
+  const checkingToday = !liftingDates.data && liftingDates.isLoading;
+  const presetPlan = checkingToday
+    ? null
+    : presetPlanForToday(planned.data ?? [], todayStr, (liftingDates.data ?? []).includes(todayStr));
+  const waitingForPreset = checkingToday && presetPlanForToday(planned.data ?? [], todayStr, false) != null;
 
   const startEmpty = () => {
     const workout = open.data ?? startWorkout.start();
@@ -120,7 +123,7 @@ export default function Today() {
                 label={presetPlan ? `Start ${presetPlan.title}` : 'Start workout'}
                 onPress={go}
                 size="lg"
-                loading={startWorkout.isPending || startFromTemplate.isPending}
+                loading={startWorkout.isPending || startFromTemplate.isPending || waitingForPreset}
               />
               {/* The other ways in, two to a row. */}
               <View style={styles.grid}>

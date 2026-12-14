@@ -6,11 +6,13 @@ import { ModalScreen } from './ModalScreen';
 import { NumberStepper } from './NumberStepper';
 import { RpeSelector } from './RpeSelector';
 import type { SetWithRefs } from '@/data/sets';
+import { parseInlineNumber } from '@/domain/inlineEdit';
 import { MAX_REPS } from '@/domain/recommender';
 import {
   editValueLabel,
   editableValue,
   isLiveChanged,
+  liveEditProblem,
   patchForLiveEdit,
   setKind,
   type LiveSetEdit,
@@ -84,8 +86,25 @@ function EditSetBody({
   const kind = setKind(set);
   const [edit, setEdit] = useState<LiveSetEdit>({ value: editableValue(set), reps: set.reps, rpe: set.rpe });
   const changed = isLiveChanged(set, edit);
-  // As on the Add set screen, a weighted set needs a weight.
-  const invalid = kind === 'weighted' && !(edit.value > 0);
+  // As on the Add set screen: a weighted set needs a weight, and assistance
+  // has to stay under the bodyweight the set was logged at.
+  const problem = liveEditProblem(set, edit);
+  const invalid = problem != null;
+  const valueRules = {
+    min: kind === 'timed' ? 1 : 0,
+    max: kind === 'timed' ? 3600 : 2000,
+    precision: kind === 'timed' ? 0 : 1,
+  };
+  const repRules = { min: 1, max: MAX_REPS, precision: 0 };
+  // Save can be tapped with the keyboard still up, before the field commits,
+  // so what's typed is kept as it's typed.
+  // A field emptied with backspace goes back to the saved number, as the
+  // stepper does when it loses focus.
+  const saved = { value: editableValue(set), reps: set.reps };
+  const typed = (field: 'value' | 'reps', rules: typeof repRules) => (raw: string) => {
+    const n = parseInlineNumber(raw, rules);
+    setEdit((e) => ({ ...e, [field]: n ?? saved[field] }));
+  };
 
   const save = () => {
     if (invalid) return;
@@ -109,11 +128,12 @@ function EditSetBody({
             <NumberStepper
               label={editValueLabel(kind, unit)}
               value={edit.value}
-              onChange={(value) => setEdit({ ...edit, value })}
-              min={kind === 'timed' ? 1 : 0}
-              max={kind === 'timed' ? 3600 : 2000}
+              onChange={(value) => setEdit((e) => ({ ...e, value }))}
+              onTyping={typed('value', valueRules)}
+              min={valueRules.min}
+              max={valueRules.max}
               step={kind === 'timed' ? 5 : (set.machine?.increment ?? 5)}
-              precision={kind === 'timed' ? 0 : 1}
+              precision={valueRules.precision}
             />
           </View>
           {kind !== 'timed' ? (
@@ -121,14 +141,16 @@ function EditSetBody({
               <NumberStepper
                 label="Reps"
                 value={edit.reps}
-                onChange={(reps) => setEdit({ ...edit, reps })}
-                min={1}
-                max={MAX_REPS}
+                onChange={(reps) => setEdit((e) => ({ ...e, reps }))}
+                onTyping={typed('reps', repRules)}
+                min={repRules.min}
+                max={repRules.max}
               />
             </View>
           ) : null}
         </View>
-        {!set.is_warmup ? <RpeSelector value={edit.rpe} onChange={(rpe) => setEdit({ ...edit, rpe })} /> : null}
+        {!set.is_warmup ? <RpeSelector value={edit.rpe} onChange={(rpe) => setEdit((e) => ({ ...e, rpe }))} /> : null}
+        {problem ? <Text style={styles.problem}>{problem}</Text> : null}
         <Button label={changed ? 'Save changes' : 'Done'} size="lg" onPress={save} disabled={invalid} />
         <Button label="Delete set" variant="danger" onPress={onDelete} />
       </ScrollView>
@@ -151,4 +173,5 @@ const styles = StyleSheet.create({
   body: { padding: spacing.lg, gap: spacing.lg },
   row: { flexDirection: 'row', gap: spacing.sm },
   cell: { flex: 1 },
+  problem: { ...text.caption, color: colors.danger, textAlign: 'center' },
 });
