@@ -89,7 +89,8 @@ export function FirstWeekCard({
       ))}
       {saved ? (
         <Text style={styles.done} accessibilityLiveRegion="polite">
-          Added to your calendar. Each day’s session shows on Today, and you can change the presets any time.
+          Added to your calendar. On each of these days, Start on Today loads that day’s preset, and you can
+          change the presets any time.
         </Text>
       ) : (
         <>
