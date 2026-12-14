@@ -162,13 +162,16 @@ export const LEGAL = {
   // the coach with the rest of the summary. A patch: optional answers picked
   // from lists, of the same kind as the preferences already listed, sent to
   // the coach only once someone has answered them, and the coach's own
-  // consent screen lists them for anyone turning it on.
+  // consent screen lists them for anyone turning it on. Before it was
+  // published, 1.9.1 also took in the one free coach note without Pro
+  // (migration 0061): the same coach, the same consent and the same data,
+  // once, for someone who turns the coach on to try it.
   version: '1.9.1',
 
   /** Last substantive edit to the documents. */
-  lastUpdated: 'December 13, 2026',
+  lastUpdated: 'December 14, 2026',
   /** The same date, as the French translations write it. A test keeps the two in step. */
-  lastUpdatedFr: '13 décembre 2026',
+  lastUpdatedFr: '14 décembre 2026',
 
   /** Where the app is offered. Drives which privacy laws the documents address. */
   region: 'United States, New Zealand, Australia, Canada, the United Kingdom and the European Economic Area',

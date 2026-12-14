@@ -15,7 +15,9 @@ let mockNote: { data?: string; error: unknown; isError: boolean; isFetching: boo
   isError: false,
   isFetching: false,
 };
-let mockSaved: { data: { id: string; reported_at: string | null } | null | undefined } = { data: undefined };
+let mockSaved: { data: { id: string; reported_at: string | null; content?: string } | null | undefined } = { data: undefined };
+let mockFree: { data?: boolean } = { data: undefined };
+const mockFreeNoteArgs = jest.fn();
 const mockSavedArgs = jest.fn();
 const mockReport = jest.fn();
 
@@ -59,6 +61,11 @@ jest.mock('@/data/coach', () => {
     useCoachReady: () => mockReady,
     useWeeklyCheckIn: () => mockCheckIn,
     useWorkoutNote: () => mockNote,
+    useFreeCoachNote: () => mockFree,
+    useFreeWorkoutNote: (workoutId: string, enabled: boolean) => {
+      mockFreeNoteArgs(workoutId, enabled);
+      return mockNote;
+    },
     useReviewWeek: () => '2026-11-23',
     useSavedCoachMessage: (target: unknown, enabled: boolean) => {
       mockSavedArgs(target, enabled);
@@ -104,6 +111,8 @@ beforeEach(() => {
   mockCheckIn = { isLoading: false };
   mockNote = { error: null, isError: false, isFetching: false };
   mockSaved = { data: undefined };
+  mockFree = { data: undefined };
+  mockFreeNoteArgs.mockReset();
   mockSavedArgs.mockReset();
   mockReport.mockReset();
   mockAlert.mockReset();
@@ -339,5 +348,86 @@ describe('the workout note', () => {
   test('hidden for an empty workout', () => {
     Object.assign(mockReady, { ready: true, consented: true });
     expect(note(true).toJSON()).toBeNull();
+  });
+});
+
+describe('the free workout note, without Pro', () => {
+  const note = (empty = false) => render(createElement(WorkoutCoachNote, { workoutId: 'w1', empty }));
+  const getIt = (tree: ReactTestRenderer) =>
+    act(() => tree.root.findByProps({ accessibilityRole: 'button', hitSlop: 8 }).props.onPress());
+
+  test('offered while it is unused, and asked for only on a tap', () => {
+    Object.assign(mockReady, { locked: true, consented: true });
+    mockFree = { data: true };
+    const tree = note();
+    expect(words(tree)).toContain('Try your coach, free');
+    expect(mockFreeNoteArgs).toHaveBeenLastCalledWith('w1', false);
+    mockNote = { error: null, isError: false, isFetching: true };
+    getIt(tree);
+    expect(mockFreeNoteArgs).toHaveBeenLastCalledWith('w1', true);
+    expect(words(tree)).toContain('reading this workout');
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  test('turning the coach on first, on its own consent screen', () => {
+    Object.assign(mockReady, { locked: true, consented: false });
+    mockFree = { data: true };
+    const tree = note();
+    getIt(tree);
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/coach', params: { free: '1' } });
+    expect(mockFreeNoteArgs).toHaveBeenLastCalledWith('w1', false);
+    expect(words(tree)).toContain('Try your coach, free');
+  });
+
+  test('the note, saying it was the free one, with Report', () => {
+    Object.assign(mockReady, { locked: true, consented: true });
+    mockFree = { data: true };
+    const tree = note();
+    mockNote = { data: 'Bench moved well.', error: null, isError: false, isFetching: false };
+    mockSaved = { data: { id: 'm-free', reported_at: null } };
+    getIt(tree);
+    expect(words(tree)).toContain('Bench moved well.');
+    expect(words(tree)).toContain('That was your free note');
+    expect(tree.root.findAllByProps({ accessibilityLabel: 'Report this note' }).length).toBeGreaterThan(0);
+  });
+
+  test('not offered once used, for an empty workout, or while checking', () => {
+    Object.assign(mockReady, { locked: true, consented: true });
+    mockFree = { data: false };
+    expect(note().toJSON()).toBeNull();
+    mockFree = { data: undefined };
+    expect(note().toJSON()).toBeNull();
+    mockFree = { data: true };
+    expect(note(true).toJSON()).toBeNull();
+  });
+
+  test('a note written on another phone is read back from the server, without the free-note line', () => {
+    Object.assign(mockReady, { locked: true, consented: true });
+    mockFree = { data: false };
+    mockSaved = { data: { id: 'm-other', reported_at: null, content: 'Squat depth looked good.' } };
+    const tree = note();
+    expect(mockSavedArgs).toHaveBeenLastCalledWith({ kind: 'workout_note', workoutId: 'w1' }, true);
+    expect(mockFreeNoteArgs).toHaveBeenLastCalledWith('w1', false);
+    expect(words(tree)).toContain('Squat depth looked good.');
+    expect(words(tree)).not.toContain('That was your free note');
+    expect(tree.root.findAllByProps({ accessibilityLabel: 'Report this note' }).length).toBeGreaterThan(0);
+  });
+
+  test('says so if the note couldn’t be written', () => {
+    Object.assign(mockReady, { locked: true, consented: true });
+    mockFree = { data: true };
+    const tree = note();
+    mockNote = { error: new CoachError('x', 'server'), isError: true, isFetching: false };
+    getIt(tree);
+    expect(words(tree)).toContain('couldn’t write this note');
+  });
+
+  test('gone quietly if it was used meanwhile', () => {
+    Object.assign(mockReady, { locked: true, consented: true });
+    mockFree = { data: true };
+    const tree = note();
+    mockNote = { error: new CoachError('x', 'not_pro'), isError: true, isFetching: false };
+    getIt(tree);
+    expect(tree.toJSON()).toBeNull();
   });
 });

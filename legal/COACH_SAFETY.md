@@ -1,8 +1,8 @@
 # How the AI coach handles self-harm and crisis messages
 
-**Last updated: December 13, 2026**
+**Last updated: December 14, 2026**
 
-Rust Strength Pro includes an AI coach that answers questions about your own training. It is an artificial intelligence, not a person, a therapist or a counsellor, and the app says so on the screen where you turn it on, under the chat, and on its notes and check-ins. It is built to help with training, not to be a companion: it does not ask about your feelings or your personal life beyond training.
+Rust Strength Pro includes an AI coach that answers questions about your own training (without Pro, it writes one free note after a workout). It is an artificial intelligence, not a person, a therapist or a counsellor, and the app says so on the screen where you turn it on, under the chat, and on its notes and check-ins. It is built to help with training, not to be a companion: it does not ask about your feelings or your personal life beyond training.
 
 **If you are thinking about hurting yourself, please contact someone now.** In the US or Canada, call or text 988. In the UK or Ireland, call Samaritans on 116 123. Anywhere else, contact a local crisis line. If you might act on it now, call emergency services.
 

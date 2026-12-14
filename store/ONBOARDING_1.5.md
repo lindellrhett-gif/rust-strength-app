@@ -24,9 +24,28 @@ phone, can set it under Profile > Your goal.
    applied, the app shows the cards only and hides Profile > Your goal.
 2. Deploy the `coach` function. It reads the columns but carries on without them, so it can go
    before or after step 1.
-3. Publish legal 1.9.1 (Privacy Policy, Health Data, French privacy: the starting questions, and that
-   the coach reads them). A patch, so nobody is asked to accept again.
-4. Build 1.5.
+3. Apply `supabase/migrations/0061_coach_free_note.sql` (replaces coach_reserve and adds
+   `coach_usage.delivered_at`; safe to re-run). Without Pro, one workout note per account goes
+   through; chat and check-ins still need Pro. The step 2 coach function stamps `delivered_at` once a
+   note reaches the person, so a billed call that failed doesn't use the free note up; before 0061 that
+   stamp just fails quietly. Older apps never ask for a note without Pro, so it can go in any time
+   before 1.5 ships.
+4. Publish legal 1.9.1 (Privacy Policy, Health Data, French privacy: the starting questions, and that
+   the coach reads them; Privacy, Health Data, Terms and Coach safety, English and French: the one
+   free coach note without Pro). A patch, so nobody is asked to accept again.
+5. Build 1.5.
+
+## Also in 1.5 (UX review, December 13, 2026)
+
+- **Your first week.** The plan page builds starter presets from the days, experience and equipment
+  answers (`src/domain/firstWeek.ts`: full body up to 3 days or for newer lifters, upper/lower at 4,
+  push/pull/legs at 5 and 6) and "Add to my calendar" saves them and plans the next seven days. With
+  1.4.1's Today change, Start workout then loads the day's preset.
+- **Welcome cards.** A card for the coach (Pro, first note free); presets, runs, friends and trophies
+  share the last card.
+- **One free coach note.** Without Pro, the summary after a workout offers "Get my free note" while the
+  account has never had a workout note. Coach off: it opens the coach's consent screen first, then
+  comes back. No Pro button on that card: the summary's own Pro card stays the one pitch.
 
 ## Test on a phone
 
@@ -43,4 +62,11 @@ phone, can set it under Profile > Your goal.
 - [ ] Ask the coach "what should I focus on?" with a goal set: the answer points at the goal.
 - [ ] An account whose coach was on before 1.5: Profile > Your goal shows "Let the AI coach read these"
       on the last question, off. Left off, the coach doesn't mention the goal; turned on, it does.
+- [ ] With days and equipment answered, the plan page shows Your first week (today first); Add to my
+      calendar makes the presets (Today > Presets) and the plans (Progress > calendar). Offline, it
+      says so. If the signal drops halfway, presets already saved stay and can be deleted in Presets.
+- [ ] Without Pro, coach off: finish a workout, Get my free note opens the consent screen; Turn on
+      coach comes back to the summary and the note is written. The next workout's summary doesn't
+      offer it again. Coach on but no Pro (Pro ended): the note is written straight away.
+- [ ] With Pro: the summary note is as before, no free-note wording.
 - [ ] Android: same, and the back button closes the flow.

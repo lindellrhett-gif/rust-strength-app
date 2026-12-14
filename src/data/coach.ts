@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { FunctionsHttpError } from '@supabase/supabase-js';
 
 import { useProfile } from './profile';
@@ -196,6 +197,51 @@ export function useWorkoutNote(workoutId: string | undefined, enabled: boolean) 
   });
 }
 
+/**
+ * Without Pro, the coach writes one workout note, ever (migration 0061): true
+ * while this account has never had one. Read from the account's own coach
+ * usage, which the server checks again before writing it.
+ */
+export function useFreeCoachNote(enabled: boolean) {
+  const { userId } = useAuth();
+  return useQuery({
+    queryKey: qk.coachFreeNote,
+    enabled: enabled && !!userId,
+    queryFn: async (): Promise<boolean> => {
+      // The same test as coach_reserve: a note delivered, or one under way
+      // (under 10 minutes old).
+      const recent = new Date(Date.now() - 10 * 60_000).toISOString();
+      const { data, error } = await supabase
+        .from('coach_usage')
+        .select('id')
+        .eq('kind', 'workout_note')
+        .or(`delivered_at.not.is.null,and(workout_id.not.is.null,created_at.gt.${recent})`)
+        .limit(1);
+      if (error) throw error;
+      return (data ?? []).length === 0;
+    },
+  });
+}
+
+/**
+ * The free note itself: the usual workout note, and once it's written (or
+ * refused), the free-note answer is looked up again so the offer doesn't come
+ * back on the next summary.
+ */
+export function useFreeWorkoutNote(workoutId: string, enabled: boolean) {
+  const client = useQueryClient();
+  const note = useWorkoutNote(workoutId, enabled);
+  const notReady = note.error instanceof CoachError && note.error.reason === 'not_ready';
+  const settled = note.isSuccess || (note.isError && !notReady);
+  useEffect(() => {
+    if (!settled) return;
+    void client.invalidateQueries({ queryKey: qk.coachFreeNote });
+    // Read before the note was written, the saved copy was "none".
+    void client.invalidateQueries({ queryKey: qk.coachSaved('workout_note', workoutId) });
+  }, [settled, client, workoutId]);
+  return note;
+}
+
 /** The Monday of the week the current check-in covers, as the coach function works it out. */
 export function useReviewWeek(): string {
   return reviewWeekStart(useToday());
@@ -253,7 +299,11 @@ export function useTurnOnCoach() {
     },
   });
   return {
-    turnOn: (adult: boolean, callbacks?: { onError?: (e: Error) => void }) => mutation.mutate(adult, callbacks),
+    turnOn: (adult: boolean, callbacks?: { onSuccess?: () => void; onError?: (e: Error) => void }) =>
+      mutation.mutate(adult, {
+        onSuccess: () => callbacks?.onSuccess?.(),
+        onError: (e) => callbacks?.onError?.(e),
+      }),
     isPending: mutation.isPending,
   };
 }
@@ -261,12 +311,13 @@ export function useTurnOnCoach() {
 export type CoachReportReason = 'unsafe' | 'wrong' | 'other';
 
 /** A saved note or check-in: what its Report link needs. */
-export type SavedCoachMessage = Pick<CoachMessage, 'id' | 'reported_at' | 'report_reason'>;
+export type SavedCoachMessage = Pick<CoachMessage, 'id' | 'reported_at' | 'report_reason' | 'content'>;
 
 /**
- * The server's copy of a note or check-in, for its Report link. The note and
- * check-in queries keep only the text, as the coach function returns it, so
- * the id comes from here. Null if it wasn't saved.
+ * The server's copy of a note or check-in, for its Report link (and, for the
+ * free note, its text when this phone has none). The note and check-in
+ * queries keep only the text, as the coach function returns it, so the id
+ * comes from here. Null if it wasn't saved.
  */
 export function useSavedCoachMessage(
   target: { kind: 'workout_note'; workoutId: string } | { kind: 'weekly'; week: string },
@@ -280,7 +331,7 @@ export function useSavedCoachMessage(
     queryFn: async (): Promise<SavedCoachMessage | null> => {
       const query = supabase
         .from('coach_messages')
-        .select('id, reported_at, report_reason')
+        .select('id, reported_at, report_reason, content')
         .eq('kind', target.kind)
         .eq('role', 'assistant');
       const { data, error } = await (target.kind === 'workout_note'

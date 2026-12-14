@@ -226,6 +226,26 @@ export type Database = {
         Update: never;
         Relationships: [];
       };
+      /**
+       * Migration 0040: one row per call to the AI, written only by the coach
+       * function. The app reads its own rows to tell whether the free workout
+       * note (migration 0061) is still there.
+       */
+      coach_usage: {
+        Row: {
+          id: string;
+          user_id: string;
+          kind: 'chat' | 'workout_note' | 'weekly';
+          created_at: string;
+          workout_id: string | null;
+          week_start: string | null;
+          cost_usd: number | null;
+          delivered_at: string | null;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       daily_steps: {
         Row: { user_id: string; day: string; steps: number; updated_at: string };
         Insert: never;
