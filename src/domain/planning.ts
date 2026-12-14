@@ -9,3 +9,26 @@
 export function canPlanOn(date: string, today: string): boolean {
   return date >= today;
 }
+
+/** The parts of a planned session that decide what Start workout does. */
+export interface PlanRef {
+  scheduled_for: string;
+  template_id: string | null;
+  title: string;
+}
+
+/**
+ * The plan whose preset Start workout on Today loads: the first one planned
+ * for today that has a preset, until a workout has been logged today (a
+ * second session that day starts empty, like any other). Null for an empty
+ * workout.
+ */
+export function presetPlanForToday<P extends PlanRef>(
+  plans: readonly P[],
+  today: string,
+  liftedToday: boolean,
+): (P & { template_id: string }) | null {
+  if (liftedToday) return null;
+  const plan = plans.find((p) => p.scheduled_for === today && p.template_id != null);
+  return (plan as (P & { template_id: string }) | undefined) ?? null;
+}

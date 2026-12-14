@@ -9,9 +9,11 @@ import { keyboardAware } from '@/components/keyboard';
 import { useProfile } from '@/data/profile';
 import { useSetsForWorkout, type SetWithRefs } from '@/data/sets';
 import { useSaveWorkoutReview, useWorkout } from '@/data/workouts';
+import { reviewReasons } from '@/domain/finishCheck';
 import { MAX_REPS } from '@/domain/recommender';
 import {
   MAX_NAME_LENGTH,
+  editValueLabel,
   editableValue,
   endedAtFor,
   isChanged,
@@ -75,6 +77,22 @@ export default function ReviewWorkout() {
 
   const w = workout.data;
   const problem = lengthProblem(draft.lengthSeconds);
+  // Why Finish opened this screen (src/domain/finishCheck.ts), as logged.
+  const reasons = afterFinish
+    ? reviewReasons(
+        w.started_at,
+        w.ended_at ?? new Date().toISOString(),
+        (sets.data ?? []).map((s) => ({
+          exerciseId: s.exercise_id,
+          exerciseName: s.exercise?.name ?? 'Exercise',
+          weight: s.weight,
+          reps: s.reps,
+          isWarmup: s.is_warmup,
+          durationSeconds: s.duration_seconds ?? null,
+        })),
+        unit,
+      )
+    : [];
   const hours = Math.floor(draft.lengthSeconds / 3600);
   const minutes = Math.floor((draft.lengthSeconds % 3600) / 60);
   const endedAt = endedAtFor(w.started_at, draft.lengthSeconds);
@@ -146,9 +164,19 @@ export default function ReviewWorkout() {
       />
       <ScrollView contentContainerStyle={styles.content} {...keyboardAware}>
         {afterFinish ? (
-          <Text style={text.bodyMuted}>
-            Check everything looks right before it goes into your history.
-          </Text>
+          reasons.length > 0 ? (
+            <Card title="Worth a look">
+              {reasons.map((r) => (
+                <Text key={r} style={text.bodyMuted}>
+                  {r}
+                </Text>
+              ))}
+            </Card>
+          ) : (
+            <Text style={text.bodyMuted}>
+              Check everything looks right before it goes into your history.
+            </Text>
+          )
         ) : null}
 
         <Card title="Name">
@@ -201,7 +229,7 @@ export default function ReviewWorkout() {
                   <View style={styles.row}>
                     <View style={styles.cell}>
                       <NumberStepper
-                        label={valueLabel(kind, unit)}
+                        label={editValueLabel(kind, unit)}
                         value={e.value}
                         onChange={(v) => setEdit(s.id, { value: v })}
                         min={kind === 'timed' ? 1 : 0}
@@ -244,19 +272,6 @@ export default function ReviewWorkout() {
       </View>
     </SafeAreaView>
   );
-}
-
-function valueLabel(kind: ReturnType<typeof setKind>, unit: string): string {
-  switch (kind) {
-    case 'timed':
-      return 'Seconds';
-    case 'assisted':
-      return `Assist (${unit})`;
-    case 'bodyweight':
-      return `Added (${unit})`;
-    case 'weighted':
-      return `Weight (${unit})`;
-  }
 }
 
 interface Group {

@@ -166,6 +166,39 @@ export function patchToAssisted(
   };
 }
 
+/** A set fixed mid-workout from the workout screen: its numbers and its RPE. */
+export interface LiveSetEdit extends SetEdit {
+  rpe: number | null;
+}
+
+/**
+ * The columns to write for a set fixed mid-workout. Like patchForEdit, plus
+ * the RPE, which feeds the e1RM and the next suggestion. A warmup has none.
+ */
+export function patchForLiveEdit(s: StoredSet, edit: LiveSetEdit): SetPatch & { rpe: number | null } {
+  const rpe = s.is_warmup ? null : edit.rpe;
+  return { ...patchForEdit({ ...s, rpe }, edit), rpe };
+}
+
+/** Whether a mid-workout edit changes anything worth writing. */
+export function isLiveChanged(s: StoredSet, edit: LiveSetEdit): boolean {
+  return isChanged(s, edit) || (!s.is_warmup && edit.rpe !== s.rpe);
+}
+
+/** The label for the number edited, in the terms the set was logged in. */
+export function editValueLabel(kind: SetKind, unit: string): string {
+  switch (kind) {
+    case 'timed':
+      return 'Seconds';
+    case 'assisted':
+      return `Assist (${unit})`;
+    case 'bodyweight':
+      return `Added (${unit})`;
+    case 'weighted':
+      return `Weight (${unit})`;
+  }
+}
+
 /** Whether an edit changes anything worth writing. */
 export function isChanged(s: StoredSet, edit: SetEdit): boolean {
   if (Math.abs(editableValue(s) - edit.value) > 0.001) return true;

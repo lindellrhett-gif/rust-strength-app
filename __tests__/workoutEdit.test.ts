@@ -2,9 +2,11 @@ import {
   editableValue,
   endedAtFor,
   isChanged,
+  isLiveChanged,
   lengthProblem,
   normalizeWorkoutName,
   patchForEdit,
+  patchForLiveEdit,
   patchToAssisted,
   setKind,
   workoutLengthSeconds,
@@ -139,5 +141,26 @@ describe('patchToAssisted', () => {
     expect(patchToAssisted(set({ added_weight: 25, weight: 199 }), 174)).toBeNull();
     expect(patchToAssisted(set({ duration_seconds: 60, weight: 0, reps: 1 }), 174)).toBeNull();
     expect(patchToAssisted(typed, 0)).toBeNull();
+  });
+});
+
+describe('fixing a set mid-workout', () => {
+  it('writes the RPE too, and prices the e1RM with it', () => {
+    const patch = patchForLiveEdit(base, { value: 195, reps: 6, rpe: 9 });
+    expect(patch).toMatchObject({ weight: 195, reps: 6, rpe: 9 });
+    expect(patch.e1rm).toBe(Math.round(e1rmFromSet({ weight: 195, reps: 6, rpe: 9 }) * 10) / 10);
+  });
+
+  it('keeps a warmup without an RPE', () => {
+    expect(patchForLiveEdit(set({ is_warmup: true, rpe: null }), { value: 95, reps: 10, rpe: 8 })).toMatchObject({
+      rpe: null,
+      e1rm: 0,
+    });
+  });
+
+  it('counts an RPE change as a change', () => {
+    expect(isLiveChanged(base, { value: 185, reps: 8, rpe: 8 })).toBe(false);
+    expect(isLiveChanged(base, { value: 185, reps: 8, rpe: 9.5 })).toBe(true);
+    expect(isLiveChanged(set({ is_warmup: true, rpe: null }), { value: 185, reps: 8, rpe: 7 })).toBe(false);
   });
 });

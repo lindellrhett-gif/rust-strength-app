@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Card, LoadingView, StatTile } from '@/components';
@@ -231,6 +231,20 @@ export default function WorkoutSummaryScreen() {
             })
           )}
         </Card>
+
+        {/* Review is skipped after Finish unless something looked off. */}
+        {!summary.empty ? (
+          <Pressable
+            onPress={() => router.push({ pathname: '/workout/review', params: { id } })}
+            accessibilityRole="button"
+            hitSlop={8}
+            style={styles.editLink}
+          >
+            <Text style={text.caption}>
+              Something logged wrong? <Text style={styles.editLinkText}>Edit workout ›</Text>
+            </Text>
+          </Pressable>
+        ) : null}
       </ScrollView>
 
       <View style={styles.footer}>
@@ -269,6 +283,8 @@ export default function WorkoutSummaryScreen() {
 }
 
 const styles = StyleSheet.create({
+  editLink: { alignSelf: 'center', paddingVertical: spacing.sm },
+  editLinkText: { color: colors.primary, fontWeight: '700' },
   safe: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.lg, gap: spacing.lg },
   hero: { gap: spacing.xs },

@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Card } from '@/components';
@@ -11,12 +11,15 @@ import { TodayTiles } from '@/components/TodayTiles';
 import { usePlannedSessions } from '@/data/planned';
 import { useRestDays } from '@/data/restDays';
 import { useProfile } from '@/data/profile';
-import { useWeeklyCoverage, useTrainedDates } from '@/data/stats';
+import { useWeeklyCoverage, useTrainedDates, useWorkoutDates } from '@/data/stats';
+import { useStartWorkoutFromTemplate } from '@/data/templates';
 import { useOpenWorkout, useStartWorkout } from '@/data/workouts';
 import { consistency } from '@/domain/achievements';
 import { hasFeature } from '@/domain/entitlements';
+import { presetPlanForToday } from '@/domain/planning';
 import { currentStreak, weekStart } from '@/domain/stats';
 import { todayLocal } from '@/lib/dates';
+import { useIsOnline } from '@/lib/network';
 import { usePullToRefresh } from '@/lib/pullRefresh';
 import { useRunInProgress } from '@/lib/useActiveRun';
 import { colors } from '@/theme/colors';
@@ -32,6 +35,9 @@ export default function Today() {
   const coverage = useWeeklyCoverage(thisWeek);
   const planned = usePlannedSessions();
   const startWorkout = useStartWorkout();
+  const startFromTemplate = useStartWorkoutFromTemplate();
+  const liftingDates = useWorkoutDates();
+  const online = useIsOnline();
   const runInProgress = useRunInProgress();
 
   const todayStr = todayLocal();
@@ -43,9 +49,40 @@ export default function Today() {
 
   const todaysPlans = (planned.data ?? []).filter((p) => p.scheduled_for === todayStr);
 
-  const go = () => {
+  // A preset planned for today loads with Start workout: no extra button
+  // (Rhett, December 13, 2026). src/domain/planning.ts.
+  const presetPlan = presetPlanForToday(
+    planned.data ?? [],
+    todayStr,
+    (liftingDates.data ?? []).includes(todayStr),
+  );
+
+  const startEmpty = () => {
     const workout = open.data ?? startWorkout.start();
     router.push(`/workout/${workout.id}`);
+  };
+
+  /** Offline, or the preset couldn't load: offer the empty workout instead. */
+  const offerEmpty = (title: string, why: string) =>
+    Alert.alert(`Couldn’t load ${title}`, why, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Start empty workout', onPress: startEmpty },
+    ]);
+
+  const go = () => {
+    if (open.data || !presetPlan) {
+      startEmpty();
+      return;
+    }
+    // Loading a preset is done on the server (rpc_start_workout_from_template).
+    if (!online) {
+      offerEmpty(presetPlan.title, 'Loading a preset needs a connection. You can start an empty workout and add exercises as you go.');
+      return;
+    }
+    startFromTemplate.mutate(presetPlan.template_id, {
+      onSuccess: (workoutId) => router.push(`/workout/${workoutId}`),
+      onError: (e) => offerEmpty(presetPlan.title, e instanceof Error ? e.message : 'Please try again.'),
+    });
   };
 
   if (profile.isLoading && open.isLoading) return <TodaySkeleton />;
@@ -80,10 +117,10 @@ export default function Today() {
           ) : (
             <>
               <Button
-                label="Start workout"
+                label={presetPlan ? `Start ${presetPlan.title}` : 'Start workout'}
                 onPress={go}
                 size="lg"
-                loading={startWorkout.isPending}
+                loading={startWorkout.isPending || startFromTemplate.isPending}
               />
               {/* The other ways in, two to a row. */}
               <View style={styles.grid}>

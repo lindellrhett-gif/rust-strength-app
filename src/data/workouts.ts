@@ -169,6 +169,10 @@ export function useEndWorkout() {
       client.invalidateQueries({ queryKey: qk.workoutDates });
       // The finished session is now a post of its own.
       client.invalidateQueries({ queryKey: qk.feed });
+      // The summary can open before a session logged offline reaches the
+      // server; the finish lands after its sets (one queue), so its records
+      // are right once it does.
+      client.invalidateQueries({ queryKey: qk.workoutSummary(input.id) });
     },
   });
 
@@ -248,6 +252,8 @@ export async function settleQueuedWrites(client: QueryClient, timeoutMs = 30_000
     const busy =
       client.isMutating({ mutationKey: mk.startWorkout }) +
       client.isMutating({ mutationKey: mk.addSet }) +
+      client.isMutating({ mutationKey: mk.updateSet }) +
+      client.isMutating({ mutationKey: mk.deleteSet }) +
       client.isMutating({ mutationKey: mk.endWorkout });
     if (busy === 0) return;
     await new Promise((r) => setTimeout(r, 250));

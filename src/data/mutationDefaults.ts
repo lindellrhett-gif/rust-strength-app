@@ -74,6 +74,32 @@ async function sendInsertSetRow(row: SetInsert): Promise<void> {
   if (error && error.code !== DUPLICATE_KEY) throw error;
 }
 
+export type SetUpdate = Database['public']['Tables']['sets']['Update'];
+
+/** Which set; the exercise only tells the screen what to refresh afterwards. */
+export interface SetChange {
+  id: string;
+  exerciseId?: string;
+}
+
+/**
+ * A set corrected mid-workout. Queued behind the set's own insert (same
+ * scope), so a set fixed before it reached the server is fixed once it does.
+ * Sending the same patch twice leaves the same row.
+ */
+async function sendUpdateSetRow({ id, patch }: SetChange & { patch: SetUpdate }): Promise<void> {
+  const { error } = await withoutStampIfUnknown(patch, 'entered_unit', (r) =>
+    supabase.from('sets').update(r).eq('id', id),
+  );
+  if (error) throw error;
+}
+
+/** Deleting a set that is already gone is a success. Queued like the insert. */
+async function sendDeleteSetRow({ id }: SetChange): Promise<void> {
+  const { error } = await supabase.from('sets').delete().eq('id', id);
+  if (error) throw error;
+}
+
 /** A finish that reached the server before its workout did, or after it was deleted. */
 export class WorkoutNotOnServerError extends Error {
   constructor() {
@@ -261,6 +287,8 @@ async function sendSaveDiaryDayRow(row: DiaryDayInput): Promise<void> {
 // made by another account than the one signed in now.
 export const insertSetRow = forThisAccount(sendInsertSetRow);
 export const insertWorkoutRow = forThisAccount(sendInsertWorkoutRow);
+export const updateSetRow = forThisAccount(sendUpdateSetRow);
+export const deleteSetRow = forThisAccount(sendDeleteSetRow);
 export const endWorkoutRow = forThisAccount(sendEndWorkoutRow);
 export const saveRunRow = forThisAccount(sendSaveRunRow);
 export const updateProfileRow = forThisAccount(sendUpdateProfileRow);
@@ -281,6 +309,8 @@ export function registerMutationDefaults(client: QueryClient): void {
   client.setMutationDefaults(mk.addSet, { mutationFn: insertSetRow, scope: ms.workout });
   client.setMutationDefaults(mk.startWorkout, { mutationFn: insertWorkoutRow, scope: ms.workout });
   client.setMutationDefaults(mk.endWorkout, { mutationFn: endWorkoutRow, scope: ms.workout });
+  client.setMutationDefaults(mk.updateSet, { mutationFn: updateSetRow, scope: ms.workout });
+  client.setMutationDefaults(mk.deleteSet, { mutationFn: deleteSetRow, scope: ms.workout });
   client.setMutationDefaults(mk.saveRun, { mutationFn: saveRunRow });
   client.setMutationDefaults(mk.logFood, { mutationFn: insertDiaryEntryRow, scope: ms.diary });
   client.setMutationDefaults(mk.updateEntry, { mutationFn: updateDiaryEntryRow, scope: ms.diary });

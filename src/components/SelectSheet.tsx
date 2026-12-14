@@ -10,6 +10,7 @@ import {
 
 import { keyboardAware } from './keyboard';
 import { ModalScreen } from './ModalScreen';
+import { pinFirst } from '@/domain/recentExercises';
 import { search } from '@/domain/search';
 import { colors } from '@/theme/colors';
 import { radius, spacing, text } from '@/theme/typography';
@@ -29,7 +30,14 @@ interface SelectSheetProps {
   /** Footer action, e.g. "＋ New exercise". */
   onCreate?: (query: string) => void;
   createLabel?: string;
+  /**
+   * Options to list first, under their own heading, while nothing is typed:
+   * the exercises this person did most recently. A search covers everything.
+   */
+  pinned?: { title: string; ids: readonly string[]; restTitle: string };
 }
+
+type Row = { kind: 'header'; title: string } | { kind: 'option'; option: Option };
 
 export function SelectSheet({
   visible,
@@ -39,11 +47,23 @@ export function SelectSheet({
   onClose,
   onCreate,
   createLabel = 'Add new',
+  pinned,
 }: SelectSheetProps) {
   const [query, setQuery] = useState('');
 
   // Forgives a letter or two, so "bech press" still finds Bench Press.
-  const filtered = useMemo(() => search(options, query), [options, query]);
+  const rows = useMemo((): Row[] => {
+    const asRows = (list: Option[]): Row[] => list.map((option) => ({ kind: 'option', option }));
+    if (query.trim() || !pinned) return asRows(search(options, query));
+    const { pinned: first, rest } = pinFirst(options, pinned.ids);
+    if (first.length === 0) return asRows(rest);
+    return [
+      { kind: 'header', title: pinned.title },
+      ...asRows(first),
+      { kind: 'header', title: pinned.restTitle },
+      ...asRows(rest),
+    ];
+  }, [options, query, pinned]);
 
   return (
     <ModalScreen visible={visible} onRequestClose={onClose}>
@@ -64,22 +84,28 @@ export function SelectSheet({
         />
 
         <FlatList
-          data={filtered}
-          keyExtractor={(o) => o.id}
+          data={rows}
+          keyExtractor={(r) => (r.kind === 'header' ? `header:${r.title}` : r.option.id)}
           {...keyboardAware}
           contentContainerStyle={styles.list}
-          renderItem={({ item }) => (
-            <Pressable
-              style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-              onPress={() => {
-                onSelect(item.id);
-                setQuery('');
-              }}
-            >
-              <Text style={text.body}>{item.label}</Text>
-              {item.sublabel ? <Text style={text.caption}>{item.sublabel}</Text> : null}
-            </Pressable>
-          )}
+          renderItem={({ item: row }) =>
+            row.kind === 'header' ? (
+              <Text style={[text.label, styles.sectionTitle]} accessibilityRole="header">
+                {row.title}
+              </Text>
+            ) : (
+              <Pressable
+                style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+                onPress={() => {
+                  onSelect(row.option.id);
+                  setQuery('');
+                }}
+              >
+                <Text style={text.body}>{row.option.label}</Text>
+                {row.option.sublabel ? <Text style={text.caption}>{row.option.sublabel}</Text> : null}
+              </Pressable>
+            )
+          }
           ListFooterComponent={
             onCreate ? (
               <Pressable
@@ -131,6 +157,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   rowPressed: { backgroundColor: colors.surfaceRaised },
+  sectionTitle: { marginTop: spacing.sm },
   create: {
     marginTop: spacing.md,
     paddingVertical: spacing.md,
