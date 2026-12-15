@@ -1322,6 +1322,11 @@ export type Database = {
           is_e1rm_pr: boolean;
         }[];
       };
+      /** Migration 0063: each exercise's bests from workouts started before a time. */
+      rpc_bests_before: {
+        Args: { p_before: string; p_exercise_ids: string[] };
+        Returns: { exercise_id: string; best_weight: number | null; best_e1rm: number | null }[];
+      };
       rpc_search_foods: {
         Args: { p_query: string; p_limit?: number };
         Returns: Database['public']['Tables']['foods']['Row'][];
