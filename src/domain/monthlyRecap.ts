@@ -16,8 +16,9 @@
  *   - records: a lift counts once if its heaviest weight or its best
  *     estimated 1RM this month beat everything before the month, the same
  *     test as a workout's records (rpc_workout_summary, extractRecords).
- *     "Everything before" includes imported history: an import can only make
- *     a record harder to set, never easier, as on the feed.
+ *     Imported history counts against it, up to the end of the month: an
+ *     import can only make a record harder to set, never easier, as on the
+ *     feed (rpc_bests_before, migration 0063).
  *   - days trained and time: those workouts plus any activity (runs, sports,
  *     classes), the days the streak counts.
  * A month belongs to the phone's time zone, like the calendar and streak: a
