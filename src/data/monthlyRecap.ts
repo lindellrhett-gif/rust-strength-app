@@ -228,9 +228,12 @@ export function useMonthlyRecap(month: MonthKey): MonthlyRecapResult {
     () => recapOf(before, prevTraining.data, prevActivities.data),
     [before, prevTraining.data, prevActivities.data],
   );
+  // A month still going isn't compared with a whole one: three days into
+  // December would read as a collapse.
+  const inProgress = month >= todayLocal().slice(0, 7);
   const change = useMemo(
-    () => (recap ? compareMonths(recap, previous) : { workouts: null, volume: null }),
-    [recap, previous],
+    () => (recap && !inProgress ? compareMonths(recap, previous) : { workouts: null, volume: null }),
+    [recap, previous, inProgress],
   );
 
   const { refetch: r1 } = training;

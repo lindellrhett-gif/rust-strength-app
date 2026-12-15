@@ -93,8 +93,12 @@ function RecapMonth({ month, thisMonth }: { month: MonthKey; thisMonth: MonthKey
     );
   } else {
     const runUnit = runUnitFor(unit);
-    // The same big number as the card: volume, or for a month without lifting the distance or time.
-    const hero = buildRecapCard({ recap, change, unit });
+    // Volume, all of it: this screen is yours. Without any, the card's own
+    // big number (the distance run, or the time).
+    const hero =
+      recap.volume > 0
+        ? { hero: recap.volume.toLocaleString(), heroLabel: `${unit} lifted` }
+        : buildRecapCard({ recap, change, unit });
     const muscles = MUSCLE_GROUPS.filter((g) => (recap.setsByMuscle[g] ?? 0) > 0)
       .sort((a, b) => (recap.setsByMuscle[b] ?? 0) - (recap.setsByMuscle[a] ?? 0))
       .slice(0, 3);

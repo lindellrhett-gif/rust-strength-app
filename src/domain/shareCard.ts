@@ -385,8 +385,9 @@ export interface RecapCard {
  * The monthly recap's card. Its body figure is graded like the weekly one,
  * so the month's sets are scaled to an average week first: a month of three
  * chest sets a week reads the same as a week of them. A bodyweight lift's
- * weight is the person's bodyweight give or take, so its record shows BW and
- * it is never the best lift (as friends see it, migration 0037).
+ * weight is the person's bodyweight give or take, so its record shows BW, it
+ * is never the best lift, and its volume is left out (as friends see it,
+ * migration 0037).
  */
 export function buildRecapCard(input: RecapCardInput): RecapCard {
   const { recap, change, unit } = input;
@@ -424,9 +425,11 @@ export function buildRecapCard(input: RecapCardInput): RecapCard {
 
   const runUnit = runUnitFor(unit);
   // A month of runs alone shouldn't lead with "0 lb lifted".
+  // Bodyweight lifts left out of it: a month of pull-ups would give the weight away.
+  const volume = recap.volumeWithoutBodyweight;
   const hero =
-    recap.volume > 0
-      ? { hero: Math.round(recap.volume).toLocaleString('en-US'), heroLabel: `${unit} lifted` }
+    volume > 0
+      ? { hero: Math.round(volume).toLocaleString('en-US'), heroLabel: `${unit} lifted` }
       : recap.runDistanceM > 0
         ? {
             hero: toUnit(recap.runDistanceM, runUnit).toFixed(1),
@@ -448,7 +451,7 @@ export function buildRecapCard(input: RecapCardInput): RecapCard {
     title: monthName(recap.month),
     subtitle: `${monthName(recap.month)} ${recap.month.slice(0, 4)}`,
     ...hero,
-    comparison: volumeComparison(recap.volume, unit),
+    comparison: volumeComparison(volume, unit),
     changeLine: changes.length > 0 ? `${changes.join(' · ')} vs ${monthName(shiftMonth(recap.month, -1))}` : null,
     stats: [
       firstStat,

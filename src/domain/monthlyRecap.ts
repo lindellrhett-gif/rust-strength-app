@@ -199,6 +199,12 @@ export interface MonthlyRecap {
   reps: number;
   /** Σ weight × reps of the working sets, rounded, in the profile's unit. */
   volume: number;
+  /**
+   * The same without bodyweight lifts, whose weight is the person's
+   * bodyweight give or take: what a card others see shows, as friends'
+   * totals leave them out (migration 0037).
+   */
+  volumeWithoutBodyweight: number;
   /** Days with a workout or an activity. */
   daysTrained: number;
   exerciseCount: number;
@@ -256,6 +262,7 @@ export function buildMonthlyRecap(input: MonthlyRecapInput): MonthlyRecap {
   const rows = new Map<string, SummaryExerciseRow>();
   const setsByMuscle: Partial<Record<MuscleGroup, number>> = {};
   let volume = 0;
+  let bodyweightVolume = 0;
   let reps = 0;
   let bestLift: BestLift | null = null;
 
@@ -264,6 +271,7 @@ export function buildMonthlyRecap(input: MonthlyRecapInput): MonthlyRecap {
     const r = num(s.reps);
     const e1rm = num(s.e1rm);
     volume += weight * r;
+    if (bodyweight.has(s.exerciseId)) bodyweightVolume += weight * r;
     reps += r;
     if (s.muscleGroup) setsByMuscle[s.muscleGroup] = (setsByMuscle[s.muscleGroup] ?? 0) + 1;
 
@@ -341,6 +349,7 @@ export function buildMonthlyRecap(input: MonthlyRecapInput): MonthlyRecap {
     sets: working.length,
     reps,
     volume: Math.round(volume),
+    volumeWithoutBodyweight: Math.round(volume - bodyweightVolume),
     daysTrained: days.size,
     exerciseCount: rows.size,
     records,
