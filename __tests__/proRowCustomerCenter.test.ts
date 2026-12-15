@@ -25,6 +25,8 @@ jest.mock('@/components/Field', () => ({ Field: 'Field' }));
 jest.mock('@/components/NumberStepper', () => ({ NumberStepper: 'NumberStepper' }));
 jest.mock('@/components/ProCard', () => ({ ProCard: 'ProCard' }));
 jest.mock('@/components/RestAlertToggle', () => ({ RestAlertToggle: 'RestAlertToggle' }));
+jest.mock('@/components/ReminderControls', () => ({ ReminderControls: 'ReminderControls', reminderTime: jest.fn() }));
+jest.mock('@/lib/reminderNotifications', () => ({ useReminderSettings: () => null }));
 jest.mock('@/components/SettingRow', () => ({ SettingRow: 'SettingRow' }));
 jest.mock('@/components/SettingsSheet', () => ({ SettingsSheet: 'SettingsSheet' }));
 jest.mock('@/data/profile', () => ({ useUpdateProfile: () => ({ mutate: jest.fn() }) }));

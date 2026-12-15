@@ -5,6 +5,7 @@ import { Platform } from 'react-native';
 
 import { CoachHeaderButton } from '@/components/coach/CoachCards';
 import { ConsentScreen } from '@/components/ConsentScreen';
+import { ReminderScheduler } from '@/components/ReminderScheduler';
 import { RunRecovery } from '@/components/RunRecovery';
 import { StartupSkeleton } from '@/components/StartupSkeleton';
 import { useSaveTimeZone } from '@/data/profile';
@@ -48,6 +49,8 @@ export default function TabsLayout() {
   return (
     <OnboardingProvider>
       {hasFeature('running') ? <RunRecovery /> : null}
+      {/* Workout and streak reminders follow what's logged (src/domain/reminders.ts). */}
+      <ReminderScheduler />
       <Tabs
         screenOptions={{
           headerStyle: { backgroundColor: colors.background },

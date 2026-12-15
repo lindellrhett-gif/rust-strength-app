@@ -126,11 +126,12 @@ describe('no push tokens', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('keeps every expo-notifications call inside one file', () => {
+  it('keeps every expo-notifications call inside the two notification files', () => {
     const importers = ['app', 'src']
       .flatMap(walk)
       .filter((file) => /from 'expo-notifications'/.test(readFileSync(file, 'utf8')))
-      .map((file) => file.replace(/\\/g, '/'));
-    expect(importers).toEqual(['src/lib/restNotifications.ts']);
+      .map((file) => file.replace(/\\/g, '/'))
+      .sort();
+    expect(importers).toEqual(['src/lib/reminderNotifications.ts', 'src/lib/restNotifications.ts']);
   });
 });

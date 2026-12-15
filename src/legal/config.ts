@@ -165,7 +165,9 @@ export const LEGAL = {
   // consent screen lists them for anyone turning it on. Before it was
   // published, 1.9.1 also took in the one free coach note without Pro
   // (migration 0061): the same coach, the same consent and the same data,
-  // once, for someone who turns the coach on to try it.
+  // once, for someone who turns the coach on to try it. It also took in
+  // workout and streak reminders: local notifications the phone schedules,
+  // like the rest alert, with nothing sent to us and no push token.
   version: '1.9.1',
 
   /** Last substantive edit to the documents. */

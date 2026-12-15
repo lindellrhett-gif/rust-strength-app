@@ -2,15 +2,19 @@ import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Button } from './Button';
+import { Card } from './Card';
 import { FirstWeekCard } from './FirstWeekCard';
 import { ModalScreen } from './ModalScreen';
 import { OnboardingTour } from './OnboardingCards';
 import { ProUpsell } from './ProUpsell';
+import { ReminderControls } from './ReminderControls';
 import type { OnboardingMode } from '@/data/onboarding';
 import { useProfile, useUpdateProfile, type ProfileUpdate } from '@/data/profile';
 import { useProStatus } from '@/data/subscription';
 import { hasFeature } from '@/domain/entitlements';
+import { firstWeekDates, firstWeekSplit } from '@/domain/firstWeek';
 import { EQUIPMENT_OPTIONS } from '@/domain/generator';
+import { weekdaysOf } from '@/domain/reminders';
 import {
   DAY_CHOICES,
   EXPERIENCE,
@@ -31,6 +35,7 @@ import {
   type TrainingAnswers,
 } from '@/domain/trainingGoal';
 import type { EquipmentKind } from '@/lib/database.types';
+import { todayLocal } from '@/lib/dates';
 import { subscriptionsOn } from '@/lib/purchases';
 import { colors } from '@/theme/colors';
 import { radius, spacing, text } from '@/theme/typography';
@@ -338,6 +343,9 @@ function PlanPage({
   const canOffer = subscriptionsOn && hasFeature('coach');
   const offerPro = canOffer && status.data?.active === false;
   const checking = canOffer && status.isLoading;
+  // Reminders switched on here start on the first week's training days.
+  const split = firstWeekSplit(answers.days, answers.experience);
+  const trainingDays = split ? weekdaysOf(firstWeekDates(split, todayLocal()).map((s) => s.date)) : undefined;
 
   return (
     <>
@@ -351,6 +359,9 @@ function PlanPage({
         {plan.because ? <Text style={styles.because}>{plan.because}</Text> : null}
         {plan.repRange ? <Text style={text.bodyMuted}>{plan.repRange}</Text> : null}
         <FirstWeekCard answers={answers} repRange={repRange} />
+        <Card title="Reminders">
+          <ReminderControls suggestedDays={trainingDays} />
+        </Card>
         {offerPro ? (
           <>
             <Text style={text.body}>{plan.coach}</Text>

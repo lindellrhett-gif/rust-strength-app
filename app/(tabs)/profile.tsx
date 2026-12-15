@@ -8,6 +8,7 @@ import { ProfileHeader } from '@/components/profile/ProfileHeader';
 import {
   EquipmentRow,
   ProRow,
+  RemindersRow,
   RestTimerRow,
   UsernameRow,
 } from '@/components/profile/ProfileSheets';
@@ -274,6 +275,7 @@ export default function ProfileScreen() {
 
         <EquipmentRow profile={p} />
         <RestTimerRow profile={p} />
+        <RemindersRow />
       </SettingGroup>
 
       <SettingGroup
