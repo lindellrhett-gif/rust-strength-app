@@ -187,6 +187,7 @@ function AppStack() {
         />
         <Stack.Screen name="recent" options={{ headerShown: true, title: 'Recent workouts' }} />
         <Stack.Screen name="stats" options={{ headerShown: true, title: 'All stats' }} />
+        <Stack.Screen name="recap" options={{ headerShown: true, title: 'Monthly recap' }} />
         <Stack.Screen name="import" options={{ headerShown: true, title: 'Import workouts' }} />
         <Stack.Screen name="coach" options={{ headerShown: true, title: 'Coach' }} />
         <Stack.Screen name="trophies" options={{ headerShown: true, title: 'Trophies and badges' }} />
@@ -221,6 +222,10 @@ function AppStack() {
         <Stack.Screen
           name="share/run/[id]"
           options={{ headerShown: true, presentation: 'modal', title: 'Share run' }}
+        />
+        <Stack.Screen
+          name="share/recap/[month]"
+          options={{ headerShown: true, presentation: 'modal', title: 'Share recap' }}
         />
       </Stack.Protected>
     </Stack>

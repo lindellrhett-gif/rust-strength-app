@@ -191,6 +191,8 @@ export function useEndWorkout() {
       client.invalidateQueries({ queryKey: qk.workout(input.id) });
       client.invalidateQueries({ queryKey: qk.totals });
       client.invalidateQueries({ queryKey: qk.workoutDates });
+      // This month's recap.
+      client.invalidateQueries({ queryKey: ['stats', 'month'] });
       // The finished session is now a post of its own.
       client.invalidateQueries({ queryKey: qk.feed });
       // The summary can open before a session logged offline reaches the
