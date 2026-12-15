@@ -44,6 +44,8 @@ export interface ImportSetPayload {
 export interface ImportWorkoutPayload {
   started_at: string;
   ended_at: string;
+  /** RawWorkout.localStart: what the server knows a zoneless workout by. */
+  local_start?: string | null;
   name: string | null;
   note: string | null;
   sets: ImportSetPayload[];
@@ -174,7 +176,7 @@ export function planImport(
     }
     if (sets.length === 0) continue;
     total += sets.length;
-    out.push({ started_at: w.startedAt, ended_at: w.endedAt, name: w.name, note: w.note, sets });
+    out.push({ started_at: w.startedAt, ended_at: w.endedAt, local_start: w.localStart ?? null, name: w.name, note: w.note, sets });
   }
   return { workouts: out, sets: total, skipped };
 }

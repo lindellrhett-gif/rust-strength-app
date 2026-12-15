@@ -145,6 +145,7 @@ describe('Strong and Hevy names', () => {
     expect(matcher.match('Spider Curls Supinated').quality).not.toBe('exact');
     expect(matcher.match('Zzyzx Movement')).toEqual({ exerciseId: null, quality: 'none' });
     expect(matcher.match('   ')).toEqual({ exerciseId: null, quality: 'none' });
+    expect(matcher.match('Жим лёжа')).toEqual({ exerciseId: null, quality: 'none' });
   });
 
   it('doesn’t take a variation in brackets for plain equipment', () => {

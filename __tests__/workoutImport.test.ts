@@ -132,6 +132,23 @@ describe('a Strong file', () => {
     expect(push.startedAt).toBe(local(2026, 12, 1, 18, 2, 11));
     expect(push.endedAt).toBe(new Date(Date.parse(push.startedAt) + 3900_000).toISOString());
     expect(push.note).toBe('Good, quick session\nBench Press (Barbell): Paused first rep');
+    // The start as the file wrote it, whatever zone the phone is in.
+    expect(push.localStart).toBe('2026-12-01T18:02:11');
+  });
+
+  it('reads Duration and Distance headers that carry a unit', () => {
+    const text = [
+      'Date,Workout Name,Duration (min),Exercise Name,Set Order,Weight,Reps,Distance (meters),Seconds,Notes,Workout Notes,RPE',
+      '2026-12-01 18:00:00,A,65,Bench Press (Barbell),1,185,5,0,0,,,',
+      '2026-12-01 18:00:00,A,65,Rowing (Machine),1,0,0,2000,480,,,',
+    ].join('\n');
+    const parsed = parseWorkoutFile(text, NOW);
+    expect(parsed.skipped).toEqual({ cardio: 1 });
+    const w = parsed.workouts[0];
+    expect(Date.parse(w.endedAt) - Date.parse(w.startedAt)).toBe(65 * 60_000);
+    const secs = 'Date,Workout Name,Duration (sec),Exercise Name,Set Order,Weight,Reps\n2026-12-01 18:00:00,A,3900,Squat (Barbell),1,225,5';
+    const v = parseWorkoutFile(secs, NOW).workouts[0];
+    expect(Date.parse(v.endedAt) - Date.parse(v.startedAt)).toBe(3900_000);
   });
 
   it('reads warm-ups, RPE, holds and assistance', () => {

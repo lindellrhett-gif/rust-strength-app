@@ -68,6 +68,13 @@ export interface RawWorkout {
   /** ISO 8601, UTC. */
   startedAt: string;
   endedAt: string;
+  /**
+   * The start as the file wrote it, a wall-clock time with no zone
+   * ("2026-12-01T18:02:11"), for files whose times have none (Strong,
+   * Hevy). The server knows the workout by this, so the same file imported
+   * again after the phone changes time zone is still the same workouts.
+   */
+  localStart?: string | null;
   name: string | null;
   note: string | null;
   sets: RawSet[];
@@ -179,6 +186,32 @@ function weightColumn(cols: Columns): { index: number; unit: WeightUnit | null }
     if (unit) return { index, unit };
   }
   return undefined;
+}
+
+/**
+ * A column by its name, also with a unit after it: "Distance (meters)" is
+ * the distance column, "Duration (sec)" the duration. Returns what follows
+ * the name ("meters", "sec"), so the caller can read the unit.
+ */
+function suffixedColumn(cols: Columns, names: readonly string[], not: readonly string[] = []): { index: number; rest: string } | undefined {
+  for (const name of names) {
+    const i = cols.get(name);
+    if (i != null) return { index: i, rest: '' };
+  }
+  for (const [key, index] of cols) {
+    const name = names.find((n) => key.startsWith(n));
+    if (name && !not.includes(key)) return { index, rest: key.slice(name.length) };
+  }
+  return undefined;
+}
+
+/** A workout length from a Duration cell, plain numbers in the header's unit. */
+function durationCell(text: string | undefined, rest: string): number | null {
+  if (/^(m|min|mins|minute|minutes)$/.test(rest)) {
+    const n = parseNumber(text);
+    if (n != null) return Math.round(n * 60);
+  }
+  return parseDuration(text);
 }
 
 export function detectSource(header: readonly string[]): ImportSource | null {
@@ -322,6 +355,13 @@ function clip(text: string | undefined, max: number): string | null {
 /** An exercise name from a cell, trimmed and cut to length. */
 const exerciseName = (text: string | undefined) => firstChars((text ?? '').trim(), MAX_EXERCISE_NAME).trim();
 
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/** A time as the phone's clock shows it, "2026-12-01T18:02:11". */
+function wallClock(d: Date): string {
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+}
+
 /** The earliest workout the server takes. */
 const EARLIEST = Date.UTC(2000, 0, 1);
 
@@ -402,11 +442,11 @@ function readRows(source: ImportSource, header: readonly string[], body: readonl
     const c = {
       date: find(cols, 'date'),
       name: find(cols, 'workoutname'),
-      duration: find(cols, 'duration', 'workoutduration'),
+      duration: suffixedColumn(cols, ['workoutduration', 'duration']),
       exercise: find(cols, 'exercisename'),
       setOrder: find(cols, 'setorder'),
       weightUnit: find(cols, 'weightunit'),
-      distance: find(cols, 'distance'),
+      distance: suffixedColumn(cols, ['distance'], ['distanceunit'])?.index,
       seconds: find(cols, 'seconds'),
       notes: find(cols, 'notes'),
       workoutNotes: find(cols, 'workoutnotes'),
@@ -417,7 +457,7 @@ function readRows(source: ImportSource, header: readonly string[], body: readonl
         group: `${at(r, c.date) ?? ''}\u0000${at(r, c.name) ?? ''}`,
         start: parseDateTime(at(r, c.date)),
         end: null,
-        durationSeconds: parseDuration(at(r, c.duration)),
+        durationSeconds: durationCell(at(r, c.duration?.index), c.duration?.rest ?? ''),
         workoutName: clip(at(r, c.name), MAX_NAME),
         workoutNote: clip(at(r, c.workoutNotes), MAX_NOTE),
         exerciseNote: clip(at(r, c.notes), 500),
@@ -612,6 +652,8 @@ export function parseWorkoutFile(text: string, now: Date = new Date()): ParsedFi
     workouts.push({
       startedAt: start.toISOString(),
       endedAt: end.toISOString(),
+      // Read in the phone's zone, so written back in it: the file's own text.
+      localStart: source === 'rust_strength' ? null : wallClock(start),
       name: first.workoutName,
       note: note ? firstChars(note, MAX_NOTE) : null,
       sets,

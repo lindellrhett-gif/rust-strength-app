@@ -98,6 +98,20 @@ check('the same start with another name is added', result.added === 1 && result.
 result = await importAs(dave, [atDaves('PULL')], 'hevy');
 check('the same start and name in other case is a duplicate', result.added === 0 && result.duplicates === 1, result);
 
+// A Strong file has no time zone, so the phone sends the start as the file
+// wrote it too. Imported again after the phone moved five hours east, the
+// instants all shift, but it's the same file and adds nothing.
+const zoned = (hoursEast) => ({
+  ...strongWorkout(9, 'Travel'),
+  started_at: iso(later(day(9), -60 * hoursEast)),
+  ended_at: iso(later(day(9), 60 - 60 * hoursEast)),
+  local_start: '2026-12-06T18:02:11',
+});
+result = await importAs(dave, [zoned(0)]);
+check('a zoneless workout goes in', result.added === 1, result);
+result = await importAs(dave, [zoned(5)]);
+check('the same file after a time-zone change adds nothing', result.added === 0 && result.duplicates === 1, result);
+
 // --- The mark stays -------------------------------------------------------------
 await asUser(db, alice, () =>
   db.query(`update workouts set import_source = null, import_key = null, name = 'Renamed' where id = $1`, [imported[0].id]),
@@ -126,6 +140,7 @@ const { ended_at: _end, ...noEnd } = strongWorkout(6);
 await refused([noEnd], /missing its times or sets/, 'a workout without an end is refused');
 const { sets: _sets, ...noSets } = strongWorkout(6);
 await refused([noSets], /missing its times or sets/, 'a workout without sets is refused');
+await refused([{ ...strongWorkout(6), local_start: 'yesterday' }], /local start/, 'a local start that isn’t a wall-clock time is refused');
 await refused([{ ...strongWorkout(6), sets: [{ exercise_id: bench, reps: 5 }] }], /missing/, 'a set without a weight is refused');
 await refused([{ ...strongWorkout(6), sets: [{ exercise_id: bench, weight: 100 }] }], /missing/, 'a set without reps is refused');
 await refused([strongWorkout(6)], /Unknown import source/, 'an unknown source is refused', { source: 'fitbod' });

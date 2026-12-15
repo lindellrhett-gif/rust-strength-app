@@ -353,7 +353,9 @@ export function createMatcher(catalog: readonly CatalogExercise[]): Matcher {
         if (before) return { exerciseId: before.id, quality: 'likely' };
       }
 
-      // The closest name, for the person to check.
+      // The closest name, for the person to check. A name with no letters
+      // the search reads (another alphabet) has nothing to be close to.
+      if (!normalize(base)) return { exerciseId: null, quality: 'none' };
       let best: { e: CatalogExercise; score: number } | null = null;
       for (const e of catalog) {
         const score = searchScore({ label: e.name }, base);

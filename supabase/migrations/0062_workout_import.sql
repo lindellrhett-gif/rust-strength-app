@@ -7,7 +7,8 @@
 --
 -- 1. workouts.import_source ('strong', 'hevy' or 'rust_strength') marks an
 --    imported workout; null is a session logged in the app. import_key is
---    the source, the start time to the second and the name, hashed, and is
+--    the source, the start time to the second (as the file wrote it, when
+--    it gives no time zone) and the name, hashed, and is
 --    unique per person, so sending the same file again, or a chunk again
 --    after a dropped connection, adds nothing twice. Neither can be changed
 --    afterwards (a trigger keeps them), or clearing the mark would turn
@@ -224,6 +225,10 @@ begin
       raise exception 'A workout''s date isn''t believable: from 2000, not in the future, at most a day long.'
         using errcode = '22023';
     end if;
+    if coalesce(jsonb_typeof(w -> 'local_start'), 'null') not in ('string', 'null')
+       or coalesce(w ->> 'local_start', '2000-01-01T00:00:00') !~ '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$' then
+      raise exception 'A workout''s local start time couldn''t be read.' using errcode = '22023';
+    end if;
     if coalesce(jsonb_typeof(w -> 'name'), 'null') not in ('string', 'null')
        or char_length(btrim(coalesce(w ->> 'name', ''))) > 60 then
       raise exception 'Keep workout names to 60 characters.' using errcode = '22023';
@@ -322,8 +327,12 @@ begin
     v_end := (w ->> 'ended_at')::timestamptz;
     v_name := nullif(btrim(w ->> 'name'), '');
     v_note := nullif(btrim(w ->> 'note'), '');
+    -- Known by the file's own wall-clock text when it has no zone (Strong,
+    -- Hevy), so a time-zone change between two imports of one file can't
+    -- make every workout new; otherwise by the instant.
     v_key := p_source || ':' || md5(
-      extract(epoch from date_trunc('second', v_start))::bigint::text || '|' || coalesce(lower(v_name), '')
+      coalesce(w ->> 'local_start', extract(epoch from date_trunc('second', v_start))::bigint::text)
+      || '|' || coalesce(lower(v_name), '')
     );
 
     -- Imported before, or the same session already in the log: same start
