@@ -17,6 +17,7 @@ import { useProfile } from '@/data/profile';
 import { authTitle, tabTitle } from '@/domain/tabs';
 import { persistOptions, queryClient, resumeRestoredWrites } from '@/lib/queryClient';
 import { startNetworkWatcher } from '@/lib/network';
+import { loadLogbookMode } from '@/lib/logbookMode';
 import { loadReminderSettings } from '@/lib/reminderNotifications';
 import {
   installNotificationHandler,
@@ -41,6 +42,7 @@ registerMutationDefaults(queryClient);
 installNotificationHandler();
 loadRestAlertSetting();
 loadReminderSettings();
+loadLogbookMode();
 
 // Dev builds only: a test run takes the phone out of Wi-Fi range of the dev
 // server. The app keeps working, and this warning would otherwise sit over

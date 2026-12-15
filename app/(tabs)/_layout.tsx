@@ -13,6 +13,7 @@ import { useSubscriptionIdentity } from '@/data/subscription';
 import { useDailyStepsSync } from '@/data/trophies';
 import { hasFeature } from '@/domain/entitlements';
 import { TAB_TITLES } from '@/domain/tabs';
+import { useLogbookMode } from '@/lib/logbookMode';
 import { noteAppOpened } from '@/lib/ratingPrompt';
 import { useAuth } from '@/providers/AuthProvider';
 import { ConsentUnknown, useConsentGate } from '@/providers/ConsentGateProvider';
@@ -25,6 +26,8 @@ const coachHeader = () => <CoachHeaderButton />;
 export default function TabsLayout() {
   const { session } = useAuth();
   const consent = useConsentGate();
+  // Logbook mode hides the Friends tab (Profile > Sharing with friends).
+  const logbook = useLogbookMode();
   // Shared daily steps stay up to date while sharing is on.
   useDailyStepsSync();
   // RevenueCat follows the signed-in account (only once subscriptions are on).
@@ -98,6 +101,7 @@ export default function TabsLayout() {
           name="friends"
           options={{
             title: TAB_TITLES.friends,
+            href: logbook ? null : undefined,
             tabBarIcon: ({ color, size }) => <Ionicons name="people" color={color} size={size} />,
           }}
         />

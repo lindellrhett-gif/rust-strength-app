@@ -34,13 +34,14 @@ import { currentStreak } from '@/domain/stats';
 import { STEP_GOAL_MAX, STEP_GOAL_MIN, cleanStepGoal } from '@/domain/todayTiles';
 import { LEGAL } from '@/legal/config';
 import { todayLocal } from '@/lib/dates';
+import { setLogbookMode, useLogbookMode } from '@/lib/logbookMode';
 import { subscriptionsOn } from '@/lib/purchases';
 import { useAuth } from '@/providers/AuthProvider';
 import { useOnboardingControls } from '@/providers/OnboardingProvider';
 import { colors } from '@/theme/colors';
 import { radius, spacing, text } from '@/theme/typography';
 
-const HELP: Record<'bodyweight' | 'repRange' | 'stepGoal' | 'sharing', HelpContent> = {
+const HELP: Record<'bodyweight' | 'repRange' | 'stepGoal' | 'sharing' | 'logbook', HelpContent> = {
   bodyweight: {
     title: 'Bodyweight',
     body: 'Used by the BW button when logging pull-ups, dips, push-ups and other bodyweight movements.',
@@ -60,6 +61,10 @@ const HELP: Record<'bodyweight' | 'repRange' | 'stepGoal' | 'sharing', HelpConte
       'Share daily steps: puts you on the steps leaderboard and counts toward the Steps trophy. Friends see your step totals, nothing else. Turning this off deletes the totals already shared.',
     ],
   },
+  logbook: {
+    title: 'Hide the Friends tab',
+    body: 'For a plain training log. The tab goes away on this phone only. What friends can see is still set by the two switches above.',
+  },
 };
 
 export default function ProfileScreen() {
@@ -72,6 +77,7 @@ export default function ProfileScreen() {
   const dates = useTrainedDates();
   const restDays = useRestDays();
   const shareSteps = useSetShareSteps();
+  const logbook = useLogbookMode();
   const stepGoal = useStepGoal().data ?? cleanStepGoal(null);
   const saveStepGoal = useSetStepGoal();
 
@@ -298,6 +304,14 @@ export default function ProfileScreen() {
             disabled={shareSteps.isPending}
             trackColor={{ true: colors.primary, false: colors.border }}
             accessibilityLabel="Share daily steps"
+          />
+        </SettingRow>
+        <SettingRow label="Hide the Friends tab" help={HELP.logbook}>
+          <Switch
+            value={logbook}
+            onValueChange={setLogbookMode}
+            trackColor={{ true: colors.primary, false: colors.border }}
+            accessibilityLabel="Hide the Friends tab"
           />
         </SettingRow>
       </SettingGroup>
