@@ -51,11 +51,22 @@ const METRES_PER_UNIT: Record<string, number> = { mi: 1609.344, km: 1000, m: 1 }
  * run with only a duration). `localDate` turns a timestamp into the device's
  * local date.
  */
+/**
+ * A run's distance in metres: the recorded detail's, or the distance typed
+ * for a run logged by hand. 0 when there is none.
+ */
+export function runDistanceM(
+  row: Pick<HistoryRow, 'distance' | 'distance_unit'> & { runs: { distance_m: number } | null },
+): number {
+  return (
+    row.runs?.distance_m ??
+    (row.distance != null && row.distance_unit != null ? row.distance * (METRES_PER_UNIT[row.distance_unit] ?? 0) : 0)
+  );
+}
+
 export function toHistoryRun(row: HistoryRow, localDate: (iso: string) => string): HistoryRun | null {
   const detail = row.runs;
-  const distanceM =
-    detail?.distance_m ??
-    (row.distance != null && row.distance_unit != null ? row.distance * (METRES_PER_UNIT[row.distance_unit] ?? 0) : 0);
+  const distanceM = runDistanceM(row);
   if (!(distanceM > 0)) return null;
 
   const efforts: BestEfforts = {};

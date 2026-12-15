@@ -15,8 +15,7 @@ import { useActivities } from '@/data/activities';
 import { useDeleteRestDay, useRestDays, useSetRestDay } from '@/data/restDays';
 import { useStartWorkoutFromTemplate, useTemplates } from '@/data/templates';
 import { useTimeline } from '@/data/timeline';
-import { useWorkouts } from '@/data/workouts';
-import type { Workout } from '@/lib/database.types';
+import { useWorkouts, type WorkoutListItem } from '@/data/workouts';
 import { elapsedSeconds, formatDurationShort } from '@/domain/duration';
 import { canPlanOn } from '@/domain/planning';
 import { entriesOn } from '@/domain/timeline';
@@ -51,7 +50,7 @@ export function CalendarSection() {
 
   const workoutList = workouts.data;
   const workoutsByDate = useMemo(() => {
-    const map = new Map<string, Workout[]>();
+    const map = new Map<string, WorkoutListItem[]>();
     for (const w of workoutList ?? []) {
       if (!w.ended_at) continue;
       const d = toLocalDateString(w.started_at);

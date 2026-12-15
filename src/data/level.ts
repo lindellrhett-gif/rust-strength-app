@@ -10,6 +10,7 @@ import {
   bestE1rmMap,
   bestRepsMap,
   bestWeightMap,
+  earnedPRs,
   useAllTimeTotals,
   useExercisePRs,
   useWeeklyCoverage,
@@ -74,6 +75,11 @@ export function useMyLevel(): LevelSnapshot {
   );
 
   const unit = profile.data?.unit ?? 'lb';
+  // Imported workouts are history, not something earned here (migration
+  // 0062): XP, level and trophies count only what was logged in the app.
+  // Totals cached by an older build have no `earned`: count them as they are.
+  const earned = totals.data ? (totals.data.earned ?? totals.data) : undefined;
+  const earnedBests = useMemo(() => earnedPRs(prs.data), [prs.data]);
   const sharesSteps = profile.data?.share_steps === true;
 
   const friendCount = useMemo(
@@ -84,11 +90,11 @@ export function useMyLevel(): LevelSnapshot {
   const achievements = useMemo(() => {
     const groupsThisWeek = MUSCLE_GROUPS.filter((g) => (coverage.data?.[g] ?? 0) > 0).length;
     return evaluateAchievements({
-      totalWorkouts: totals.data?.totalWorkouts ?? 0,
-      totalVolume: totals.data?.volume ?? 0,
-      totalReps: totals.data?.totalReps ?? 0,
-      totalSets: totals.data?.totalSets ?? 0,
-      totalSeconds: totals.data?.totalSeconds ?? 0,
+      totalWorkouts: earned?.totalWorkouts ?? 0,
+      totalVolume: earned?.volume ?? 0,
+      totalReps: earned?.totalReps ?? 0,
+      totalSets: earned?.totalSets ?? 0,
+      totalSeconds: earned?.totalSeconds ?? 0,
       currentStreak: currentStreak(dates.data ?? [], today, restDates),
       bestStreak: bestStreak(dates.data ?? [], restDates),
       groupsThisWeek,
@@ -96,8 +102,8 @@ export function useMyLevel(): LevelSnapshot {
       activitySeconds: activity.data?.totalSeconds ?? 0,
       activityCount: activity.data?.totalActivities ?? 0,
       activityKinds: activity.data?.distinctKinds ?? 0,
-      bestWeightByExercise: bestWeightMap(prs.data),
-      bestRepsByExercise: bestRepsMap(prs.data),
+      bestWeightByExercise: bestWeightMap(earnedBests),
+      bestRepsByExercise: bestRepsMap(earnedBests),
       unit,
       runDistanceM: trophyTotals.data?.runDistanceM ?? 0,
       stepsTotal: sharesSteps ? (trophyTotals.data?.stepsTotal ?? 0) : null,
@@ -105,11 +111,11 @@ export function useMyLevel(): LevelSnapshot {
       reactionsReceived: trophyTotals.data?.reactionsReceived ?? 0,
     });
   }, [
-    totals.data,
+    earned,
     dates.data,
     coverage.data,
     today,
-    prs.data,
+    earnedBests,
     unit,
     activity.data,
     restDates,
@@ -121,17 +127,17 @@ export function useMyLevel(): LevelSnapshot {
   const xp = useMemo(
     () =>
       computeXp({
-        totalWorkouts: totals.data?.totalWorkouts ?? 0,
-        totalSets: totals.data?.totalSets ?? 0,
-        totalVolume: totals.data?.volume ?? 0,
+        totalWorkouts: earned?.totalWorkouts ?? 0,
+        totalSets: earned?.totalSets ?? 0,
+        totalVolume: earned?.volume ?? 0,
         totalActivities: activity.data?.totalActivities ?? 0,
         bestStreak: bestStreak(dates.data ?? [], restDates),
         friendCount,
         trophyTiers: totalTiersEarned(achievements),
-        strengthScore: strengthScore(bestE1rmMap(prs.data)),
+        strengthScore: strengthScore(bestE1rmMap(earnedBests)),
         unit,
       }),
-    [totals.data, activity.data, dates.data, restDates, friendCount, achievements, prs.data, unit],
+    [earned, activity.data, dates.data, restDates, friendCount, achievements, earnedBests, unit],
   );
 
   const level = levelProgress(xp.total);

@@ -17,6 +17,7 @@ import { useProfile } from '@/data/profile';
 import { authTitle, tabTitle } from '@/domain/tabs';
 import { persistOptions, queryClient, resumeRestoredWrites } from '@/lib/queryClient';
 import { startNetworkWatcher } from '@/lib/network';
+import { loadLogbookMode } from '@/lib/logbookMode';
 import { loadReminderSettings } from '@/lib/reminderNotifications';
 import {
   installNotificationHandler,
@@ -41,6 +42,7 @@ registerMutationDefaults(queryClient);
 installNotificationHandler();
 loadRestAlertSetting();
 loadReminderSettings();
+loadLogbookMode();
 
 // Dev builds only: a test run takes the phone out of Wi-Fi range of the dev
 // server. The app keeps working, and this warning would otherwise sit over
@@ -185,6 +187,8 @@ function AppStack() {
         />
         <Stack.Screen name="recent" options={{ headerShown: true, title: 'Recent workouts' }} />
         <Stack.Screen name="stats" options={{ headerShown: true, title: 'All stats' }} />
+        <Stack.Screen name="recap" options={{ headerShown: true, title: 'Monthly recap' }} />
+        <Stack.Screen name="import" options={{ headerShown: true, title: 'Import workouts' }} />
         <Stack.Screen name="coach" options={{ headerShown: true, title: 'Coach' }} />
         <Stack.Screen name="trophies" options={{ headerShown: true, title: 'Trophies and badges' }} />
         <Stack.Screen name="leaderboard" options={{ headerShown: true, title: 'Leaderboard' }} />
@@ -218,6 +222,10 @@ function AppStack() {
         <Stack.Screen
           name="share/run/[id]"
           options={{ headerShown: true, presentation: 'modal', title: 'Share run' }}
+        />
+        <Stack.Screen
+          name="share/recap/[month]"
+          options={{ headerShown: true, presentation: 'modal', title: 'Share recap' }}
         />
       </Stack.Protected>
     </Stack>

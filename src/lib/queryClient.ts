@@ -299,6 +299,10 @@ export const qk = {
   prs: ['stats', 'prs'] as const,
   workoutDates: ['stats', 'workout-dates'] as const,
   weeklyCoverage: (weekStart: string) => ['stats', 'coverage', weekStart] as const,
+  /** A month's workouts, sets and earlier bests, for its recap. Under 'stats', so a finished or edited workout, or a set changed, refreshes it. */
+  monthTraining: (month: string) => ['stats', 'month', month] as const,
+  /** A month's activities, for its recap. Under 'activities', so logging one refreshes it. */
+  monthActivities: (month: string) => ['activities', 'month', month] as const,
   planned: ['planned'] as const,
   friendships: ['friendships'] as const,
   referrals: ['referrals'] as const,
