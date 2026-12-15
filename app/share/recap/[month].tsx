@@ -29,6 +29,8 @@ function ShareRecapMonth({ month }: { month: string }) {
   );
 
   if (isLoading) return <LoadingView label="Loading your month…" />;
+  // Failed, or waiting for a signal with nothing saved on the phone.
+  if (!recap) return <EmptyState title="Couldn’t load your month" message="Check your connection and try again." />;
   if (!card) return <EmptyState title={`Nothing logged in ${monthName(month)}`} />;
 
   return <SharePreview renderCard={(ref) => <RecapShareCard card={card} ref={ref} />} />;

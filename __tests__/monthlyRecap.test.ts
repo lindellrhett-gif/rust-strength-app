@@ -512,8 +512,8 @@ describe('buildRecapCard', () => {
     const card = buildRecapCard({ recap, change: { workouts: 1, volume: 0.25 }, unit: 'lb' });
     expect(card.title).toBe('November');
     expect(card.subtitle).toBe('November 2026');
-    expect(card.volume).toBe('2,635');
-    expect(card.volumeLabel).toBe('lb lifted');
+    expect(card.hero).toBe('2,635');
+    expect(card.heroLabel).toBe('lb lifted');
     expect(card.comparison).toBe("That's about 2.6 horses");
     expect(card.changeLine).toBe('+25% volume · +1 workout vs October');
     expect(card.stats).toEqual([
@@ -528,7 +528,7 @@ describe('buildRecapCard', () => {
 
   it('shows the month in kilograms and kilometres', () => {
     const card = buildRecapCard({ recap, change: { workouts: null, volume: null }, unit: 'kg' });
-    expect(card.volumeLabel).toBe('kg lifted');
+    expect(card.heroLabel).toBe('kg lifted');
     expect(card.runLine).toBe('1 run · 8.0 km');
     expect(card.changeLine).toBeNull();
     expect(card.bestLift?.detail).toBe('Est. 1RM 126.7 kg');
@@ -548,6 +548,30 @@ describe('buildRecapCard', () => {
     expect(line({ workouts: 0, volume: -0.1 })).toBeNull();
     expect(line({ workouts: -2, volume: 0.3 })).toBe('+30% volume vs October');
     expect(line({ workouts: 2, volume: 0.004 })).toBe('+2 workouts vs October');
+  });
+
+  it('leads with the distance in a month of runs alone, or the time', () => {
+    const runs = buildMonthlyRecap(
+      input({
+        activities: [
+          { kind: 'run', performedAt: '2026-11-03T10:00:00Z', durationSeconds: 1800, distanceM: 8046.72 },
+          { kind: 'run', performedAt: '2026-11-05T10:00:00Z', durationSeconds: 1800, distanceM: 8046.72 },
+        ],
+      }),
+    );
+    const card = buildRecapCard({ recap: runs, change: { workouts: null, volume: null }, unit: 'lb' });
+    expect([card.hero, card.heroLabel]).toEqual(['10.0', 'miles run']);
+    expect(card.comparison).toBeNull();
+    expect(card.stats[0]).toEqual({ value: '2', label: 'runs' });
+    const km = buildRecapCard({ recap: runs, change: { workouts: null, volume: null }, unit: 'kg' });
+    expect([km.hero, km.heroLabel]).toEqual(['16.1', 'kilometres run']);
+
+    const yoga = buildMonthlyRecap(
+      input({ activities: [{ kind: 'yoga', performedAt: '2026-11-03T10:00:00Z', durationSeconds: 3600, distanceM: null }] }),
+    );
+    const calm = buildRecapCard({ recap: yoga, change: { workouts: null, volume: null }, unit: 'lb' });
+    expect([calm.hero, calm.heroLabel]).toEqual(['1h', 'training']);
+    expect(calm.stats[0]).toEqual({ value: '0', label: 'workouts' });
   });
 
   it('counts the records that don’t fit', () => {

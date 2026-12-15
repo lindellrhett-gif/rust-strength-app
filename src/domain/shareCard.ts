@@ -363,8 +363,9 @@ export interface RecapCard {
   title: string;
   /** "November 2026", top right. */
   subtitle: string;
-  volume: string;
-  volumeLabel: string;
+  /** The big number: volume, or for a month without lifting the distance run or the time. */
+  hero: string;
+  heroLabel: string;
   comparison: string | null;
   /** "+12% volume · +3 workouts vs October": what went up, or null when nothing did. */
   changeLine: string | null;
@@ -422,6 +423,20 @@ export function buildRecapCard(input: RecapCardInput): RecapCard {
   }
 
   const runUnit = runUnitFor(unit);
+  // A month of runs alone shouldn't lead with "0 lb lifted".
+  const hero =
+    recap.volume > 0
+      ? { hero: Math.round(recap.volume).toLocaleString('en-US'), heroLabel: `${unit} lifted` }
+      : recap.runDistanceM > 0
+        ? {
+            hero: toUnit(recap.runDistanceM, runUnit).toFixed(1),
+            heroLabel: `${runUnit === 'mi' ? 'miles' : 'kilometres'} run`,
+          }
+        : { hero: formatDurationShort(recap.trainingSeconds), heroLabel: 'training' };
+  const firstStat: CardStat =
+    recap.workouts === 0 && recap.runs > 0
+      ? { value: String(recap.runs), label: recap.runs === 1 ? 'run' : 'runs' }
+      : { value: String(recap.workouts), label: recap.workouts === 1 ? 'workout' : 'workouts' };
   const runLine =
     recap.runs > 0
       ? `${recap.runs} run${recap.runs === 1 ? '' : 's'}${
@@ -432,12 +447,11 @@ export function buildRecapCard(input: RecapCardInput): RecapCard {
   return {
     title: monthName(recap.month),
     subtitle: `${monthName(recap.month)} ${recap.month.slice(0, 4)}`,
-    volume: Math.round(recap.volume).toLocaleString('en-US'),
-    volumeLabel: `${unit} lifted`,
+    ...hero,
     comparison: volumeComparison(recap.volume, unit),
     changeLine: changes.length > 0 ? `${changes.join(' · ')} vs ${monthName(shiftMonth(recap.month, -1))}` : null,
     stats: [
-      { value: String(recap.workouts), label: recap.workouts === 1 ? 'workout' : 'workouts' },
+      firstStat,
       { value: formatDurationShort(recap.trainingSeconds), label: 'training' },
       { value: String(recap.daysTrained), label: recap.daysTrained === 1 ? 'day' : 'days' },
     ],

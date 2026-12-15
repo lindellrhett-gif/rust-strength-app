@@ -28,9 +28,9 @@ export function RecapShareCard({ card, ref }: { card: RecapCard; ref?: Ref<View>
       <View>
         <View style={styles.volumeRow}>
           <CardText style={styles.volume} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
-            {card.volume}
+            {card.hero}
           </CardText>
-          <CardText style={styles.volumeLabel}>{card.volumeLabel}</CardText>
+          <CardText style={styles.volumeLabel}>{card.heroLabel}</CardText>
         </View>
         {card.comparison ? <CardText style={styles.comparison}>{card.comparison}</CardText> : null}
         {card.changeLine ? (

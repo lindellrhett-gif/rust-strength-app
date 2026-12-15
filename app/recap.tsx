@@ -23,6 +23,7 @@ import {
   type MonthKey,
 } from '@/domain/monthlyRecap';
 import { formatDistance, runUnitFor } from '@/domain/running/units';
+import { buildRecapCard } from '@/domain/shareCard';
 import { MUSCLE_GROUPS } from '@/domain/stats';
 import { todayLocal } from '@/lib/dates';
 import { trimWeight } from '@/lib/format';
@@ -48,7 +49,7 @@ function RecapMonth({ month, thisMonth }: { month: MonthKey; thisMonth: MonthKey
   const router = useRouter();
   const profile = useProfile();
   const unit = profile.data?.unit ?? 'lb';
-  const { recap, change, isLoading, error, refetch } = useMonthlyRecap(month);
+  const { recap, change, isLoading, refetch } = useMonthlyRecap(month);
   const { months } = useRecapMonths();
   const pull = usePullToRefresh(refetch);
 
@@ -71,14 +72,14 @@ function RecapMonth({ month, thisMonth }: { month: MonthKey; thisMonth: MonthKey
 
   let body;
   if (!recap) {
-    body =
-      isLoading || !error ? (
-        <LoadingView />
-      ) : (
-        <View style={styles.empty}>
-          <Text style={text.bodyMuted}>Couldn’t load this month. Pull down to try again.</Text>
-        </View>
-      );
+    // Failed, or waiting for a signal with nothing saved on the phone.
+    body = isLoading ? (
+      <LoadingView />
+    ) : (
+      <View style={styles.empty}>
+        <Text style={text.bodyMuted}>Couldn’t load this month. Pull down to try again.</Text>
+      </View>
+    );
   } else if (recap.empty) {
     body = (
       <View style={styles.empty}>
@@ -92,18 +93,20 @@ function RecapMonth({ month, thisMonth }: { month: MonthKey; thisMonth: MonthKey
     );
   } else {
     const runUnit = runUnitFor(unit);
+    // The same big number as the card: volume, or for a month without lifting the distance or time.
+    const hero = buildRecapCard({ recap, change, unit });
     const muscles = MUSCLE_GROUPS.filter((g) => (recap.setsByMuscle[g] ?? 0) > 0)
       .sort((a, b) => (recap.setsByMuscle[b] ?? 0) - (recap.setsByMuscle[a] ?? 0))
       .slice(0, 3);
 
     body = (
       <>
-        <View style={styles.hero} accessible accessibilityLabel={`${recap.volume.toLocaleString()} ${unit} lifted`}>
+        <View style={styles.hero} accessible accessibilityLabel={`${hero.hero} ${hero.heroLabel}`}>
           <Text style={styles.heroValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
-            {recap.volume.toLocaleString()}
+            {hero.hero}
           </Text>
-          <Text style={text.bodyMuted}>{unit} lifted</Text>
-          {change.volume != null ? (
+          <Text style={text.bodyMuted}>{hero.heroLabel}</Text>
+          {change.volume != null && recap.volume > 0 ? (
             <Text style={styles.change}>
               {signedPercent(change.volume)} vs {before}
             </Text>
