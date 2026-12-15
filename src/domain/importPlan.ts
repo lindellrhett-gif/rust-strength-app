@@ -115,15 +115,20 @@ function planSet(raw: RawSet, choice: ExerciseChoice, bodyWeight: number | null,
     const assist = round2(Math.abs(w));
     if (bodyWeight == null || bodyWeight <= 0) return { skip: 'needsBodyweight' };
     if (assist >= bodyWeight) return { skip: 'badNumber' };
+    const load = assistedLoad(bodyWeight, assist);
+    if (load > max) return { skip: 'badNumber' };
     return {
-      set: { ...base, weight: assistedLoad(bodyWeight, assist), reps, is_bodyweight: true, added_weight: null, assist_weight: assist, duration_seconds: null },
+      set: { ...base, weight: load, reps, is_bodyweight: true, added_weight: null, assist_weight: assist, duration_seconds: null },
     };
   }
 
   if (choice.loadType === 'bodyweight') {
     const added = round2(w);
+    const load = bodyweightLoad(bodyWeight, added);
+    // Bodyweight plus the added load is what the server checks against the cap.
+    if (load > max) return { skip: 'badNumber' };
     return {
-      set: { ...base, weight: bodyweightLoad(bodyWeight, added), reps, is_bodyweight: true, added_weight: added, assist_weight: null, duration_seconds: null },
+      set: { ...base, weight: load, reps, is_bodyweight: true, added_weight: added, assist_weight: null, duration_seconds: null },
     };
   }
 

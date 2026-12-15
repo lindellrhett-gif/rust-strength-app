@@ -1,6 +1,6 @@
 import { CHUNK_SETS, CHUNK_WORKOUTS, chunkWorkouts, planImport, type ExerciseChoice } from '../src/domain/importPlan';
 import { exportCsv, exportFileName, exportRows, formatClock, type ExportSet, type ExportWorkout } from '../src/domain/workoutExport';
-import { parseCsv } from '../src/domain/csv';
+import { formulaEscape, formulaUnescape, parseCsv } from '../src/domain/csv';
 import { exerciseKey, parseWorkoutFile, type RawSet, type RawWorkout } from '../src/domain/workoutImport';
 
 const NOW = new Date('2026-12-15T20:00:00Z');
@@ -51,6 +51,12 @@ describe('sets stored as the app stores them', () => {
     ]).workouts[0].sets;
     expect(weighted).toMatchObject({ weight: 205, added_weight: 25, is_bodyweight: true, reps: 6 });
     expect(plain).toMatchObject({ weight: 180, added_weight: 0, is_bodyweight: true });
+  });
+
+  it('a bodyweight set over the weight cap once bodyweight is added is skipped', () => {
+    const p = plan([{ exerciseName: 'Pull Up', weight: 2100, reps: 1 }]);
+    expect(p.workouts).toHaveLength(0);
+    expect(p.skipped.badNumber).toBe(1);
   });
 
   it('without a bodyweight, only what was added counts', () => {
@@ -126,7 +132,8 @@ describe('the export', () => {
   const workouts: ExportWorkout[] = [
     { id: 'w2', started_at: '2026-12-03T07:30:00.000Z', ended_at: '2026-12-03T08:15:30.000Z', name: 'Pull, heavy', note: 'Grip gave out\n"next time" straps' },
     { id: 'w1', started_at: '2026-12-01T18:00:00.000Z', ended_at: '2026-12-01T19:05:00.000Z', name: null, note: null },
-    { id: 'w3', started_at: '2026-12-05T18:00:00.000Z', ended_at: null, name: 'Open', note: null },
+    // Text a spreadsheet would run as a formula.
+    { id: 'w3', started_at: '2026-12-05T18:00:00.000Z', ended_at: null, name: '=HYPERLINK("x")', note: "@home\n'-not a formula" },
   ];
   const base = { rpe: null, is_warmup: false, is_bodyweight: false, added_weight: null, assist_weight: null, duration_seconds: null };
   const sets: ExportSet[] = [
@@ -148,6 +155,17 @@ describe('the export', () => {
     ]);
     expect(rows[1][3]).toBe('1:05:00');
     expect(rows[1].slice(7, 12)).toEqual(['95', 'lb', '10', '', 'yes']);
+  });
+
+  it('keeps a spreadsheet from running text as a formula', () => {
+    const rows = exportRows(workouts, sets, 'lb');
+    const dip = rows.find((r) => r[4] === 'Dip')!;
+    expect(dip[2]).toBe(`'=HYPERLINK("x")`);
+    expect(dip[16]).toBe("'@home\n'-not a formula");
+    for (const text of ['=1+1', '+x', '-x', '@x', "'=x", "''+x", "it's", "'plain"]) {
+      expect(formulaUnescape(formulaEscape(text))).toBe(text);
+    }
+    expect(formulaEscape("'plain")).toBe("'plain");
   });
 
   it('names the file by the day', () => {

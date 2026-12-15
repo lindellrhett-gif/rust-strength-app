@@ -106,6 +106,23 @@ export function csvField(value: string | number | boolean | null | undefined, de
   return s;
 }
 
+/**
+ * Text a spreadsheet would run as a formula ("=HYPERLINK(...)", "+1", "-x",
+ * "@x") gets a leading apostrophe, which spreadsheets show as plain text.
+ * Text that already starts with apostrophes before one of those gets one
+ * more, so `formulaUnescape` gives back exactly what went in.
+ */
+export function formulaEscape(text: string): string {
+  return /^'*[=+\-@]/.test(text) ? `'${text}` : text;
+}
+
+/** Undoes `formulaEscape`: one apostrophe off text it would have escaped. */
+export function formulaUnescape(text: string): string;
+export function formulaUnescape(text: string | undefined): string | undefined;
+export function formulaUnescape(text: string | undefined): string | undefined {
+  return text != null && /^'+[=+\-@]/.test(text) ? text.slice(1) : text;
+}
+
 /** Rows as CSV text, with Windows line endings, which every spreadsheet reads. */
 export function toCsv(rows: readonly (readonly (string | number | boolean | null | undefined)[])[], delimiter: Delimiter = ','): string {
   return rows.map((r) => r.map((v) => csvField(v, delimiter)).join(delimiter)).join('\r\n') + '\r\n';

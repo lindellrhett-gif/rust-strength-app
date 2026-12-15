@@ -3,6 +3,18 @@ import { join } from 'node:path';
 
 import { ALIASES, canonical, createMatcher, type CatalogExercise } from '../src/domain/exerciseMatch';
 
+/** Migration 0002's backfill of the seed library's equipment from its names. */
+function equipmentFromName(name: string): string {
+  const has = (...parts: string[]) => parts.some((p) => name.toLowerCase().includes(p));
+  if (has('push-up', 'pull-up', 'dip', 'plank', 'hanging leg raise', 'ab wheel')) return 'bodyweight';
+  if (has('cable', 'pushdown', 'pulldown', 'face pull', 'crossover')) return 'cable';
+  if (has('machine', 'leg press', 'hack squat', 'leg extension', 'leg curl', 'pec deck', 'chest-supported', 'glute kickback', 'calf raise', 'preacher')) {
+    return 'machine';
+  }
+  if (has('dumbbell')) return 'dumbbell';
+  return 'barbell';
+}
+
 /** The exercise library as the migrations and seed make it. */
 function libraryFromMigrations(): CatalogExercise[] {
   const dir = join(__dirname, '..', 'supabase', 'migrations');
@@ -14,13 +26,14 @@ function libraryFromMigrations(): CatalogExercise[] {
     for (const block of sql.split(/insert into exercises/i).slice(1)) {
       const values = block.split(/on conflict/i)[0];
       for (const m of values.matchAll(row)) {
-        const [, name, group, , load] = m;
+        const [, name, group, equipment, load] = m;
         const existing = byName.get(name.toLowerCase());
         byName.set(name.toLowerCase(), {
           id: `lib:${name}`,
           name,
           muscle_group: group,
           load_type: load ?? existing?.load_type ?? 'weighted',
+          equipment: (load ? equipment : undefined) ?? existing?.equipment ?? equipmentFromName(name),
         });
       }
     }
@@ -139,6 +152,21 @@ describe('Strong and Hevy names', () => {
     // (Front)" has the words of the Front Squat, so it is that.
     expect(matcher.match('Squat (Pause)').quality).toBe('likely');
     expect(matched('Squat (Front)')).toBe('Front Squat');
+  });
+
+  it('is sure without the bracket only when the bracket is that exercise’s equipment', () => {
+    const lib: CatalogExercise[] = [
+      { id: 'raise', name: 'Lateral Raise', muscle_group: 'shoulders', equipment: 'dumbbell', load_type: 'weighted' },
+      { id: 'pullup', name: 'Pull-Up', muscle_group: 'back', equipment: 'bodyweight', load_type: 'bodyweight' },
+      { id: 'mine', name: 'Zercher Carry', muscle_group: 'core', equipment: null },
+    ];
+    const m = createMatcher(lib);
+    expect(m.match('Lateral Raise (Dumbbell)')).toEqual({ exerciseId: 'raise', quality: 'exact' });
+    expect(m.match('Lateral Raise (Cable)')).toEqual({ exerciseId: 'raise', quality: 'likely' });
+    expect(m.match('Lateral Raise (Machine)')).toEqual({ exerciseId: 'raise', quality: 'likely' });
+    expect(m.match('Pull Up (Weighted)')).toEqual({ exerciseId: 'pullup', quality: 'exact' });
+    expect(m.match('Pull Up (Band)')).toEqual({ exerciseId: 'pullup', quality: 'likely' });
+    expect(m.match('Zercher Carry (Barbell)')).toEqual({ exerciseId: 'mine', quality: 'exact' });
   });
 
   it('finds the person’s own exercises too', () => {

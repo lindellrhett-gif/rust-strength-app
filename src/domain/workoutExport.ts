@@ -11,7 +11,7 @@
  * for people reading it; the start and end are what count.
  */
 
-import { toCsv } from './csv';
+import { formulaEscape, toCsv } from './csv';
 import type { WeightUnit } from './workoutImport';
 
 export const EXPORT_HEADER = [
@@ -87,9 +87,9 @@ export function exportRows(workouts: readonly ExportWorkout[], sets: readonly Ex
       rows.push([
         new Date(w.started_at).toISOString(),
         w.ended_at ? new Date(w.ended_at).toISOString() : '',
-        w.name ?? '',
+        formulaEscape(w.name ?? ''),
         seconds == null ? '' : formatClock(seconds),
-        s.exercise_name,
+        formulaEscape(s.exercise_name),
         String(i + 1),
         new Date(s.performed_at).toISOString(),
         num(s.weight),
@@ -101,7 +101,7 @@ export function exportRows(workouts: readonly ExportWorkout[], sets: readonly Ex
         s.is_bodyweight ? 'yes' : 'no',
         num(s.added_weight),
         num(s.assist_weight),
-        w.note ?? '',
+        formulaEscape(w.note ?? ''),
       ]);
     });
   }

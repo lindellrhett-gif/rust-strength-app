@@ -33,7 +33,7 @@
  * A date without a time zone is the phone's local time, as the apps wrote it.
  */
 
-import { detectDelimiter, parseCsv, stripBom } from './csv';
+import { detectDelimiter, formulaUnescape, parseCsv, stripBom } from './csv';
 
 export type ImportSource = 'strong' | 'hevy' | 'rust_strength';
 export type WeightUnit = 'lb' | 'kg';
@@ -442,13 +442,14 @@ function readRows(source: ImportSource, header: readonly string[], body: readonl
       start: parseDateTime(at(r, c.start)),
       end: parseDateTime(at(r, c.end)),
       durationSeconds: null,
-      workoutName: clip(at(r, c.name), MAX_NAME),
-      workoutNote: clip(at(r, c.notes), MAX_NOTE),
+      // Our export guards text against spreadsheet formulas (formulaEscape).
+      workoutName: clip(formulaUnescape(at(r, c.name)), MAX_NAME),
+      workoutNote: clip(formulaUnescape(at(r, c.notes)), MAX_NOTE),
       exerciseNote: null,
       unit: unitWord(at(r, c.unit)),
       order: parseNumber(at(r, c.setOrder)),
       set: {
-        exerciseName: (at(r, c.exercise) ?? '').trim().slice(0, MAX_EXERCISE_NAME).trim(),
+        exerciseName: formulaUnescape(at(r, c.exercise) ?? '').trim().slice(0, MAX_EXERCISE_NAME).trim(),
         weight: parseNumber(at(r, weight?.index)),
         reps: parseNumber(at(r, reps)),
         seconds: parseNumber(at(r, c.seconds)),

@@ -14,7 +14,8 @@
  *      (Dumbbell)" is the Dumbbell Bench Press, "Bent Over Row (Barbell)" the
  *      Bent-Over Barbell Row;
  *   4. the same words without the equipment: "Lateral Raise (Dumbbell)" is
- *      the Lateral Raise, "Pull Up (Weighted)" the Pull-Up;
+ *      the Lateral Raise, "Pull Up (Weighted)" the Pull-Up. Only a likely
+ *      match when the bracket names other equipment than the exercise's;
  *   5. the name before a dash: "Seated Cable Row - V Grip" is the Seated
  *      Cable Row.
  *
@@ -33,6 +34,8 @@ export interface CatalogExercise {
   name: string;
   muscle_group: string;
   load_type?: string | null;
+  /** The library's equipment_kind, when it has one. */
+  equipment?: string | null;
 }
 
 export type MatchQuality = 'exact' | 'likely' | 'none';
@@ -266,6 +269,33 @@ function splitEquipment(name: string): { base: string; equipment: string | null 
   return m ? { base: m[1], equipment: m[2] } : { base: name, equipment: null };
 }
 
+/** Bracket words that name each of the library's kinds of equipment. */
+const EQUIPMENT_WORDS: Record<string, readonly string[]> = {
+  barbell: ['barbell', 'ez', 'bar', 'trap', 'hex', 'smith', 'straight'],
+  dumbbell: ['dumbbell'],
+  machine: ['machine', 'smith', 'plate'],
+  cable: ['cable', 'rope'],
+  kettlebell: ['kettlebell'],
+  bands: ['band', 'bands', 'resistance'],
+  bodyweight: ['bodyweight', 'weighted'],
+};
+
+/**
+ * Whether a bracket that was dropped to find `e` agrees with it: "Lateral
+ * Raise (Dumbbell)" is the Lateral Raise if that is a dumbbell exercise, but
+ * only a likely match if it is a cable one. "(Weighted)" and "(Bodyweight)"
+ * fit any bodyweight-type exercise. With no equipment on record, there is
+ * nothing to disagree with.
+ */
+function bracketFits(e: CatalogExercise, bracket: string): boolean {
+  if (!e.equipment) return true;
+  const words = canonical(bracket).split(' ').filter(Boolean);
+  if (words.length === 0) return true;
+  if (words.some((w) => EQUIPMENT_WORDS[e.equipment!]?.includes(w))) return true;
+  const bodyweightType = e.load_type === 'bodyweight' || e.load_type === 'assisted' || e.load_type === 'timed';
+  return bodyweightType && words.some((w) => w === 'weighted' || w === 'bodyweight');
+}
+
 export interface Matcher {
   match(importedName: string): ExerciseMatch;
 }
@@ -312,7 +342,7 @@ export function createMatcher(catalog: readonly CatalogExercise[]): Matcher {
         const onlyEquipment = canonical(equipment).split(' ').every((w) => EQUIPMENT.has(w) || w === '');
         if (onlyEquipment && !/assist/i.test(equipment)) {
           const plain = tryName(base);
-          if (plain) return { exerciseId: plain.id, quality: 'exact' };
+          if (plain) return { exerciseId: plain.id, quality: bracketFits(plain, equipment) ? 'exact' : 'likely' };
         }
       }
 
