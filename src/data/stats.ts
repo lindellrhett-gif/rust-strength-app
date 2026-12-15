@@ -14,6 +14,11 @@ export interface AllTimeTotals {
   totalWorkouts: number;
   /** Total time spent training, across all finished workouts. */
   totalSeconds: number;
+  /**
+   * The same, without imported workouts: what XP, level and trophies count
+   * (migration 0062). Equal to the totals on a server without it.
+   */
+  earned: Omit<AllTimeTotals, 'earned'>;
 }
 
 export function useAllTimeTotals() {
@@ -28,12 +33,22 @@ export function useAllTimeTotals() {
         .eq('user_id', userId!)
         .maybeSingle();
       if (error) throw error;
-      return {
+      const all = {
         volume: data?.volume ?? 0,
         totalReps: data?.total_reps ?? 0,
         totalSets: data?.total_sets ?? 0,
         totalWorkouts: data?.total_workouts ?? 0,
         totalSeconds: data?.total_seconds ?? 0,
+      };
+      return {
+        ...all,
+        earned: {
+          volume: data?.earned_volume ?? all.volume,
+          totalReps: data?.earned_reps ?? all.totalReps,
+          totalSets: data?.earned_sets ?? all.totalSets,
+          totalWorkouts: data?.earned_workouts ?? all.totalWorkouts,
+          totalSeconds: data?.earned_seconds ?? all.totalSeconds,
+        },
       };
     },
   });
@@ -46,6 +61,12 @@ export interface ExercisePR {
   bestE1rm: number;
   bestWeight: number;
   bestReps: number;
+  /**
+   * Bests from workouts logged in the app, leaving imports out: what XP and
+   * trophies count (migration 0062). Null for an exercise done only in
+   * imported workouts; the plain bests on a server without 0062.
+   */
+  earned: { bestE1rm: number; bestWeight: number; bestReps: number } | null;
 }
 
 export function useExercisePRs() {
@@ -66,12 +87,27 @@ export function useExercisePRs() {
           bestE1rm: r.best_e1rm ?? 0,
           bestWeight: r.best_weight ?? 0,
           bestReps: r.best_reps ?? 0,
+          earned:
+            r.earned_best_e1rm === undefined
+              ? { bestE1rm: r.best_e1rm ?? 0, bestWeight: r.best_weight ?? 0, bestReps: r.best_reps ?? 0 }
+              : r.earned_best_e1rm == null && r.earned_best_weight == null
+                ? null
+                : {
+                    bestE1rm: r.earned_best_e1rm ?? 0,
+                    bestWeight: r.earned_best_weight ?? 0,
+                    bestReps: r.earned_best_reps ?? 0,
+                  },
         }));
     },
   });
 }
 
-/** Local calendar dates on which a workout was completed — feeds streak math. */
+/**
+ * Local calendar dates on which a workout was completed — feeds streak math.
+ * Imported workouts don't count (migration 0062): a streak is kept in the
+ * app. All columns are asked for, so this still works on a server that has
+ * no import_source yet.
+ */
 export function useWorkoutDates() {
   const { userId } = useAuth();
   return useQuery({
@@ -80,10 +116,10 @@ export function useWorkoutDates() {
     queryFn: async (): Promise<string[]> => {
       const { data, error } = await supabase
         .from('workouts')
-        .select('started_at, ended_at')
+        .select('*')
         .not('ended_at', 'is', null);
       if (error) throw error;
-      return (data ?? []).map((w) => toLocalDateString(w.started_at));
+      return (data ?? []).filter((w) => !w.import_source).map((w) => toLocalDateString(w.started_at));
     },
   });
 }
@@ -142,6 +178,16 @@ export function useWeeklyCoverage(weekStartDate: string) {
 
 
 /** Best weight per exercise, keyed by lowercased name — feeds lift trophies. */
+/**
+ * The bests that earn XP and trophies: imported workouts left out, and an
+ * exercise done only in them dropped.
+ */
+export function earnedPRs(prs: ExercisePR[] | undefined): ExercisePR[] | undefined {
+  return prs
+    ?.filter((pr) => pr.earned != null)
+    .map((pr) => ({ ...pr, bestE1rm: pr.earned!.bestE1rm, bestWeight: pr.earned!.bestWeight, bestReps: pr.earned!.bestReps }));
+}
+
 export function bestWeightMap(prs: ExercisePR[] | undefined): Record<string, number> {
   const out: Record<string, number> = {};
   for (const pr of prs ?? []) {
