@@ -1,4 +1,5 @@
 import {
+  NO_CHANGE,
   RECAP_PROMPT_DAYS,
   adjacentMonths,
   buildMonthlyRecap,
@@ -435,14 +436,18 @@ describe('compareMonths', () => {
   );
 
   it('gives the change in workouts and volume', () => {
-    expect(compareMonths(nov, oct)).toEqual({ workouts: 1, volume: 0.1 });
-    expect(compareMonths(oct, nov)).toEqual({ workouts: -1, volume: expect.closeTo(-0.0909, 3) });
+    expect(compareMonths(nov, oct)).toEqual({ workouts: 1, volume: 0.1, volumeWithoutBodyweight: 0.1 });
+    expect(compareMonths(oct, nov)).toEqual({
+      workouts: -1,
+      volume: expect.closeTo(-0.0909, 3),
+      volumeWithoutBodyweight: expect.closeTo(-0.0909, 3),
+    });
   });
 
   it('compares nothing with an empty month before', () => {
     const empty = buildMonthlyRecap(input({ month: '2026-10' }));
-    expect(compareMonths(nov, empty)).toEqual({ workouts: null, volume: null });
-    expect(compareMonths(nov, null)).toEqual({ workouts: null, volume: null });
+    expect(compareMonths(nov, empty)).toEqual(NO_CHANGE);
+    expect(compareMonths(nov, null)).toEqual(NO_CHANGE);
   });
 
   it('gives no volume change without volume before', () => {
@@ -450,7 +455,15 @@ describe('compareMonths', () => {
     const plankOnly = buildMonthlyRecap(
       input({ month: '2026-10', workouts: [bwW], sets: [set(bwW, { weight: 0, reps: 1, e1rm: 0, durationSeconds: 30 })] }),
     );
-    expect(compareMonths(nov, plankOnly)).toEqual({ workouts: 1, volume: null });
+    expect(compareMonths(nov, plankOnly)).toEqual({ workouts: 1, volume: null, volumeWithoutBodyweight: null });
+  });
+
+  it('compares volume without bodyweight lifts on its own', () => {
+    const pw = workout('2026-10-10T17:00:00Z');
+    const pullupsOnly = buildMonthlyRecap(
+      input({ month: '2026-10', workouts: [pw], sets: [set(pw, { weight: 180, reps: 10, revealsBodyweight: true })] }),
+    );
+    expect(compareMonths(nov, pullupsOnly)).toEqual({ workouts: 1, volume: expect.closeTo(-0.389, 2), volumeWithoutBodyweight: null });
   });
 
   it('writes the changes', () => {
@@ -509,7 +522,7 @@ describe('buildRecapCard', () => {
   );
 
   it('shows the month in pounds and miles', () => {
-    const card = buildRecapCard({ recap, change: { workouts: 1, volume: 0.25 }, unit: 'lb' });
+    const card = buildRecapCard({ recap, change: { workouts: 1, volume: 0.25, volumeWithoutBodyweight: 0.25 }, unit: 'lb' });
     expect(card.title).toBe('November');
     expect(card.subtitle).toBe('November 2026');
     // The pull-ups' 1,520 lb is the person's bodyweight times their reps: left off.
@@ -530,7 +543,7 @@ describe('buildRecapCard', () => {
   });
 
   it('shows the month in kilograms and kilometres', () => {
-    const card = buildRecapCard({ recap, change: { workouts: null, volume: null }, unit: 'kg' });
+    const card = buildRecapCard({ recap, change: { workouts: null, volume: null, volumeWithoutBodyweight: null }, unit: 'kg' });
     expect(card.heroLabel).toBe('kg lifted');
     expect(card.runLine).toBe('1 run · 8.0 km');
     expect(card.changeLine).toBeNull();
@@ -538,7 +551,7 @@ describe('buildRecapCard', () => {
   });
 
   it('never shows a bodyweight lift’s weight', () => {
-    const card = buildRecapCard({ recap, change: { workouts: 0, volume: -0.1 }, unit: 'lb' });
+    const card = buildRecapCard({ recap, change: { workouts: 0, volume: -0.1, volumeWithoutBodyweight: -0.1 }, unit: 'lb' });
     const pullup = card.records.find((r) => r.name === 'Pull-up');
     expect(pullup).toEqual({ name: 'Pull-up', value: 'BW', detail: 'Bodyweight, new best' });
     expect(JSON.stringify(card)).not.toContain('190');
@@ -546,11 +559,18 @@ describe('buildRecapCard', () => {
   });
 
   it('says only what went up', () => {
-    const line = (change: { workouts: number | null; volume: number | null }) =>
-      buildRecapCard({ recap, change, unit: 'lb' }).changeLine;
-    expect(line({ workouts: 0, volume: -0.1 })).toBeNull();
-    expect(line({ workouts: -2, volume: 0.3 })).toBe('+30% volume vs October');
-    expect(line({ workouts: 2, volume: 0.004 })).toBe('+2 workouts vs October');
+    const line = (workouts: number | null, volume: number | null) =>
+      buildRecapCard({ recap, change: { workouts, volume, volumeWithoutBodyweight: volume }, unit: 'lb' }).changeLine;
+    expect(line(0, -0.1)).toBeNull();
+    expect(line(-2, 0.3)).toBe('+30% volume vs October');
+    expect(line(2, 0.004)).toBe('+2 workouts vs October');
+    // The card's volume change leaves bodyweight lifts out, like its volume.
+    const bodyweightOnly = buildRecapCard({
+      recap,
+      change: { workouts: 1, volume: 0.4, volumeWithoutBodyweight: null },
+      unit: 'lb',
+    });
+    expect(bodyweightOnly.changeLine).toBe('+1 workout vs October');
   });
 
   it('leads with the distance in a month of runs alone, or the time', () => {
@@ -562,17 +582,17 @@ describe('buildRecapCard', () => {
         ],
       }),
     );
-    const card = buildRecapCard({ recap: runs, change: { workouts: null, volume: null }, unit: 'lb' });
+    const card = buildRecapCard({ recap: runs, change: { workouts: null, volume: null, volumeWithoutBodyweight: null }, unit: 'lb' });
     expect([card.hero, card.heroLabel]).toEqual(['10.0', 'miles run']);
     expect(card.comparison).toBeNull();
     expect(card.stats[0]).toEqual({ value: '2', label: 'runs' });
-    const km = buildRecapCard({ recap: runs, change: { workouts: null, volume: null }, unit: 'kg' });
+    const km = buildRecapCard({ recap: runs, change: { workouts: null, volume: null, volumeWithoutBodyweight: null }, unit: 'kg' });
     expect([km.hero, km.heroLabel]).toEqual(['16.1', 'kilometres run']);
 
     const yoga = buildMonthlyRecap(
       input({ activities: [{ kind: 'yoga', performedAt: '2026-11-03T10:00:00Z', durationSeconds: 3600, distanceM: null }] }),
     );
-    const calm = buildRecapCard({ recap: yoga, change: { workouts: null, volume: null }, unit: 'lb' });
+    const calm = buildRecapCard({ recap: yoga, change: { workouts: null, volume: null, volumeWithoutBodyweight: null }, unit: 'lb' });
     expect([calm.hero, calm.heroLabel]).toEqual(['1h', 'training']);
     expect(calm.stats[0]).toEqual({ value: '0', label: 'workouts' });
   });
@@ -585,14 +605,14 @@ describe('buildRecapCard', () => {
         sets: [set(w, { exerciseId: 'pullup', exerciseName: 'Pull-up', weight: 180, reps: 10, e1rm: 240, revealsBodyweight: true })],
       }),
     );
-    const card = buildRecapCard({ recap: pullups, change: { workouts: null, volume: null }, unit: 'lb' });
+    const card = buildRecapCard({ recap: pullups, change: { workouts: null, volume: null, volumeWithoutBodyweight: null }, unit: 'lb' });
     expect([card.hero, card.heroLabel]).toEqual(['45m', 'training']);
     expect(card.comparison).toBeNull();
     expect(JSON.stringify(card)).not.toContain('1,800');
   });
 
   it('counts the records that don’t fit', () => {
-    const card = buildRecapCard({ recap, change: { workouts: null, volume: null }, unit: 'lb', maxRecords: 1 });
+    const card = buildRecapCard({ recap, change: { workouts: null, volume: null, volumeWithoutBodyweight: null }, unit: 'lb', maxRecords: 1 });
     expect(card.records).toHaveLength(1);
     expect(card.moreRecords).toBe(1);
   });
@@ -607,7 +627,7 @@ describe('buildRecapCard', () => {
         ],
       }),
     );
-    const card = buildRecapCard({ recap: many, change: { workouts: null, volume: null }, unit: 'lb' });
+    const card = buildRecapCard({ recap: many, change: { workouts: null, volume: null, volumeWithoutBodyweight: null }, unit: 'lb' });
     expect(card.muscles).toEqual({ chest: 7, calves: 1 });
   });
 });

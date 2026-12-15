@@ -408,8 +408,10 @@ export function buildRecapCard(input: RecapCardInput): RecapCard {
 
   // Only what went up: the card is for showing off, and the screen has the rest.
   const changes: string[] = [];
-  if (change.volume != null && Math.round(change.volume * 100) > 0) {
-    changes.push(`${signedPercent(change.volume)} volume`);
+  // Volume as the card shows it, without bodyweight lifts.
+  const volumeChange = change.volumeWithoutBodyweight;
+  if (volumeChange != null && Math.round(volumeChange * 100) > 0) {
+    changes.push(`${signedPercent(volumeChange)} volume`);
   }
   if (change.workouts != null && change.workouts > 0) {
     changes.push(`${signedCount(change.workouts)} workout${change.workouts === 1 ? '' : 's'}`);

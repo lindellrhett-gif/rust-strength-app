@@ -9,6 +9,7 @@ import {
   compareMonths,
   monthBounds,
   monthsWithData,
+  NO_CHANGE,
   recapPromptHiddenKey,
   shiftMonth,
   type MonthChange,
@@ -232,7 +233,7 @@ export function useMonthlyRecap(month: MonthKey): MonthlyRecapResult {
   // December would read as a collapse.
   const inProgress = month >= todayLocal().slice(0, 7);
   const change = useMemo(
-    () => (recap && !inProgress ? compareMonths(recap, previous) : { workouts: null, volume: null }),
+    () => (recap && !inProgress ? compareMonths(recap, previous) : NO_CHANGE),
     [recap, previous, inProgress],
   );
 

@@ -372,7 +372,12 @@ export interface MonthChange {
   workouts: number | null;
   /** Volume up or down as a fraction of the month before; null with nothing to compare. */
   volume: number | null;
+  /** The same for volume without bodyweight lifts, which is what the card shows. */
+  volumeWithoutBodyweight: number | null;
 }
+
+/** Nothing to compare. */
+export const NO_CHANGE: MonthChange = { workouts: null, volume: null, volumeWithoutBodyweight: null };
 
 /**
  * The two headline changes. A month before with no workouts gives nothing to
@@ -380,10 +385,12 @@ export interface MonthChange {
  * gives no volume change.
  */
 export function compareMonths(current: MonthlyRecap, previous: MonthlyRecap | null): MonthChange {
-  if (!previous || previous.workouts === 0) return { workouts: null, volume: null };
+  if (!previous || previous.workouts === 0) return NO_CHANGE;
+  const fraction = (now: number, before: number) => (before > 0 ? (now - before) / before : null);
   return {
     workouts: current.workouts - previous.workouts,
-    volume: previous.volume > 0 ? (current.volume - previous.volume) / previous.volume : null,
+    volume: fraction(current.volume, previous.volume),
+    volumeWithoutBodyweight: fraction(current.volumeWithoutBodyweight, previous.volumeWithoutBodyweight),
   };
 }
 
