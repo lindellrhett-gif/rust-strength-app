@@ -162,7 +162,14 @@ minutes of the last one reads the cached summary for about 0.2¢ instead of
 3¢. Trimming the summary would save more. Migration 0054 (December 5, 2026)
 adds every set of the two newest workouts: about 200 tokens for a typical
 account (Rhett's 24 sets), at most about 1,500 at the 60-set cap, so
-about 0.1¢ more a message at typical size. The first estimate was about $0.025 a chat message with caching. A typical user (about 55 calls a
+about 0.1¢ more a message at typical size. Since app 1.4.1 (December 2026,
+`coach` function only, no migration), a chat message sent mid-workout also
+carries that workout's sets so far (the newest 60 at most), in its own
+block after the cached summary, so the summary still reads from the cache
+(unless a set just set a new best ever, which changes the trends): about 300
+tokens (0.1¢) for a typical session, never cached. Notes and
+check-ins don't get it. A workout left open more than 12 hours, or with
+nothing logged for 3, isn't sent. The first estimate was about $0.025 a chat message with caching. A typical user (about 55 calls a
 month) costs about $1.40. At the 150-message cap the most a user can cost is
 about $3.75 plus notes and check-ins. That assumes typical answers. The worst
 case, with the December 2 caps, is about $0.20 a chat message (a 2,000-token

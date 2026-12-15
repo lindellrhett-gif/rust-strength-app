@@ -14,7 +14,9 @@
  *    made again. A call the AI fails to answer is deleted again, so it
  *    doesn't use up the cap.
  * 4. Claude answers from a text summary of the last 8 weeks
- *    (rpc_coach_context). The summary is cached for the chat only.
+ *    (rpc_coach_context), and for a chat message the sets so far of a
+ *    workout they're in the middle of, in a block after it. The summary is
+ *    cached for the chat only.
  * 5. The answer is checked in code (checkReply): a calorie number or
  *    weight-loss target in teen mode, a dose, or a very low calorie target
  *    gets one more try, then a safe answer. Teen mode applies if the profile
@@ -51,9 +53,15 @@ import {
   COACH_SYSTEM,
   type CoachContext,
   type CoachTraining,
+  currentWorkout,
+  CURRENT_WORKOUT_MAX_HOURS,
+  CURRENT_WORKOUT_MAX_SETS,
+  type CurrentSetRow,
+  type CurrentWorkout,
   CUT_SHORT_NOTE,
   estimateCostUsd,
   formatContext,
+  formatCurrentWorkout,
   goalConsentCovers,
   HISTORY_MESSAGES,
   historyMessages,
@@ -203,6 +211,44 @@ Deno.serve(async (req) => {
       ? Promise.resolve()
       : admin.from('coach_usage').update({ workout_id: null, week_start: null }).eq('id', usageId);
 
+  // For a chat message, the workout they're in the middle of, read as them:
+  // the summary holds finished workouts only, and the coach is a tap away
+  // during one. Optional: a failed read leaves it out.
+  const readCurrent = async (): Promise<CurrentWorkout | null> => {
+    if (request.kind !== 'chat') return null;
+    const since = new Date(Date.now() - CURRENT_WORKOUT_MAX_HOURS * 3_600_000).toISOString();
+    // Filtered to their own rows as well as by row-level security, which may
+    // let friends' rows through.
+    const { data: open, error: openError } = await asUser
+      .from('workouts')
+      .select('id, name, started_at')
+      .eq('user_id', userId)
+      .is('ended_at', null)
+      .gte('started_at', since)
+      .order('started_at', { ascending: false })
+      .limit(1)
+      .maybeSingle<{ id: string; name: string | null; started_at: string }>();
+    if (openError) console.error('coach: open workout not read', openError.code, openError.message);
+    if (!open) return null;
+    // The newest sets, so a long workout shows what was just done.
+    const { data: sets, error: setsError, count } = await asUser
+      .from('sets')
+      .select(
+        'weight, reps, rpe, is_warmup, is_bodyweight, duration_seconds, added_weight, assist_weight, performed_at, exercise:exercises(name)',
+        { count: 'exact' },
+      )
+      .eq('workout_id', open.id)
+      .eq('user_id', userId)
+      .order('performed_at', { ascending: false })
+      .order('id', { ascending: false })
+      .limit(CURRENT_WORKOUT_MAX_SETS);
+    if (setsError) {
+      console.error('coach: open workout sets not read', setsError.code, setsError.message);
+      return null;
+    }
+    return currentWorkout(open, (sets ?? []) as unknown as CurrentSetRow[], count);
+  };
+
   // --- The summary of their training, read as them. -------------------------
   // With it, the first-run answers (migration 0060), read from the profile.
   // Sent only if they let the coach read them, under the consent this call
@@ -222,6 +268,12 @@ Deno.serve(async (req) => {
       .eq('user_id', userId)
       .maybeSingle<CoachTraining & { coach_goal_consented_at: string | null; coach_consented_at: string | null }>(),
   ]);
+  // Read after the summary: a workout finished in between is then left out
+  // of the in-progress block rather than shown twice (it may be in neither).
+  const current = await readCurrent().catch((e) => {
+    console.error('coach: open workout not read', e instanceof Error ? e.message : String(e));
+    return null;
+  });
   // 42703: no such column, before 0060 is applied. Anything else is worth a log line.
   if (trainingError && trainingError.code !== '42703') {
     console.error('coach: training answers not read', trainingError.code, trainingError.message);
@@ -286,6 +338,9 @@ Deno.serve(async (req) => {
     request.kind === 'chat'
       ? { type: 'text', text: summary, cache_control: { type: 'ephemeral' } }
       : { type: 'text', text: summary };
+  // After the cached summary, so a new set or another minute doesn't undo the
+  // cache (a set that's a new best ever still changes the summary's trends).
+  const currentBlock = current ? [{ type: 'text', text: formatCurrentWorkout(current, context.unit) }] : [];
 
   /** One answer from Claude; `retry` says which check the last one failed. */
   const ask = async (retry?: string) => {
@@ -311,6 +366,7 @@ Deno.serve(async (req) => {
       system: [
         { type: 'text', text: COACH_SYSTEM },
         summaryBlock,
+        ...currentBlock,
         ...(retry ? [{ type: 'text', text: retry }] : []),
       ],
       messages,
