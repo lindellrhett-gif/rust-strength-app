@@ -1322,9 +1322,9 @@ export type Database = {
           is_e1rm_pr: boolean;
         }[];
       };
-      /** Migration 0063: each exercise's bests from workouts started before a time. */
+      /** Migration 0063: each exercise's bests from workouts started before a time (imported ones up to another). */
       rpc_bests_before: {
-        Args: { p_before: string; p_exercise_ids: string[] };
+        Args: { p_before: string; p_exercise_ids: string[]; p_imported_before?: string | null };
         Returns: { exercise_id: string; best_weight: number | null; best_e1rm: number | null }[];
       };
       rpc_search_foods: {

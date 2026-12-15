@@ -132,6 +132,8 @@ async function fetchMonthTraining(month: MonthKey): Promise<MonthTraining> {
     const bests = await supabase.rpc('rpc_bests_before', {
       p_before: from.toISOString(),
       p_exercise_ids: exerciseIds,
+      // An imported session dated inside the month counts against it too.
+      p_imported_before: to.toISOString(),
     });
     if (isMissingFunction(bests.error)) priorBests = null;
     else if (bests.error) throw bests.error;
@@ -205,8 +207,9 @@ function recapOf(
 
 export interface MonthlyRecapResult {
   recap: MonthlyRecap | null;
-  /** Against the month before; nothing to compare until that month has loaded. */
+  /** Against the month before; nothing to compare if that month couldn't be read. */
   change: MonthChange;
+  /** Until both months have answered, so a card is never made without its change line. */
   isLoading: boolean;
   error: Error | null;
   refetch: () => Promise<unknown>;
@@ -239,7 +242,7 @@ export function useMonthlyRecap(month: MonthKey): MonthlyRecapResult {
   return {
     recap,
     change,
-    isLoading: training.isLoading || activities.isLoading,
+    isLoading: training.isLoading || activities.isLoading || prevTraining.isLoading || prevActivities.isLoading,
     error: (training.error ?? activities.error) as Error | null,
     refetch,
   };

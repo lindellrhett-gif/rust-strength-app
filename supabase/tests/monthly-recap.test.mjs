@@ -44,6 +44,8 @@ await logWorkout(alice, '2024-03-01T17:00:00Z', [[bench, 205, 1, 205]], { import
 await logWorkout(alice, '2026-10-31T23:30:00Z', [[squat, 225, 5, 262.5], [squat, 235, 3, 258.5]]);
 // November itself: not before November.
 await logWorkout(alice, '2026-11-10T17:00:00Z', [[bench, 195, 5, 227.5], [squat, 245, 5, 285.8]]);
+// Imported, dated inside November: harder to beat in November, not before it.
+await logWorkout(alice, '2026-11-25T17:00:00Z', [[row, 225, 5, 262.5]], { imported: true });
 // Bob's heavier bench is his own.
 await logWorkout(bob, '2026-09-01T17:00:00Z', [[bench, 300, 5, 350]]);
 
@@ -60,6 +62,20 @@ check('bench: the best estimated max, from another set', byId[bench]?.best_e1rm 
 check('a warm-up is never a best', byId[bench]?.best_weight !== 315);
 check('a workout started before the month counts, sets after midnight too', byId[squat]?.best_weight === 235 && byId[squat]?.best_e1rm === 262.5, byId[squat]);
 check('an exercise never done before has no row', byId[row] === undefined);
+
+const withImports = (user, before, ids, importedBefore) =>
+  asUser(db, user, async () =>
+    (await db.query(`select * from rpc_bests_before($1, $2::uuid[], $3)`, [before, ids, importedBefore])).rows,
+  );
+rows = await withImports(alice, '2026-11-01T00:00:00Z', [bench, squat, row], '2026-12-01T00:00:00Z');
+check(
+  'an import dated inside the month counts when asked, a logged workout there doesn’t',
+  rows.length === 3 && rows.find((r) => r.exercise_id === row)?.best_weight === 225
+    && rows.find((r) => r.exercise_id === squat)?.best_weight === 235,
+  rows,
+);
+rows = await withImports(alice, '2026-11-01T00:00:00Z', [row], '2026-11-20T00:00:00Z');
+check('an import after the cut-off doesn’t', rows.length === 0, rows);
 
 rows = await bestsBefore(alice, '2026-12-01T00:00:00Z', [bench, squat]);
 check('a later month counts the month before it', rows.find((r) => r.exercise_id === squat)?.best_weight === 245, rows);
