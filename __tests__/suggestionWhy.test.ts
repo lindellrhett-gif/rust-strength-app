@@ -207,6 +207,25 @@ describe('explainSuggestion, other kinds', () => {
     expect(lines[2]).toBe('10 lb more moved than your last set (130 lb): your estimate puts you above it.');
   });
 
+  it('compares assistance with assistance when the last set has it', () => {
+    // 180 lb then with 60 lb assist (120 moved) for 10 reps, past the top of 8.
+    const last = set(120, 10, 9, 10, { assistWeight: 60 });
+    const same = recommendAssisted({ ...base, bodyWeight: 180, history: [last] });
+    const lines = explainSuggestion({ kind: 'assisted', rec: same }, ctx);
+    expect(lines[0]).toMatch(/from 60 lb assist × 10 at RPE 9 on 2026-12-10\.$/);
+    expect(same.suggestedAssist).toBe(45);
+    expect(lines[2]).toBe(
+      '15 lb less assistance than your last set (60 lb): it had 10 reps, past the top of 8.',
+    );
+    // 20 lb heavier now: the heavier load moved still needs more assistance
+    // than last time, and the line says why rather than blaming rounding.
+    const heavier = recommendAssisted({ ...base, bodyWeight: 200, history: [last] });
+    expect(heavier.suggestedAssist).toBe(65);
+    expect(explainSuggestion({ kind: 'assisted', rec: heavier }, ctx)[2]).toBe(
+      '5 lb more assistance than your last set (60 lb): it had 10 reps, past the top of 8, with your bodyweight now 200 lb (it was 180 lb).',
+    );
+  });
+
   it('says nothing for an assisted suggestion that has no bodyweight', () => {
     const rec = recommendAssisted({ ...base, bodyWeight: 0, history: [set(130, 8, 8, 10)] });
     expect(explainSuggestion({ kind: 'assisted', rec }, ctx)).toEqual([]);

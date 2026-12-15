@@ -79,15 +79,23 @@ export function warmupRamp(input: WarmupInput): WarmupStep[] {
 }
 
 /**
+ * Lifts filed under barbell that aren't a standard bar loaded evenly on both
+ * ends: an EZ, trap or safety bar weighs something else, and a T-bar or
+ * landmine takes plates on one end only. Plate maths and an empty-bar warm-up
+ * would be wrong for them, so they get neither.
+ */
+const NOT_A_STANDARD_BAR = /\bez[- ]?bar\b|\btrap[- ]?bar\b|\bhex[- ]?bar\b|\bsafety[- ]?bar\b|\bt[- ]?bar\b|\blandmine\b|\bmeadows\b|\bplate\b/i;
+
+/**
  * Barbell or dumbbell: from the exercise's equipment, or for the user's own
  * exercises (which have none) from the name, like "Barbell Row" or "DB Press".
  * Null for anything else; the plate button and the warm-up helper skip those.
  */
 export function freeWeightKind(equipment: string | null | undefined, name: string): WarmupKind | null {
-  if (equipment === 'barbell') return 'barbell';
   if (equipment === 'dumbbell') return 'dumbbell';
+  if (equipment === 'barbell') return NOT_A_STANDARD_BAR.test(name) ? null : 'barbell';
   if (equipment != null) return null;
-  if (/\bbarbell\b/i.test(name)) return 'barbell';
+  if (/\bbarbell\b/i.test(name)) return NOT_A_STANDARD_BAR.test(name) ? null : 'barbell';
   if (/\bdumbbells?\b|\bdb\b/i.test(name)) return 'dumbbell';
   return null;
 }

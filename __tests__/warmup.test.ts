@@ -131,4 +131,24 @@ describe('freeWeightKind', () => {
     expect(freeWeightKind(null, 'Lat Pulldown')).toBeNull();
     expect(freeWeightKind(undefined, 'Cable Fly')).toBeNull();
   });
+
+  it('leaves out lifts filed under barbell that are not a standard, evenly loaded bar', () => {
+    for (const name of [
+      'EZ-Bar Curl',
+      'EZ Bar Preacher Curl',
+      'Trap Bar Deadlift',
+      'Hex Bar Shrug',
+      'Safety Bar Squat',
+      'T-Bar Row',
+      'Landmine Press',
+      'Meadows Row',
+      'Plate Front Raise',
+    ]) {
+      expect(freeWeightKind('barbell', name)).toBeNull();
+    }
+    expect(freeWeightKind(null, 'Landmine Barbell Row')).toBeNull();
+    for (const name of ['Barbell Back Squat', 'Romanian Deadlift', 'Overhead Press', 'Wrist Curl', 'Thruster']) {
+      expect(freeWeightKind('barbell', name)).toBe('barbell');
+    }
+  });
 });

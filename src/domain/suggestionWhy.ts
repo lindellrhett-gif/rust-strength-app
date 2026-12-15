@@ -104,7 +104,7 @@ function explainLoad(input: Extract<WhyInput, { kind: 'weighted' | 'assisted' }>
   const last = basis.last;
 
   const setText = (s: LoggedSet) => {
-    const load = assisted ? `${w(s.weight)} moved` : trim(s.weight);
+    const load = !assisted ? trim(s.weight) : s.assistWeight != null ? `${w(s.assistWeight)} assist` : `${w(s.weight)} moved`;
     return `${load} × ${s.reps}${s.rpe != null ? ` at RPE ${trim(s.rpe)}` : ' (no RPE, read as all-out)'}`;
   };
 
@@ -125,16 +125,27 @@ function explainLoad(input: Extract<WhyInput, { kind: 'weighted' | 'assisted' }>
   );
 
   // 3. Against the last set, and why.
-  const now = rec.suggestedWeight;
-  const diff = Math.abs(now - last.weight);
-  const dir = diff < 0.05 ? 'same' : now > last.weight ? 'up' : 'down';
-  const head = assisted
+  // Assisted: assistance against the assistance last time, so a change in
+  // bodyweight since isn't read as a change in the suggestion. Less of it is
+  // "up", a harder set.
+  const assistNow = input.kind === 'assisted' ? input.rec.suggestedAssist : null;
+  const assistThen = assisted ? (last.assistWeight ?? null) : null;
+  const byAssist = assistNow != null && assistThen != null;
+  const now = byAssist ? assistNow : rec.suggestedWeight;
+  const then = byAssist ? assistThen : last.weight;
+  const diff = Math.abs(now - then);
+  const dir = diff < 0.05 ? 'same' : (byAssist ? now < then : now > then) ? 'up' : 'down';
+  const head = byAssist
     ? dir === 'same'
-      ? `Same load moved as your last set (${w(last.weight)})`
-      : `${w(diff)} ${dir === 'up' ? 'more' : 'less'} moved than your last set (${w(last.weight)})`
-    : dir === 'same'
-      ? `Same as your last set (${w(last.weight)})`
-      : `${dir === 'up' ? 'Up' : 'Down'} ${w(diff)} from your last set (${w(last.weight)})`;
+      ? `Same assistance as your last set (${w(then)})`
+      : `${w(diff)} ${dir === 'up' ? 'less' : 'more'} assistance than your last set (${w(then)})`
+    : assisted
+      ? dir === 'same'
+        ? `Same load moved as your last set (${w(then)})`
+        : `${w(diff)} ${dir === 'up' ? 'more' : 'less'} moved than your last set (${w(then)})`
+      : dir === 'same'
+        ? `Same as your last set (${w(then)})`
+        : `${dir === 'up' ? 'Up' : 'Down'} ${w(diff)} from your last set (${w(then)})`;
   const reasons: string[] = [];
   // Which way the reason given moves the load, before rounding to a real step.
   let expected: 'up' | 'down' | 'notDown' | null = null;
@@ -188,7 +199,15 @@ function explainLoad(input: Extract<WhyInput, { kind: 'weighted' | 'assisted' }>
     (expected === 'up' && dir !== 'up') ||
     (expected === 'down' && dir !== 'down') ||
     (expected === 'notDown' && dir === 'down');
-  let line3 = `${head}: ${reasons.join('; ')}${undone && !basis.roundedEasier ? `, but that rounds to ${w(now)}` : ''}.`;
+  // For assisted sets a change in bodyweight can undo it too: the load moved
+  // stays, the assistance that gives it doesn't.
+  const bodyNow = byAssist ? rec.suggestedWeight + assistNow : null;
+  const bodyThen = byAssist ? last.weight + assistThen : null;
+  const bodyChanged = bodyNow != null && bodyThen != null && Math.abs(bodyNow - bodyThen) >= 0.05;
+  let tail = '';
+  if (undone && bodyChanged) tail = `, with your bodyweight now ${w(bodyNow)} (it was ${w(bodyThen)})`;
+  else if (undone && !basis.roundedEasier) tail = `, but that rounds to ${w(now)}${byAssist ? ' of assistance' : ''}`;
+  let line3 = `${head}: ${reasons.join('; ')}${tail}.`;
   if (basis.roundedEasier) {
     line3 += assisted
       ? ' Rounded to more assistance, as it is your first working set today.'

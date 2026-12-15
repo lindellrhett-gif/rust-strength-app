@@ -45,6 +45,8 @@ export interface LoggedSet {
   performedAt: string | number | Date;
   /** Bodyweight exercises only: weight added on top of bodyweight. */
   addedWeight?: number | null;
+  /** Assisted exercises only: the assistance set on the machine. `weight` is the load moved. */
+  assistWeight?: number | null;
   /**
    * Set on a set scaled in from another machine (src/domain/machines.ts):
    * where it was done, the ratio used and the weight as logged there.
