@@ -80,6 +80,24 @@ await db.query(
 result = await importAs(alice, [{ ...strongWorkout(2, 'Pull'), started_at: logged[0].started_at.toISOString(), ended_at: logged[0].ended_at.toISOString() }], 'rust_strength', 'lb');
 check('a session already in the log is a duplicate', result.added === 0 && result.duplicates === 1, result);
 
+// Same start second but a different name is another session, so it goes in;
+// the same name in other letter case is still the same one.
+const dave = await createUser(db, 'dave@example.com');
+const { rows: daveLogged } = await db.query(
+  `insert into workouts (user_id, name, started_at, ended_at)
+   values ($1, 'Pull', date_trunc('second', now() - interval '5 days'), date_trunc('second', now() - interval '5 days') + interval '1 hour') returning *`,
+  [dave],
+);
+const atDaves = (name) => ({
+  ...strongWorkout(5, name),
+  started_at: daveLogged[0].started_at.toISOString(),
+  ended_at: daveLogged[0].ended_at.toISOString(),
+});
+result = await importAs(dave, [atDaves('Legs')]);
+check('the same start with another name is added', result.added === 1 && result.duplicates === 0, result);
+result = await importAs(dave, [atDaves('PULL')], 'hevy');
+check('the same start and name in other case is a duplicate', result.added === 0 && result.duplicates === 1, result);
+
 // --- The mark stays -------------------------------------------------------------
 await asUser(db, alice, () =>
   db.query(`update workouts set import_source = null, import_key = null, name = 'Renamed' where id = $1`, [imported[0].id]),

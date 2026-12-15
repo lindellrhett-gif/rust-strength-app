@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Stack, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Card, LoadingView } from '@/components';
@@ -164,8 +164,9 @@ export default function ImportWorkouts() {
           duplicates: current.duplicates + result.duplicates,
           sets: current.sets + result.setsAdded,
         };
-        if (!mounted.current) return;
-        setProgress(current);
+        // Leaving the screen doesn't stop the import: the rest still goes,
+        // so the server isn't left holding half a file the user can't see.
+        if (mounted.current) setProgress(current);
       }
       current = { ...current, finished: true };
     } catch (e) {
@@ -204,9 +205,17 @@ export default function ImportWorkouts() {
       Object.fromEntries(Object.entries(prev).map(([k, p]) => [k, p.exerciseId ? p : { ...p, skip: true }])),
     );
 
-  if (profile.isLoading || exercises.isLoading) return <LoadingView />;
-
   const importing = progress != null && !progress.finished && progress.error == null;
+
+  // Android's back button and gesture skip the header, so they're held here
+  // while chunks are going, as the iOS swipe is by gestureEnabled.
+  useEffect(() => {
+    if (!importing) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => true);
+    return () => sub.remove();
+  }, [importing]);
+
+  if (profile.isLoading || exercises.isLoading) return <LoadingView />;
   const header = <Stack.Screen options={{ title: 'Import workouts', gestureEnabled: !importing, headerBackVisible: !importing }} />;
 
   // --- Sending, failed or done ------------------------------------------------

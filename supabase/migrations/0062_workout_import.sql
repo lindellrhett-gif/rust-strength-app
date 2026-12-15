@@ -22,9 +22,9 @@
 --    weights, reps, RPE and hold times in the ranges the app allows. The
 --    estimated max is worked out here with the app's formula
 --    (src/domain/recommender.ts e1rmFromSet), not taken from the phone.
---    A workout already in the log at the same start time, imported or not,
---    is skipped as a duplicate: that is how a Rust Strength export imported
---    back into the same account adds nothing.
+--    A workout already in the log with the same start time and name,
+--    imported or not, is skipped as a duplicate: that is how a Rust Strength
+--    export imported back into the same account adds nothing.
 --
 -- 3. Rate: calls are logged in workout_import_calls (the person's own rows,
 --    readable by them, in their data export, deleted with the account) and
@@ -325,11 +325,15 @@ begin
       extract(epoch from date_trunc('second', v_start))::bigint::text || '|' || coalesce(lower(v_name), '')
     );
 
-    -- Imported before, or the same session already in the log.
+    -- Imported before, or the same session already in the log: same start
+    -- second and the same name (no name matches no name). Two different
+    -- sessions that happen to share a start second both go in.
     if exists (
       select 1 from workouts x
       where x.user_id = uid
-        and (x.import_key = v_key or date_trunc('second', x.started_at) = date_trunc('second', v_start))
+        and (x.import_key = v_key
+             or (date_trunc('second', x.started_at) = date_trunc('second', v_start)
+                 and lower(coalesce(nullif(btrim(x.name), ''), '')) = lower(coalesce(v_name, ''))))
     ) then
       v_dupes := v_dupes + 1;
       continue;

@@ -187,10 +187,13 @@ export async function shareCsv(uri: string): Promise<void> {
  */
 export function useExportWorkoutsCsv() {
   const { userId } = useAuth();
-  const unit = useProfile().data?.unit ?? 'lb';
+  // The weights are stored in the profile's unit, so the file can't be
+  // labelled until the profile is in; guessing would mislabel every weight.
+  const unit = useProfile().data?.unit;
   return useMutation({
     mutationFn: async () => {
       if (!userId) throw new Error('Sign in again, then try again.');
+      if (!unit) throw new Error('Your profile is still loading. Try again in a moment.');
       const uri = await writeWorkoutsCsv(userId, unit);
       await shareCsv(uri);
     },

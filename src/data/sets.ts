@@ -61,10 +61,12 @@ export function useExerciseProgress(exerciseId: string | undefined) {
         .select('weight, reps, e1rm, performed_at')
         .eq('exercise_id', exerciseId!)
         .eq('is_warmup', false)
-        .order('performed_at', { ascending: true })
+        // Newest first under the cap, then flipped: an imported history can
+        // run past the limit, and the chart should keep the recent end.
+        .order('performed_at', { ascending: false })
         .limit(2000);
       if (error) throw error;
-      return (data ?? []).map((s) => ({
+      return (data ?? []).reverse().map((s) => ({
         // Grouped by the user's own calendar day, so a late-night session
         // counts as the day they trained rather than the UTC day after.
         date: toLocalDateString(s.performed_at),

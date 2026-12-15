@@ -114,12 +114,23 @@ export function useWorkoutDates() {
     queryKey: qk.workoutDates,
     enabled: !!userId,
     queryFn: async (): Promise<string[]> => {
-      const { data, error } = await supabase
-        .from('workouts')
-        .select('*')
-        .not('ended_at', 'is', null);
+      // Imported workouts are history, not training done in the app, so the
+      // streak leaves them out (as the server's streak_stats does). Filtered
+      // on the server so years of imports can't crowd recent days out of
+      // the response, newest first for the same reason.
+      const query = (skipImported: boolean) => {
+        let q = supabase.from('workouts').select('started_at').not('ended_at', 'is', null);
+        if (skipImported) q = q.is('import_source', null);
+        return q.order('started_at', { ascending: false });
+      };
+      let { data, error } = await query(true);
+      // A server without migration 0062 has no import_source column, and so
+      // no imported workouts either.
+      if (error && (error.code === '42703' || error.message?.includes('import_source'))) {
+        ({ data, error } = await query(false));
+      }
       if (error) throw error;
-      return (data ?? []).filter((w) => !w.import_source).map((w) => toLocalDateString(w.started_at));
+      return (data ?? []).map((w) => toLocalDateString(w.started_at));
     },
   });
 }
