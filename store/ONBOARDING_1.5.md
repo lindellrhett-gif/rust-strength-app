@@ -30,9 +30,10 @@ phone, can set it under Profile > Your goal.
    note reaches the person, so a billed call that failed doesn't use the free note up; before 0061 that
    stamp just fails quietly. Older apps never ask for a note without Pro, so it can go in any time
    before 1.5 ships.
-4. Publish legal 1.9.1 (Privacy Policy, Health Data, French privacy: the starting questions, and that
-   the coach reads them; Privacy, Health Data, Terms and Coach safety, English and French: the one
-   free coach note without Pro). A patch, so nobody is asked to accept again.
+4. Publish legal 1.9.2 (Privacy, Health Data, Terms and Coach safety, English and French: the one
+   free coach note without Pro; Privacy, English and French: workout and streak reminders under
+   Notifications). 1.9.1 (the starting questions) went live on December 14. A patch, so nobody is
+   asked to accept again.
 5. Build 1.5.
 
 ## Also in 1.5 (UX review, December 13, 2026)

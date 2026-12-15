@@ -6,7 +6,7 @@ import { LEGAL, anthropicRetentionSentence, representative } from '../config';
  * PRIVACY_FR_SOURCE_VERSION must equal LEGAL.version, and a test checks that.
  * Translation not yet reviewed by a French-speaking lawyer.
  */
-export const PRIVACY_FR_SOURCE_VERSION = '1.9.1';
+export const PRIVACY_FR_SOURCE_VERSION = '1.9.2';
 
 export const PRIVACY_POLICY_FR = `# Politique de confidentialité
 

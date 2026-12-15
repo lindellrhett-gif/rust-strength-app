@@ -162,13 +162,14 @@ export const LEGAL = {
   // the coach with the rest of the summary. A patch: optional answers picked
   // from lists, of the same kind as the preferences already listed, sent to
   // the coach only once someone has answered them, and the coach's own
-  // consent screen lists them for anyone turning it on. Before it was
-  // published, 1.9.1 also took in the one free coach note without Pro
-  // (migration 0061): the same coach, the same consent and the same data,
-  // once, for someone who turns the coach on to try it. It also took in
-  // workout and streak reminders: local notifications the phone schedules,
-  // like the rest alert, with nothing sent to us and no push token.
-  version: '1.9.1',
+  // consent screen lists them for anyone turning it on. Published on
+  // bluestemsoftware.com with only that change.
+  // 1.9.2 (app 1.5): the one free coach note without Pro (migration 0061):
+  // the same coach, the same consent and the same data, once, for someone who
+  // turns the coach on to try it; and workout and streak reminders: local
+  // notifications the phone schedules, like the rest alert, with nothing sent
+  // to us and no push token. A patch, so nobody is asked to accept again.
+  version: '1.9.2',
 
   /** Last substantive edit to the documents. */
   lastUpdated: 'December 14, 2026',
