@@ -84,6 +84,12 @@ export interface ChunkResult {
   setsAdded: number;
 }
 
+/**
+ * The server checked the chunk and refused it (bad date, out-of-range
+ * number): sending it again as it is would be refused again.
+ */
+export class ImportRefusedError extends Error {}
+
 /** Sends one chunk. Safe to send again: what's already there is skipped. */
 export async function sendImportChunk(
   source: ImportSource,
@@ -97,7 +103,10 @@ export async function sendImportChunk(
   });
   // An Error, so the screen can show the server's own words ("A workout's
   // date isn't believable…"); a dropped connection reads as one.
-  if (error) throw new Error(error.message || 'The import didn’t go through.');
+  if (error) {
+    const message = error.message || 'The import didn’t go through.';
+    throw error.code === '22023' ? new ImportRefusedError(message) : new Error(message);
+  }
   const row = data?.[0];
   return {
     added: Number(row?.added) || 0,

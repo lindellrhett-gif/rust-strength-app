@@ -294,8 +294,8 @@ describe('rows that can’t be used', () => {
     expect(parseNumber('1,000', false)).toBe(1000);
   });
 
-  it('puts rows whose names differ only in case or spaces in one workout', () => {
-    const text = [header, '2026-12-01 10:00:00,Push,1h,Bench Press (Barbell),1,100,5,0,0,,,', '2026-12-01 10:00:00,push ,1h,Bench Press (Barbell),2,100,5,0,0,,,'].join('\n');
+  it('puts rows whose start or name is only written differently in one workout', () => {
+    const text = [header, '2026-12-01 10:00:00,Push,1h,Bench Press (Barbell),1,100,5,0,0,,,', '2026-12-01 10:00,push ,1h,Bench Press (Barbell),2,100,5,0,0,,,'].join('\n');
     const parsed = parseWorkoutFile(text, NOW);
     expect(parsed.workouts).toHaveLength(1);
     expect(parsed.workouts[0].sets).toHaveLength(2);

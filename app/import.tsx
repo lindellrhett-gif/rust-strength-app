@@ -9,7 +9,7 @@ import { CreateExerciseModal } from '@/components/CreateExerciseModal';
 import { SelectSheet, type Option } from '@/components/SelectSheet';
 import { useCreateExercise, useExercises } from '@/data/exercises';
 import { useProfile } from '@/data/profile';
-import { pickCsvFile, refreshAfterImport, sendImportChunk } from '@/data/workoutImport';
+import { ImportRefusedError, pickCsvFile, refreshAfterImport, sendImportChunk } from '@/data/workoutImport';
 import { createMatcher, type MatchQuality } from '@/domain/exerciseMatch';
 import { chunkWorkouts, planImport, type ExerciseChoice, type ImportWorkoutPayload } from '@/domain/importPlan';
 import { asLoadType, exerciseSublabel } from '@/domain/loadType';
@@ -46,6 +46,10 @@ interface Progress {
   duplicates: number;
   sets: number;
   error: string | null;
+  /** The error is the server refusing one workout, which can be skipped. */
+  refused: boolean;
+  /** Workouts the server refused and the person chose to leave out. */
+  refusedSkipped: number;
   finished: boolean;
 }
 
@@ -159,11 +163,23 @@ export default function ImportWorkouts() {
   const runChunks = async (state: Progress) => {
     if (running.current || !file) return;
     running.current = true;
-    let current: Progress = { ...state, error: null };
+    let current: Progress = { ...state, error: null, refused: false };
     setProgress(current);
     try {
       for (let i = current.done; i < current.chunks.length; i++) {
-        const result = await sendImportChunk(file.parsed.source, unit, current.chunks[i]);
+        let result;
+        try {
+          result = await sendImportChunk(file.parsed.source, unit, current.chunks[i]);
+        } catch (e) {
+          // One workout the server won't take refuses its whole chunk: send
+          // that chunk's workouts one by one instead, so only it is held up.
+          if (!(e instanceof ImportRefusedError) || current.chunks[i].length === 1) throw e;
+          const chunks = [...current.chunks];
+          chunks.splice(i, 1, ...current.chunks[i].map((w) => [w]));
+          current = { ...current, chunks };
+          i--;
+          continue;
+        }
         current = {
           ...current,
           done: i + 1,
@@ -178,7 +194,11 @@ export default function ImportWorkouts() {
       current = { ...current, finished: true };
     } catch (e) {
       const message = e instanceof Error && e.message ? e.message : 'Something went wrong.';
-      current = { ...current, error: /network|fetch|offline/i.test(message) ? OFFLINE : message };
+      current = {
+        ...current,
+        error: /network|fetch|offline/i.test(message) ? OFFLINE : message,
+        refused: e instanceof ImportRefusedError,
+      };
     } finally {
       running.current = false;
       if (current.done > 0) refreshAfterImport(client);
@@ -200,6 +220,8 @@ export default function ImportWorkouts() {
       duplicates: 0,
       sets: 0,
       error: null,
+      refused: false,
+      refusedSkipped: 0,
       finished: false,
     });
   };
@@ -249,14 +271,39 @@ export default function ImportWorkouts() {
                 {progress.duplicates === 1 ? 'it was' : 'they were'} skipped.
               </Text>
             ) : null}
+            {progress.refusedSkipped > 0 ? (
+              <Text style={text.caption}>
+                {progress.refusedSkipped} {progress.refusedSkipped === 1 ? 'workout' : 'workouts'} the server couldn’t
+                take {progress.refusedSkipped === 1 ? 'was' : 'were'} left out.
+              </Text>
+            ) : null}
             {importing ? <Text style={text.caption}>Keep the app open until this finishes.</Text> : null}
             {progress.error ? (
               <>
                 <Text style={[text.body, styles.warning]}>{progress.error}</Text>
-                <Text style={text.caption}>
-                  What was sent is saved. Try again to send the rest: workouts already imported are skipped.
-                </Text>
-                <Button label="Try again" onPress={() => void runChunks(progress)} disabled={!online} />
+                {progress.refused ? (
+                  <>
+                    <Text style={text.caption}>
+                      What was sent is saved. The workout from{' '}
+                      {formatDate(progress.chunks[progress.done][0].started_at)} can’t be imported as it is: leave it
+                      out to send the rest.
+                    </Text>
+                    <Button
+                      label="Leave it out and go on"
+                      onPress={() =>
+                        void runChunks({ ...progress, done: progress.done + 1, refusedSkipped: progress.refusedSkipped + 1 })
+                      }
+                      disabled={!online}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <Text style={text.caption}>
+                      What was sent is saved. Try again to send the rest: workouts already imported are skipped.
+                    </Text>
+                    <Button label="Try again" onPress={() => void runChunks(progress)} disabled={!online} />
+                  </>
+                )}
               </>
             ) : null}
           </Card>

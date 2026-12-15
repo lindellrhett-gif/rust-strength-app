@@ -370,12 +370,14 @@ function wallClock(d: Date): string {
 }
 
 /**
- * Rows of one workout: the same start and the same name, compared as the
+ * Rows of one workout: the same start second and the same name, compared as the
  * server compares them (trimmed, cut to length, any case), so "Push" and
  * "push " aren't sent as two workouts the server then calls one.
  */
-function groupKey(start: string | undefined, name: string | undefined): string {
-  return `${(start ?? '').trim()}\u0000${(clip(name, MAX_NAME) ?? '').toLowerCase()}`;
+function groupKey(start: Date | null, name: string | undefined): string {
+  // The start to the second, however the cell wrote it ("18:02" or "18:02:00").
+  const second = start ? Math.floor(start.getTime() / 1000) : 'none';
+  return `${second}\u0000${(clip(name, MAX_NAME) ?? '').toLowerCase()}`;
 }
 
 /** The earliest workout the server takes. */
@@ -438,7 +440,7 @@ function readRows(
     return {
       unit: weight?.unit ?? null,
       rows: body.map((r) => ({
-        group: groupKey(at(r, c.start), at(r, c.title)),
+        group: groupKey(parseDateTime(at(r, c.start)), at(r, c.title)),
         start: parseDateTime(at(r, c.start)),
         end: parseDateTime(at(r, c.end)),
         durationSeconds: null,
@@ -476,7 +478,7 @@ function readRows(
     return {
       unit: weight?.unit ?? null,
       rows: body.map((r) => ({
-        group: groupKey(at(r, c.date), at(r, c.name)),
+        group: groupKey(parseDateTime(at(r, c.date)), at(r, c.name)),
         start: parseDateTime(at(r, c.date)),
         end: null,
         durationSeconds: durationCell(at(r, c.duration?.index), c.duration?.rest ?? ''),
@@ -521,7 +523,7 @@ function readRows(
   return {
     unit: null,
     rows: body.map((r) => ({
-      group: groupKey(at(r, c.start), formulaUnescape(at(r, c.name))),
+      group: groupKey(parseDateTime(at(r, c.start)), formulaUnescape(at(r, c.name))),
       start: parseDateTime(at(r, c.start)),
       end: parseDateTime(at(r, c.end)),
       durationSeconds: null,
