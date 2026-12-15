@@ -1,6 +1,7 @@
 import {
   DEFAULT_PLATE_SETUP,
   formatPerSide,
+  isLoadable,
   loadPlates,
   nearestLoadable,
   parsePlateSetup,
@@ -85,6 +86,16 @@ describe('nearestLoadable', () => {
     expect(nearestLoadable(186, 45, lb)!.total).toBe(185);
     expect(nearestLoadable(187.5, 45, lb)!.total).toBe(185);
     expect(nearestLoadable(10, 45, lb)!.total).toBe(45);
+  });
+});
+
+describe('isLoadable', () => {
+  it('is true only for totals the setup makes exactly', () => {
+    expect(isLoadable(102.5, DEFAULT_PLATE_SETUP.kg)).toBe(true);
+    expect(isLoadable(101, DEFAULT_PLATE_SETUP.kg)).toBe(false);
+    expect(isLoadable(185, DEFAULT_PLATE_SETUP.lb)).toBe(true);
+    expect(isLoadable(182.5, DEFAULT_PLATE_SETUP.lb)).toBe(false);
+    expect(isLoadable(30, DEFAULT_PLATE_SETUP.lb)).toBe(false);
   });
 });
 

@@ -123,6 +123,17 @@ describe('explainSuggestion, weighted', () => {
     expect(lines[2]).toMatch(/it was RPE 10 and short of 6 reps, so this one is lighter than it\.$/);
   });
 
+  it('says when rounding to a step undid the reason', () => {
+    // The hard set takes the load to 27.9, which rounds back to 30.
+    const strong = [1, 2, 3, 4, 5].map((d) => set(30, 8, 8, d));
+    const { rec, lines } = why([...strong, set(30, 4, 10, 9)]);
+    expect(rec.basis!.limit).toBe('hardSet');
+    expect(rec.suggestedWeight).toBe(30);
+    expect(lines[2]).toBe(
+      'Same as your last set (30 lb): it was RPE 10 and short of 6 reps, so this one is lighter than it, but that rounds to 30 lb.',
+    );
+  });
+
   it('gives the 15% limit when it held the change back', () => {
     const weak = [1, 2, 3, 4, 5].map((d) => set(50, 5, 10, d));
     const { lines } = why([...weak, set(100, 8, 8, 9)]);
@@ -227,6 +238,21 @@ describe('explainSuggestion, other kinds', () => {
     const easy = recommendReps({ addedWeight: 0, history: [rs(10, 5, 10)] });
     expect(easy.basis!.capped).toBe(false);
     expect(explainSuggestion({ kind: 'reps', rec: easy, addedWeight: 25 }, ctx)[0]).toMatch(/with 25 lb added/);
+  });
+
+  it('gives the last RPE as the reason only when it agrees with the change', () => {
+    // Five sets of 3 to failure, then 5 at RPE 7.5: the average still lands
+    // under 5, so the suggestion comes down although the last set felt easy.
+    const history = [1, 2, 3, 4, 5].map((d) => rs(3, 10, d));
+    const rec = recommendReps({ addedWeight: 0, history: [...history, rs(5, 7.5, 9)] });
+    expect(rec.suggestedReps).toBe(4);
+    expect(explainSuggestion({ kind: 'reps', rec, addedWeight: 0 }, ctx)[2]).toBe(
+      "Down 1 from your last set: that's where the average of your recent sets lands.",
+    );
+    // Strong older sets, then a grind: going up is not put down to the grind.
+    const up = recommendReps({ addedWeight: 0, history: [...[1, 2, 3, 4, 5].map((d) => rs(15, 8, d)), rs(10, 10, 9)] });
+    expect(up.suggestedReps!).toBeGreaterThan(10);
+    expect(explainSuggestion({ kind: 'reps', rec: up, addedWeight: 0 }, ctx)[2]).not.toMatch(/failure/);
   });
 
   const hs = (seconds: number, rpe: number | null, day: number): HoldSet => ({

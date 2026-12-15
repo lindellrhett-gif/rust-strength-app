@@ -122,6 +122,11 @@ export function nearestLoadable(target: number, bar: number, plates: readonly Pl
   return r.lower ?? r.higher;
 }
 
+/** Whether `total` goes on the bar exactly with this setup. */
+export function isLoadable(total: number, setup: PlateSetup): boolean {
+  return loadPlates(total, setup.bar, platesOf(setup)).exact != null;
+}
+
 /** The setup's plates, as many as needed of each. */
 export function platesOf(setup: PlateSetup): Plate[] {
   return setup.plates.map((weight) => ({ weight }));

@@ -136,34 +136,44 @@ function explainLoad(input: Extract<WhyInput, { kind: 'weighted' | 'assisted' }>
       ? `Same as your last set (${w(last.weight)})`
       : `${dir === 'up' ? 'Up' : 'Down'} ${w(diff)} from your last set (${w(last.weight)})`;
   const reasons: string[] = [];
+  // Which way the reason given moves the load, before rounding to a real step.
+  let expected: 'up' | 'down' | 'notDown' | null = null;
   const pct = Math.round(Math.abs(basis.correction) * 100);
   const lastRpe = last.rpe != null ? `RPE ${trim(last.rpe)}` : '';
   switch (basis.limit) {
     case 'overRangeStep':
+      expected = 'up';
       reasons.push(`it had ${last.reps} reps, past the top of ${hi}, so this goes at least one step ${assisted ? 'harder' : 'heavier'}`);
       break;
     case 'capRise':
+      expected = 'up';
       reasons.push(`your estimate says more, but a change is held to ${Math.round(MAX_STEP_CHANGE * 100)}% at a time`);
       break;
     case 'capDrop':
+      expected = 'down';
       reasons.push(`your estimate says less, but a change is held to ${Math.round(MAX_STEP_CHANGE * 100)}% at a time`);
       break;
     case 'hardSet':
+      expected = 'down';
       reasons.push(`it was ${lastRpe} and short of ${lo} reps, so this one is lighter than it`);
       break;
     case 'easySet':
+      expected = 'notDown';
       reasons.push(`it felt easy at ${lastRpe}, so this won't go lighter`);
       break;
     default:
       if (basis.overRange) {
+        expected = 'up';
         reasons.push(
           basis.pricedFromLastSet
             ? `it had ${last.reps} reps, past the top of ${hi}, so it was priced from that set alone`
             : `it had ${last.reps} reps, past the top of ${hi}`,
         );
       } else if (basis.correction > 0) {
+        expected = 'notDown';
         reasons.push(`it felt easy at ${lastRpe}, so the estimate is nudged ${pct}% heavier`);
       } else if (basis.correction < 0) {
+        expected = 'down';
         reasons.push(`it was ${lastRpe} and short of ${lo} reps, so the estimate is nudged ${pct}% lighter`);
       } else {
         const from = basis.sets.length > 1 ? 'the average of your recent sets puts' : 'your estimate puts';
@@ -172,7 +182,13 @@ function explainLoad(input: Extract<WhyInput, { kind: 'weighted' | 'assisted' }>
         );
       }
   }
-  let line3 = `${head}: ${reasons.join('; ')}.`;
+  // Each reason above moves the unrounded load its own way (the recommender's
+  // limits make sure of it), so only rounding to a step can undo it.
+  const undone =
+    (expected === 'up' && dir !== 'up') ||
+    (expected === 'down' && dir !== 'down') ||
+    (expected === 'notDown' && dir === 'down');
+  let line3 = `${head}: ${reasons.join('; ')}${undone && !basis.roundedEasier ? `, but that rounds to ${w(now)}` : ''}.`;
   if (basis.roundedEasier) {
     line3 += assisted
       ? ' Rounded to more assistance, as it is your first working set today.'
@@ -220,12 +236,15 @@ function explainReps(rec: RepsRecommendation, addedWeight: number, ctx: WhyConte
   const diff = rec.suggestedReps - last.reps;
   const head =
     diff === 0 ? 'Same reps as your last set' : `${diff > 0 ? 'Up' : 'Down'} ${Math.abs(diff)} from your last set`;
+  // An RPE is given as the reason only when it agrees with the change: older
+  // sets in the average can pull the other way.
   let reason: string;
   if (basis.capped) reason = `held to ${MAX_REP_JUMP} more than it at a time`;
+  else if (last.rpe != null && last.rpe < 8 && diff > 0) reason = `it felt easy at RPE ${trim(last.rpe)}`;
+  else if (last.rpe != null && last.rpe >= 9.5 && diff <= 0) reason = `it was close to failure at RPE ${trim(last.rpe)}`;
+  else if (basis.sets.length > 1) reason = "that's where the average of your recent sets lands";
   else if (last.rpe == null) reason = 'it had no RPE, so it was read as all-out';
-  else if (last.rpe < 8) reason = `it felt easy at RPE ${trim(last.rpe)}`;
-  else if (last.rpe >= 9.5) reason = `it was close to failure at RPE ${trim(last.rpe)}`;
-  else reason = basis.sets.length > 1 ? "that's where the average of your recent sets lands" : `that's its reps plus the ${trim(repsInReserve(last.rpe))} its RPE says you had left`;
+  else reason = `that's its reps plus the ${trim(repsInReserve(last.rpe))} its RPE says you had left`;
   lines.push(`${head}: ${reason}.`);
   return lines;
 }
@@ -257,10 +276,11 @@ function explainHold(rec: DurationRecommendation, addedWeight: number, ctx: WhyC
       : `${diff > 0 ? 'Up' : 'Down'} ${formatHold(Math.abs(diff))} from your last hold`;
   let reason: string;
   if (basis.capped) reason = 'held to the most one suggestion can add';
+  else if (last.rpe != null && last.rpe < 8 && diff > 0) reason = `it felt easy at RPE ${trim(last.rpe)}`;
+  else if (last.rpe != null && last.rpe >= 9.5 && diff <= 0) reason = `it was close to your limit at RPE ${trim(last.rpe)}`;
+  else if (basis.sets.length > 1) reason = "that's where the average of your recent holds lands";
   else if (last.rpe == null) reason = 'it had no RPE, so it was read as all-out';
-  else if (last.rpe < 8) reason = `it felt easy at RPE ${trim(last.rpe)}`;
-  else if (last.rpe >= 9.5) reason = `it was close to your limit at RPE ${trim(last.rpe)}`;
-  else reason = basis.sets.length > 1 ? "that's where the average of your recent holds lands" : 'that hold plus the time its RPE says you had left lands there';
+  else reason = 'that hold plus the time its RPE says you had left lands there';
   lines.push(`${head}: ${reason}.`);
   return lines;
 }

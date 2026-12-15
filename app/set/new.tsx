@@ -27,6 +27,7 @@ import {
 } from '@/data/sets';
 import { useWorkoutExercises } from '@/data/templates';
 import { parseInlineNumber } from '@/domain/inlineEdit';
+import { isLoadable } from '@/domain/plates';
 import {
   asLoadType,
   assistProblem,
@@ -433,7 +434,13 @@ export default function NewSet() {
           };
         default:
           return {
-            weight: roundToIncrement(displayWeight, increment),
+            // A barbell weight the plates make exactly (102.5 kg with 1.25s,
+            // say, picked in the plate sheet) is what was on the bar; anything
+            // else lands on the machine's step as before.
+            weight:
+              freeWeight === 'barbell' && isLoadable(displayWeight, plateSetup)
+                ? displayWeight
+                : roundToIncrement(displayWeight, increment),
             isBodyweight,
             assistWeight: null,
             addedWeight: null,
