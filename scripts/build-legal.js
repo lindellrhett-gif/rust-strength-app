@@ -208,7 +208,7 @@ footer {
  */
 const APP_STORE_ID = '6811736131';
 
-function page(title, body, { description, lang = 'en' } = {}) {
+function page(title, body, { description, lang = 'en', head = '' } = {}) {
   return `<!doctype html>
 <html lang="${lang}">
 <head>
@@ -219,7 +219,7 @@ function page(title, body, { description, lang = 'en' } = {}) {
 ${description ? `<meta name="description" content="${escapeHtml(description)}">` : ''}
 <link rel="icon" href="./icon.png">
 <style>${STYLE}</style>
-</head>
+${head}</head>
 <body>
 <header>
   <a class="brand" href="./index.html">
@@ -306,16 +306,108 @@ fs.writeFileSync(
   }),
 );
 
+// The home page is also what AI assistants and search engines read about the
+// app, so it says plainly what the app does, who it's for, links both stores
+// and carries schema.org data. Store links carry campaign tags so installs
+// from the site show up in App Store Connect and Play Console.
+const APP_STORE_URL = `https://apps.apple.com/app/id${APP_STORE_ID}?pt=129445150&ct=website_home&mt=8`;
+const PLAY_STORE_URL =
+  'https://play.google.com/store/apps/details?id=com.ruststrength.app' +
+  '&referrer=utm_source%3Dwebsite%26utm_medium%3Downed%26utm_campaign%3Dhome';
+const HOME_DESCRIPTION =
+  'Workout log for iPhone and Android that suggests your next set’s weight from your reps and RPE, ' +
+  'records GPS runs, and has an AI coach that knows your training. Free, no ads.';
+// JSON.stringify output is safe inside <script> once "<" is escaped.
+const HOME_JSON_LD = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'MobileApplication',
+  name: LEGAL.appName,
+  description: HOME_DESCRIPTION,
+  applicationCategory: 'HealthApplication',
+  operatingSystem: 'iOS, Android',
+  url: 'https://bluestemsoftware.com/rust-strength/',
+  installUrl: [
+    `https://apps.apple.com/app/id${APP_STORE_ID}`,
+    'https://play.google.com/store/apps/details?id=com.ruststrength.app',
+  ],
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+  publisher: { '@type': 'Organization', name: LEGAL.entity },
+}).replace(/</g, '\\u003c');
+const HOME_HEAD = `<script type="application/ld+json">${HOME_JSON_LD}</script>
+<style>
+.lede { font-size: 1.1rem; color: #E6ECF2; }
+.stores { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1.5rem 0 .5rem; }
+.stores a {
+  display: inline-block; padding: .7rem 1.1rem; border-radius: 10px;
+  background: #B7521E; color: #fff; font-weight: 700; text-decoration: none;
+}
+.stores a:hover { background: #D96F32; }
+.faq h3 { color: #F2F5F8; }
+</style>
+`;
+
 fs.writeFileSync(
   path.join(docs, 'index.html'),
   page(
     'Home',
-    `<h1>${escapeHtml(LEGAL.appName)}</h1>
-<p>A workout tracker that tells you what weight to lift next. Log a set with its
-reps and how hard it felt, and the app estimates your one-rep max and suggests a
-weight for the next set, rounded to something the machine in front of you can
-actually be set to.</p>
-<p><a href="https://apps.apple.com/us/app/rust-strength/id6811736131">Get ${escapeHtml(LEGAL.appName)} on the App Store</a></p>
+    `<h1>${escapeHtml(LEGAL.appName)}: the lifting log that tells you what to lift next</h1>
+<p class="lede">Log a set’s weight, reps and how hard it felt. ${escapeHtml(LEGAL.appName)}
+estimates your one-rep max and suggests the weight for your next set, rounded to
+something your machine or plates can actually be set to. It records GPS runs too,
+and Pro adds an AI coach that answers from your own training.</p>
+<div class="stores">
+  <a href="${APP_STORE_URL}">Download on the App Store</a>
+  <a href="${PLAY_STORE_URL}">Get it on Google Play</a>
+</div>
+
+<h2>Who it’s for</h2>
+<p><strong>Made for</strong> people who lift at a gym or a home gym and want each set
+to be a little better than the last, without a spreadsheet. It also suits lifters
+who run, since GPS runs live in the same log.</p>
+<p><strong>Not made for</strong> follow-along video classes or guided home workouts.
+There’s no video library: it’s a log that does the math for you.</p>
+
+<h2>What it does</h2>
+<h3>Next-set weight</h3>
+<p>Rate each set with RPE (how hard it felt). The app turns that into reps in
+reserve, estimates your one-rep max from your recent sets, and suggests the weight
+that should land you in your rep range. Every suggestion comes with a one-line
+reason.</p>
+<h3>GPS runs</h3>
+<p>Pace, splits and records from the mile to the marathon.</p>
+<h3>AI coach (Pro)</h3>
+<p>Ask about your lifting, running or eating, and the answer is built from your own
+last 8 weeks of workouts, runs, food and weigh-ins. Ask mid-workout and it sees the
+sets you’ve just done. It’s an AI and can be wrong, and it isn’t medical advice.
+Not for children under 13.</p>
+<h3>Free, no ads</h3>
+<p>Lifting, running, friends and trophies are free. Pro (the AI coach and a food
+diary) is monthly or yearly with a one-month free trial, or a one-time Lifetime
+purchase.</p>
+
+<div class="faq">
+<h2>Questions</h2>
+<h3>Is ${escapeHtml(LEGAL.appName)} free?</h3>
+<p>Yes. Logging lifts and runs, friends and trophies are free with no ads. Pro adds
+the AI coach and a food diary.</p>
+<h3>Is it on Android?</h3>
+<p>Yes, on <a href="${PLAY_STORE_URL}">Google Play</a> as well as the
+<a href="${APP_STORE_URL}">App Store</a>.</p>
+<h3>How does it pick my next weight?</h3>
+<p>It turns your RPE into reps in reserve, estimates your one-rep max with the Epley
+formula from your last few working sets (the newest counts most), then suggests the
+weight that puts you in your rep range. It won’t jump more than 15% from your last
+set, and it rounds to your machine’s increments.</p>
+<h3>What’s RPE?</h3>
+<p>A 1 to 10 rating of how hard a set felt. RPE 8 means you had about two reps
+left.</p>
+<h3>What does the AI coach see?</h3>
+<p>Only what you’ve logged in the app, and only when you ask it something, finish a
+workout or get your Monday check-in. The <a href="./privacy.html">Privacy Policy</a> has the details.</p>
+<h3>Does it track runs?</h3>
+<p>Yes, with GPS: pace, splits and personal records.</p>
+</div>
+
 <div class="card">
   <h2>Legal &amp; support</h2>
   <ul>
@@ -333,7 +425,7 @@ actually be set to.</p>
 training weights from the numbers you enter. It does not know your health,
 injuries or experience. Use your own judgement, warm up, and stop if something
 hurts.</p>`,
-    { description: 'Workout tracker with autoregulated weight suggestions.' },
+    { description: HOME_DESCRIPTION, head: HOME_HEAD },
   ),
 );
 
