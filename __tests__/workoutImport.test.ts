@@ -287,6 +287,20 @@ describe('rows that can’t be used', () => {
     expect(parseWorkoutFile(text, NOW).workouts[0].name).toBe(`${'x'.repeat(59)}💪`);
   });
 
+  it('reads a quoted 1,000 in a comma-separated file as a thousand', () => {
+    const text = [header, '2026-12-01 10:00:00,A,1h,Leg Press,1,"1,000",10,0,0,,,', '2026-12-01 10:00:00,A,1h,Leg Press,2,"102,5",10,0,0,,,'].join('\n');
+    expect(parseWorkoutFile(text, NOW).workouts[0].sets.map((s) => s.weight)).toEqual([1000, 102.5]);
+    expect(parseNumber('1,000')).toBe(1);
+    expect(parseNumber('1,000', false)).toBe(1000);
+  });
+
+  it('puts rows whose names differ only in case or spaces in one workout', () => {
+    const text = [header, '2026-12-01 10:00:00,Push,1h,Bench Press (Barbell),1,100,5,0,0,,,', '2026-12-01 10:00:00,push ,1h,Bench Press (Barbell),2,100,5,0,0,,,'].join('\n');
+    const parsed = parseWorkoutFile(text, NOW);
+    expect(parsed.workouts).toHaveLength(1);
+    expect(parsed.workouts[0].sets).toHaveLength(2);
+  });
+
   it('drops RPE the app can’t store', () => {
     const text = [header, '2026-12-01 10:00:00,A,1h,Bench Press (Barbell),1,100,5,0,0,,,3', '2026-12-01 10:00:00,A,1h,Bench Press (Barbell),2,100,5,0,0,,,8.3'].join('\n');
     expect(parseWorkoutFile(text, NOW).workouts[0].sets.map((s) => s.rpe)).toEqual([null, 8.5]);

@@ -81,7 +81,14 @@ export default function ImportWorkouts() {
     [],
   );
 
-  const library = exercises.data;
+  // Exercises made here count at once, before the library refetches them,
+  // or their sets would be planned as skipped in between.
+  const [madeHere, setMadeHere] = useState<NonNullable<typeof exercises.data>>([]);
+  const library = useMemo(() => {
+    if (!exercises.data) return undefined;
+    const known = new Set(exercises.data.map((e) => e.id));
+    return [...exercises.data, ...madeHere.filter((e) => !known.has(e.id))];
+  }, [exercises.data, madeHere]);
   const byId = useMemo(() => new Map((library ?? []).map((e) => [e.id, e])), [library]);
   const options: Option[] = useMemo(
     () =>
@@ -475,6 +482,7 @@ export default function ImportWorkouts() {
           const key = creatingFor?.key;
           try {
             const created = await createExercise.mutateAsync(input);
+            setMadeHere((prev) => [...prev, created]);
             if (key) setPick(key, { exerciseId: created.id, quality: 'exact', skip: false });
             setCreatingFor(null);
           } catch (e) {

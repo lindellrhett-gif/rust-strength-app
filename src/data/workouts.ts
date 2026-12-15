@@ -46,16 +46,20 @@ export async function allPages<T>(
   }
 }
 
+/** A workout as the history list and calendar show it. */
+export type WorkoutListItem = Pick<Workout, 'id' | 'name' | 'started_at' | 'ended_at'>;
+
 export function useWorkouts() {
   return useQuery({
     queryKey: qk.workouts,
     // Paged: an imported history can run to thousands of workouts, more than
     // one response holds, and the calendar and history should show them all.
-    queryFn: (): Promise<Workout[]> =>
-      allPages<Workout>((from, to) =>
+    // Only the columns they show, since this list is kept on the phone too.
+    queryFn: (): Promise<WorkoutListItem[]> =>
+      allPages<WorkoutListItem>((from, to) =>
         supabase
           .from('workouts')
-          .select('*')
+          .select('id, name, started_at, ended_at')
           .order('started_at', { ascending: false })
           .order('id', { ascending: false })
           .range(from, to),

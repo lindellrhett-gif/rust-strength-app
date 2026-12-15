@@ -118,12 +118,31 @@ create table if not exists workout_import_calls (
   id             uuid primary key default gen_random_uuid(),
   user_id        uuid not null references auth.users (id) on delete cascade,
   called_at      timestamptz not null default now(),
-  source         text not null,
-  workouts_sent  int not null,
-  workouts_added int not null,
-  sets_added     int not null
+  source         text not null check (source in ('strong', 'hevy', 'rust_strength')),
+  -- Insertable from the app (the RPC runs as the caller), so held to what a
+  -- real call can log: a row can only make the limits tighter, never looser.
+  workouts_sent  int not null check (workouts_sent between 0 and 50),
+  workouts_added int not null check (workouts_added between 0 and workouts_sent),
+  sets_added     int not null check (sets_added between 0 and 3000)
 );
 create index if not exists workout_import_calls_user_idx on workout_import_calls (user_id, called_at desc);
+
+-- And always stamped now, so a row can't be dated out of the window.
+create or replace function private.workout_import_calls_stamp()
+returns trigger
+language plpgsql
+set search_path = public, pg_catalog
+as $$
+begin
+  new.called_at := now();
+  return new;
+end;
+$$;
+revoke all on function private.workout_import_calls_stamp() from public, anon, authenticated;
+drop trigger if exists workout_import_calls_stamp on workout_import_calls;
+create trigger workout_import_calls_stamp
+  before insert on workout_import_calls
+  for each row execute function private.workout_import_calls_stamp();
 
 alter table workout_import_calls enable row level security;
 -- Your own rows: read them, and rpc_import_workouts (run as you) adds them.

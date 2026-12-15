@@ -247,11 +247,24 @@ await db.query(
 );
 await refused([strongWorkout(8)], /Try again tomorrow/, 'after 200 calls in an hour, the next waits');
 await db.query(
-  `insert into workout_import_calls (user_id, called_at, source, workouts_sent, workouts_added, sets_added)
-   values ($1, now() - interval '2 hours', 'strong', 50, 4999, 0)`,
+  `insert into workout_import_calls (user_id, source, workouts_sent, workouts_added, sets_added)
+   select $1, 'strong', 50, 50, 0 from generate_series(1, 100)`,
   [bob],
 );
 await refused([strongWorkout(8)], /most workouts/, '5000 workouts a day at most', { user: bob, source: 'hevy', unit: 'lb' });
+
+// The app can add rows to its own log (the RPC runs as the caller), but only
+// ones that make the limits tighter.
+const dodge = await asUser(db, bob, () =>
+  db.query(`insert into workout_import_calls (user_id, source, workouts_sent, workouts_added, sets_added)
+            values (auth.uid(), 'strong', 0, -1000000, 0)`),
+).then(() => null, (e) => e.message);
+check('a negative count can’t be logged to undo the daily cap', /check constraint/.test(String(dodge)), dodge);
+const { rows: stamped } = await asUser(db, bob, () =>
+  db.query(`insert into workout_import_calls (user_id, called_at, source, workouts_sent, workouts_added, sets_added)
+            values (auth.uid(), now() - interval '3 days', 'strong', 0, 0, 0) returning called_at`),
+);
+check('a logged call is always dated now', Date.now() - new Date(stamped[0].called_at).getTime() < 60_000, stamped[0]);
 
 // --- Export and deletion ---------------------------------------------------------
 await asUser(db, alice, async () => {

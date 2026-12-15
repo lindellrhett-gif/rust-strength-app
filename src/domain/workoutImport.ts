@@ -227,12 +227,19 @@ export function detectSource(header: readonly string[]): ImportSource | null {
 /**
  * A number as an app or a spreadsheet writes it: "102.5", "102,5" (a comma
  * for the decimal point), " 1,000.5 ". Blank is null; anything else is NaN.
+ *
+ * `commaDecimal` false is for a comma-separated file, where a comma inside a
+ * number (a quoted cell) groups thousands when it is followed by groups of
+ * three digits: "1,000" is a thousand there. Files that write a comma for
+ * the decimal point separate columns with semicolons instead.
  */
-export function parseNumber(raw: string | undefined): number | null {
+export function parseNumber(raw: string | undefined, commaDecimal = true): number | null {
   const s = (raw ?? '').trim().replace(/\s/g, '');
   if (s === '') return null;
   let t = s;
-  if (t.includes(',') && t.includes('.')) {
+  if (!commaDecimal && /^[+-]?\d{1,3}(,\d{3})+$/.test(t)) {
+    t = t.replace(/,/g, '');
+  } else if (t.includes(',') && t.includes('.')) {
     // Whichever comes last is the decimal point.
     t = t.lastIndexOf(',') > t.lastIndexOf('.') ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, '');
   } else if (t.includes(',')) {
@@ -362,6 +369,15 @@ function wallClock(d: Date): string {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
 }
 
+/**
+ * Rows of one workout: the same start and the same name, compared as the
+ * server compares them (trimmed, cut to length, any case), so "Push" and
+ * "push " aren't sent as two workouts the server then calls one.
+ */
+function groupKey(start: string | undefined, name: string | undefined): string {
+  return `${(start ?? '').trim()}\u0000${(clip(name, MAX_NAME) ?? '').toLowerCase()}`;
+}
+
 /** The earliest workout the server takes. */
 const EARLIEST = Date.UTC(2000, 0, 1);
 
@@ -395,7 +411,13 @@ function unitWord(raw: string | undefined): WeightUnit | null {
   return null;
 }
 
-function readRows(source: ImportSource, header: readonly string[], body: readonly string[][]): { rows: Row[]; unit: WeightUnit | null } {
+function readRows(
+  source: ImportSource,
+  header: readonly string[],
+  body: readonly string[][],
+  delimiter: string,
+): { rows: Row[]; unit: WeightUnit | null } {
+  const num = (raw: string | undefined) => parseNumber(raw, delimiter !== ',');
   const cols = columnsOf(header);
   const weight = weightColumn(cols);
   const reps = find(cols, 'reps', 'rep');
@@ -416,7 +438,7 @@ function readRows(source: ImportSource, header: readonly string[], body: readonl
     return {
       unit: weight?.unit ?? null,
       rows: body.map((r) => ({
-        group: `${at(r, c.start) ?? ''}\u0000${at(r, c.title) ?? ''}`,
+        group: groupKey(at(r, c.start), at(r, c.title)),
         start: parseDateTime(at(r, c.start)),
         end: parseDateTime(at(r, c.end)),
         durationSeconds: null,
@@ -427,11 +449,11 @@ function readRows(source: ImportSource, header: readonly string[], body: readonl
         order: null,
         set: {
           exerciseName: exerciseName(at(r, c.exercise)),
-          weight: parseNumber(at(r, weight?.index)),
-          reps: parseNumber(at(r, reps)),
-          seconds: parseNumber(at(r, c.seconds)),
-          distance: parseNumber(at(r, c.distance)),
-          rpe: parseNumber(at(r, rpe)),
+          weight: num(at(r, weight?.index)),
+          reps: num(at(r, reps)),
+          seconds: num(at(r, c.seconds)),
+          distance: num(at(r, c.distance)),
+          rpe: num(at(r, rpe)),
           isWarmup: /warm/i.test(at(r, c.setType) ?? ''),
         },
       })),
@@ -454,7 +476,7 @@ function readRows(source: ImportSource, header: readonly string[], body: readonl
     return {
       unit: weight?.unit ?? null,
       rows: body.map((r) => ({
-        group: `${at(r, c.date) ?? ''}\u0000${at(r, c.name) ?? ''}`,
+        group: groupKey(at(r, c.date), at(r, c.name)),
         start: parseDateTime(at(r, c.date)),
         end: null,
         durationSeconds: durationCell(at(r, c.duration?.index), c.duration?.rest ?? ''),
@@ -468,11 +490,11 @@ function readRows(source: ImportSource, header: readonly string[], body: readonl
         restTimer: !/^(\d+|[wdf]\d*)?$/i.test((at(r, c.setOrder) ?? '').trim()),
         set: {
           exerciseName: exerciseName(at(r, c.exercise)),
-          weight: parseNumber(at(r, weight?.index)),
-          reps: parseNumber(at(r, reps)),
-          seconds: parseNumber(at(r, c.seconds)),
-          distance: parseNumber(at(r, c.distance)),
-          rpe: parseNumber(at(r, rpe)),
+          weight: num(at(r, weight?.index)),
+          reps: num(at(r, reps)),
+          seconds: num(at(r, c.seconds)),
+          distance: num(at(r, c.distance)),
+          rpe: num(at(r, rpe)),
           isWarmup: /^w/i.test((at(r, c.setOrder) ?? '').trim()),
         },
       })),
@@ -499,7 +521,7 @@ function readRows(source: ImportSource, header: readonly string[], body: readonl
   return {
     unit: null,
     rows: body.map((r) => ({
-      group: `${at(r, c.start) ?? ''}\u0000${at(r, c.name) ?? ''}`,
+      group: groupKey(at(r, c.start), formulaUnescape(at(r, c.name))),
       start: parseDateTime(at(r, c.start)),
       end: parseDateTime(at(r, c.end)),
       durationSeconds: null,
@@ -508,20 +530,20 @@ function readRows(source: ImportSource, header: readonly string[], body: readonl
       workoutNote: clip(formulaUnescape(at(r, c.notes)), MAX_NOTE),
       exerciseNote: null,
       unit: unitWord(at(r, c.unit)),
-      order: parseNumber(at(r, c.setOrder)),
+      order: num(at(r, c.setOrder)),
       set: {
         exerciseName: exerciseName(formulaUnescape(at(r, c.exercise))),
-        weight: parseNumber(at(r, weight?.index)),
-        reps: parseNumber(at(r, reps)),
-        seconds: parseNumber(at(r, c.seconds)),
+        weight: num(at(r, weight?.index)),
+        reps: num(at(r, reps)),
+        seconds: num(at(r, c.seconds)),
         distance: null,
-        rpe: parseNumber(at(r, rpe)),
+        rpe: num(at(r, rpe)),
         isWarmup: yes(at(r, c.warmup)),
         performedAt: parseDateTime(at(r, c.setTime))?.toISOString() ?? null,
         stored: {
           isBodyweight: yes(at(r, c.bodyweight)),
-          addedWeight: parseNumber(at(r, c.added)),
-          assistWeight: parseNumber(at(r, c.assist)),
+          addedWeight: num(at(r, c.added)),
+          assistWeight: num(at(r, c.assist)),
         },
       },
     })),
@@ -563,7 +585,8 @@ function hasBadNumber(set: RawSet): boolean {
  */
 export function parseWorkoutFile(text: string, now: Date = new Date()): ParsedFile {
   const clean = stripBom(text);
-  const table = parseCsv(clean, detectDelimiter(clean));
+  const delimiter = detectDelimiter(clean);
+  const table = parseCsv(clean, delimiter);
   if (table.length === 0) throw new ImportFileError('This file is empty.');
   const [header, ...body] = table;
   const source = detectSource(header);
@@ -571,7 +594,7 @@ export function parseWorkoutFile(text: string, now: Date = new Date()): ParsedFi
     throw new ImportFileError('This file isn’t an export from Strong, Hevy or Rust Strength. Export a CSV from the app and try again.');
   }
 
-  const { rows, unit: headerUnit } = readRows(source, header, body);
+  const { rows, unit: headerUnit } = readRows(source, header, body, delimiter);
   const skipped: SkipCounts = {};
 
   // The file's unit: from a header (Hevy), else the first unit any row gives.

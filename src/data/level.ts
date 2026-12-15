@@ -77,7 +77,8 @@ export function useMyLevel(): LevelSnapshot {
   const unit = profile.data?.unit ?? 'lb';
   // Imported workouts are history, not something earned here (migration
   // 0062): XP, level and trophies count only what was logged in the app.
-  const earned = totals.data?.earned;
+  // Totals cached by an older build have no `earned`: count them as they are.
+  const earned = totals.data ? (totals.data.earned ?? totals.data) : undefined;
   const earnedBests = useMemo(() => earnedPRs(prs.data), [prs.data]);
   const sharesSteps = profile.data?.share_steps === true;
 

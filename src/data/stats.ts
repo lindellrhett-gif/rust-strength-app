@@ -188,17 +188,21 @@ export function useWeeklyCoverage(weekStartDate: string) {
 }
 
 
-/** Best weight per exercise, keyed by lowercased name — feeds lift trophies. */
 /**
  * The bests that earn XP and trophies: imported workouts left out, and an
- * exercise done only in them dropped.
+ * exercise done only in them dropped. A record cached by an older build has
+ * no `earned` at all and counts as it is, as it did then.
  */
 export function earnedPRs(prs: ExercisePR[] | undefined): ExercisePR[] | undefined {
-  return prs
-    ?.filter((pr) => pr.earned != null)
-    .map((pr) => ({ ...pr, bestE1rm: pr.earned!.bestE1rm, bestWeight: pr.earned!.bestWeight, bestReps: pr.earned!.bestReps }));
+  return prs?.flatMap((pr) => {
+    const earned = pr.earned as ExercisePR['earned'] | undefined;
+    if (earned === undefined) return [pr];
+    if (earned === null) return [];
+    return [{ ...pr, bestE1rm: earned.bestE1rm, bestWeight: earned.bestWeight, bestReps: earned.bestReps }];
+  });
 }
 
+/** Best weight per exercise, keyed by lowercased name — feeds lift trophies. */
 export function bestWeightMap(prs: ExercisePR[] | undefined): Record<string, number> {
   const out: Record<string, number> = {};
   for (const pr of prs ?? []) {
