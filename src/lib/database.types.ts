@@ -309,6 +309,21 @@ export type Database = {
         Update: { name?: string; muscle_group?: MG; equipment?: EQ | null; load_type?: LT };
         Relationships: [];
       };
+      /** Migration 0062: each import call, for its rate limits. Written by rpc_import_workouts. */
+      workout_import_calls: {
+        Row: {
+          id: string;
+          user_id: string;
+          called_at: string;
+          source: string;
+          workouts_sent: number;
+          workouts_added: number;
+          sets_added: number;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       workouts: {
         Row: {
           id: string;
@@ -318,6 +333,15 @@ export type Database = {
           note: string | null;
           name: string | null;
           created_at: string;
+          /**
+           * Migration 0062: where an imported workout came from; null for one
+           * logged in the app. Written only by rpc_import_workouts and never
+           * changed after, so not in Insert or Update. Optional until 0062 is
+           * on the server.
+           */
+          import_source?: 'strong' | 'hevy' | 'rust_strength' | null;
+          /** Migration 0062: what makes importing the same workout twice add nothing. */
+          import_key?: string | null;
         };
         Insert: {
           id?: string;
@@ -982,6 +1006,10 @@ export type Database = {
           best_weight: number | null;
           best_reps: number | null;
           best_set_volume: number | null;
+          /** Migration 0062: bests from workouts logged in the app only (null if only imported). */
+          earned_best_e1rm?: number | null;
+          earned_best_weight?: number | null;
+          earned_best_reps?: number | null;
         };
         Relationships: [];
       };
@@ -993,6 +1021,12 @@ export type Database = {
           total_sets: number | null;
           total_workouts: number | null;
           total_seconds: number | null;
+          /** Migration 0062: the same totals without imported workouts (XP, level, trophies). */
+          earned_volume?: number | null;
+          earned_reps?: number | null;
+          earned_sets?: number | null;
+          earned_workouts?: number | null;
+          earned_seconds?: number | null;
         };
         Relationships: [];
       };
@@ -1295,6 +1329,18 @@ export type Database = {
       import_usda_foods: {
         Args: { p_foods: Json };
         Returns: number;
+      };
+      /**
+       * Migration 0062: one chunk of imported workouts (at most 50, 3000 sets),
+       * in one transaction. Workouts already there count as duplicates.
+       */
+      rpc_import_workouts: {
+        Args: {
+          p_source: 'strong' | 'hevy' | 'rust_strength';
+          p_unit: 'lb' | 'kg';
+          p_workouts: Json;
+        };
+        Returns: { added: number; duplicates: number; sets_added: number }[];
       };
       rpc_save_meal: {
         Args: { p_id: string; p_name: string; p_items: Json };
