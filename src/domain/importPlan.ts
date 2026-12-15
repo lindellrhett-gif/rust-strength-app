@@ -75,8 +75,10 @@ function planSet(raw: RawSet, choice: ExerciseChoice, bodyWeight: number | null,
     rpe: raw.rpe,
     is_warmup: raw.isWarmup,
   };
-  const seconds = raw.seconds != null && raw.seconds > 0 ? Math.round(raw.seconds) : null;
-  const reps = raw.reps != null && raw.reps > 0 ? Math.round(raw.reps) : null;
+  // Rounded first, so 0.4 reps is no reps rather than a 0 the server refuses.
+  const atLeastOne = (n: number | null) => (n != null && Math.round(n) >= 1 ? Math.round(n) : null);
+  const seconds = atLeastOne(raw.seconds);
+  const reps = atLeastOne(raw.reps);
   if (reps != null && reps > 1000) return { skip: 'badNumber' };
   if (seconds != null && seconds > 86_400) return { skip: 'badNumber' };
 

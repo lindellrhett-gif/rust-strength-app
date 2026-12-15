@@ -304,10 +304,26 @@ function cleanRpe(n: number | null): number | null {
   return Math.round(n * 2) / 2;
 }
 
+/**
+ * The first `max` characters, counted as the server counts them (code
+ * points), so an emoji is never cut in half: half of one is text the server
+ * can't read, and it would refuse the whole chunk.
+ */
+function firstChars(text: string, max: number): string {
+  const chars = Array.from(text);
+  return chars.length <= max ? text : chars.slice(0, max).join('');
+}
+
 function clip(text: string | undefined, max: number): string | null {
   const t = (text ?? '').trim();
-  return t ? t.slice(0, max).trim() : null;
+  return t ? firstChars(t, max).trim() : null;
 }
+
+/** An exercise name from a cell, trimmed and cut to length. */
+const exerciseName = (text: string | undefined) => firstChars((text ?? '').trim(), MAX_EXERCISE_NAME).trim();
+
+/** The earliest workout the server takes. */
+const EARLIEST = Date.UTC(2000, 0, 1);
 
 // --- Rows into workouts ----------------------------------------------------------
 
@@ -326,6 +342,8 @@ interface Row {
   unit: WeightUnit | null;
   /** Position in the workout, when the file gives it (Rust Strength). */
   order: number | null;
+  /** A rest between sets, which Strong writes as a row of its own. */
+  restTimer?: boolean;
 }
 
 const at = (row: readonly string[], i: number | undefined): string | undefined => (i == null ? undefined : row[i]);
@@ -368,7 +386,7 @@ function readRows(source: ImportSource, header: readonly string[], body: readonl
         unit: null,
         order: null,
         set: {
-          exerciseName: (at(r, c.exercise) ?? '').trim().slice(0, MAX_EXERCISE_NAME).trim(),
+          exerciseName: exerciseName(at(r, c.exercise)),
           weight: parseNumber(at(r, weight?.index)),
           reps: parseNumber(at(r, reps)),
           seconds: parseNumber(at(r, c.seconds)),
@@ -405,8 +423,11 @@ function readRows(source: ImportSource, header: readonly string[], body: readonl
         exerciseNote: clip(at(r, c.notes), 500),
         unit: unitWord(at(r, c.weightUnit)),
         order: null,
+        // Set Order is a number, or W, D or F for warm-up, drop and failure
+        // sets. Anything else ("Rest Timer", "Note") isn't a set.
+        restTimer: !/^(\d+|[wdf]\d*)?$/i.test((at(r, c.setOrder) ?? '').trim()),
         set: {
-          exerciseName: (at(r, c.exercise) ?? '').trim().slice(0, MAX_EXERCISE_NAME).trim(),
+          exerciseName: exerciseName(at(r, c.exercise)),
           weight: parseNumber(at(r, weight?.index)),
           reps: parseNumber(at(r, reps)),
           seconds: parseNumber(at(r, c.seconds)),
@@ -449,7 +470,7 @@ function readRows(source: ImportSource, header: readonly string[], body: readonl
       unit: unitWord(at(r, c.unit)),
       order: parseNumber(at(r, c.setOrder)),
       set: {
-        exerciseName: formulaUnescape(at(r, c.exercise) ?? '').trim().slice(0, MAX_EXERCISE_NAME).trim(),
+        exerciseName: exerciseName(formulaUnescape(at(r, c.exercise))),
         weight: parseNumber(at(r, weight?.index)),
         reps: parseNumber(at(r, reps)),
         seconds: parseNumber(at(r, c.seconds)),
@@ -522,7 +543,9 @@ export function parseWorkoutFile(text: string, now: Date = new Date()): ParsedFi
       addSkip(skipped, 'noExercise');
       continue;
     }
-    if (!row.start) {
+    if (row.restTimer) continue;
+    // Before 2000 is a phone with its clock reset, and the server refuses it.
+    if (!row.start || row.start.getTime() < EARLIEST) {
       addSkip(skipped, 'badDate');
       continue;
     }
@@ -590,7 +613,7 @@ export function parseWorkoutFile(text: string, now: Date = new Date()): ParsedFi
       startedAt: start.toISOString(),
       endedAt: end.toISOString(),
       name: first.workoutName,
-      note: note ? note.slice(0, MAX_NOTE) : null,
+      note: note ? firstChars(note, MAX_NOTE) : null,
       sets,
     });
   }

@@ -205,10 +205,11 @@ begin
 
   -- Everything checked before anything is written.
   for w in select value from jsonb_array_elements(p_workouts) loop
+    -- coalesce: a missing key's type is null, and a null test never raises.
     if jsonb_typeof(w) <> 'object'
-       or jsonb_typeof(w -> 'started_at') <> 'string'
-       or jsonb_typeof(w -> 'ended_at') <> 'string'
-       or jsonb_typeof(w -> 'sets') <> 'array' then
+       or coalesce(jsonb_typeof(w -> 'started_at'), 'null') <> 'string'
+       or coalesce(jsonb_typeof(w -> 'ended_at'), 'null') <> 'string'
+       or coalesce(jsonb_typeof(w -> 'sets'), 'null') <> 'array' then
       raise exception 'A workout is missing its times or sets.' using errcode = '22023';
     end if;
     begin
@@ -239,8 +240,8 @@ begin
     for s in select value from jsonb_array_elements(w -> 'sets') loop
       if jsonb_typeof(s) <> 'object'
          or coalesce(s ->> 'exercise_id', '') !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
-         or jsonb_typeof(s -> 'weight') <> 'number'
-         or jsonb_typeof(s -> 'reps') <> 'number'
+         or coalesce(jsonb_typeof(s -> 'weight'), 'null') <> 'number'
+         or coalesce(jsonb_typeof(s -> 'reps'), 'null') <> 'number'
          or coalesce(jsonb_typeof(s -> 'rpe'), 'null') not in ('number', 'null')
          or coalesce(jsonb_typeof(s -> 'is_warmup'), 'null') not in ('boolean', 'null')
          or coalesce(jsonb_typeof(s -> 'is_bodyweight'), 'null') not in ('boolean', 'null')

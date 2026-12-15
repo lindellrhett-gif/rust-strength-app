@@ -59,6 +59,12 @@ describe('sets stored as the app stores them', () => {
     expect(p.skipped.badNumber).toBe(1);
   });
 
+  it('a fraction of a rep or second that rounds to nothing is no reps or time', () => {
+    const p = plan([{ weight: 100, reps: 0.4 }, { exerciseName: 'Plank', seconds: 0.3 }]);
+    expect(p.workouts).toHaveLength(0);
+    expect(p.skipped).toEqual({ needsReps: 1, needsTime: 1 });
+  });
+
   it('without a bodyweight, only what was added counts', () => {
     expect(plan([{ exerciseName: 'Pull Up', weight: 25, reps: 6 }], null).workouts[0].sets[0].weight).toBe(25);
   });

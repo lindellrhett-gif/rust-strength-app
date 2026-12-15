@@ -30,17 +30,36 @@ export function useOpenWorkout() {
   });
 }
 
+/** PostgREST hands back at most this many rows a request. */
+const PAGE = 1000;
+
+/** Every row a query has, a page at a time. `fetchPage` must order by a unique key. */
+export async function allPages<T>(
+  fetchPage: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
+): Promise<T[]> {
+  const out: T[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await fetchPage(from, from + PAGE - 1);
+    if (error) throw new Error((error as { message?: string }).message || 'Couldn’t load your workouts.');
+    out.push(...(data ?? []));
+    if (!data || data.length < PAGE) return out;
+  }
+}
+
 export function useWorkouts() {
   return useQuery({
     queryKey: qk.workouts,
-    queryFn: async (): Promise<Workout[]> => {
-      const { data, error } = await supabase
-        .from('workouts')
-        .select('*')
-        .order('started_at', { ascending: false });
-      if (error) throw error;
-      return data ?? [];
-    },
+    // Paged: an imported history can run to thousands of workouts, more than
+    // one response holds, and the calendar and history should show them all.
+    queryFn: (): Promise<Workout[]> =>
+      allPages<Workout>((from, to) =>
+        supabase
+          .from('workouts')
+          .select('*')
+          .order('started_at', { ascending: false })
+          .order('id', { ascending: false })
+          .range(from, to),
+      ),
   });
 }
 

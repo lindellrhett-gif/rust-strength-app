@@ -26,6 +26,7 @@ import type { Json } from '@/lib/database.types';
 import { useAuth } from '@/providers/AuthProvider';
 
 import { useProfile } from './profile';
+import { allPages } from './workouts';
 
 const UPDATE_APP = 'This version of the app can’t do this yet. Update the app to get it.';
 
@@ -111,19 +112,6 @@ export function refreshAfterImport(client: QueryClient): void {
   // feed too, since a post's record count is measured against history.
   for (const key of [['workouts'], ['sets'], ['stats'], ['workout-summary'], qk.feed]) {
     void client.invalidateQueries({ queryKey: key });
-  }
-}
-
-/** PostgREST hands back at most this many rows a request. */
-const PAGE = 1000;
-
-async function allPages<T>(fetchPage: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
-  const out: T[] = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await fetchPage(from, from + PAGE - 1);
-    if (error) throw new Error((error as { message?: string }).message || 'Couldn’t load your workouts.');
-    out.push(...(data ?? []));
-    if (!data || data.length < PAGE) return out;
   }
 }
 

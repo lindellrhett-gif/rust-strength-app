@@ -122,6 +122,12 @@ await refused([{ ...strongWorkout(6), sets: [{ exercise_id: bench, weight: 100, 
 await refused([{ ...strongWorkout(6), sets: [{ exercise_id: bench, weight: 100, reps: 5, rpe: 3 }] }], /RPE/, 'an RPE under 5 is refused');
 await refused([{ ...strongWorkout(6), sets: [{ exercise_id: bench, weight: '100', reps: 5 }] }], /missing/, 'a weight sent as text is refused');
 await refused([{ ...strongWorkout(6), name: 'x'.repeat(61) }], /60 characters/, 'a 61-character name is refused');
+const { ended_at: _end, ...noEnd } = strongWorkout(6);
+await refused([noEnd], /missing its times or sets/, 'a workout without an end is refused');
+const { sets: _sets, ...noSets } = strongWorkout(6);
+await refused([noSets], /missing its times or sets/, 'a workout without sets is refused');
+await refused([{ ...strongWorkout(6), sets: [{ exercise_id: bench, reps: 5 }] }], /missing/, 'a set without a weight is refused');
+await refused([{ ...strongWorkout(6), sets: [{ exercise_id: bench, weight: 100 }] }], /missing/, 'a set without reps is refused');
 await refused([strongWorkout(6)], /Unknown import source/, 'an unknown source is refused', { source: 'fitbod' });
 await refused([strongWorkout(6)], /lb or kg/, 'an unknown unit is refused', { unit: 'stone' });
 

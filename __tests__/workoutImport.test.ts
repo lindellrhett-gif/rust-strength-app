@@ -244,6 +244,32 @@ describe('rows that can’t be used', () => {
     expect(parseWorkoutFile(text, NOW).workouts[0].endedAt).toBe(NOW.toISOString());
   });
 
+  it('leaves out a date before 2000, which the server refuses', () => {
+    const text = [header, '1970-01-01 00:00:00,Reset,1h,Bench Press (Barbell),1,100,5,0,0,,,', '2026-12-01 10:00:00,A,1h,Bench Press (Barbell),1,100,5,0,0,,,'].join('\n');
+    const parsed = parseWorkoutFile(text, NOW);
+    expect(parsed.skipped).toEqual({ badDate: 1 });
+    expect(parsed.workouts).toHaveLength(1);
+  });
+
+  it('passes over Strong’s rest timer rows without counting them', () => {
+    const text = [
+      header,
+      '2026-12-01 10:00:00,A,1h,Plank,1,0,0,0,60,,,',
+      '2026-12-01 10:00:00,A,1h,Plank,Rest Timer,0,0,0,90,,,',
+      '2026-12-01 10:00:00,A,1h,Bench Press (Barbell),D,80,8,0,0,,,',
+      '2026-12-01 10:00:00,A,1h,Bench Press (Barbell),F,80,6,0,0,,,',
+    ].join('\n');
+    const parsed = parseWorkoutFile(text, NOW);
+    expect(parsed.skipped).toEqual({});
+    expect(parsed.workouts[0].sets.map((s) => s.seconds || s.reps)).toEqual([60, 8, 6]);
+  });
+
+  it('never cuts an emoji in half when shortening a name', () => {
+    const name = `${'x'.repeat(59)}💪 extra`;
+    const text = [header, `2026-12-01 10:00:00,${name},1h,Bench Press (Barbell),1,100,5,0,0,,,`].join('\n');
+    expect(parseWorkoutFile(text, NOW).workouts[0].name).toBe(`${'x'.repeat(59)}💪`);
+  });
+
   it('drops RPE the app can’t store', () => {
     const text = [header, '2026-12-01 10:00:00,A,1h,Bench Press (Barbell),1,100,5,0,0,,,3', '2026-12-01 10:00:00,A,1h,Bench Press (Barbell),2,100,5,0,0,,,8.3'].join('\n');
     expect(parseWorkoutFile(text, NOW).workouts[0].sets.map((s) => s.rpe)).toEqual([null, 8.5]);
