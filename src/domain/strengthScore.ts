@@ -311,20 +311,19 @@ function usable(set: StrengthSet, family: LiftFamily): boolean {
  */
 export function pickBest(sets: readonly StrengthSet[], family: LiftFamily, bodyweight: number | null): BestPick {
   const valid = sets.filter((s) => usable(s, family)).sort((a, b) => b.e1rm - a.e1rm);
-  const workouts = new Set(valid.map((s) => s.workoutId));
-  const excluded: StrengthSet[] = [];
-  for (const candidate of valid) {
-    if (bodyweight != null && bodyweight > 0 && candidate.e1rm / bodyweight > PLAUSIBLE_MAX[family]) {
-      excluded.push(candidate);
-      continue;
-    }
+  const impossible = (s: StrengthSet) =>
+    bodyweight != null && bodyweight > 0 && s.e1rm / bodyweight > PLAUSIBLE_MAX[family];
+  // Impossible sets are out first, and back nothing up.
+  const excluded = valid.filter(impossible);
+  const plausible = valid.filter((s) => !impossible(s));
+  for (const candidate of plausible) {
     // Backed up by a set close below it from another workout, or by
     // SAME_WORKOUT_BACKING sets in its own (a big jump done for several sets
-    // is real; one stray set beside lighter ones isn't). In a first workout,
-    // one set is enough. With nothing below it at all, the set stands: the
-    // higher ones have already failed.
-    const otherWorkouts = workouts.size > 1;
-    const lower = valid.filter((s) => s !== candidate && s.e1rm <= candidate.e1rm);
+    // is real; one stray set beside lighter ones isn't). With no other
+    // workout below it, one set of its own is enough. With nothing below it
+    // at all, the set stands: the higher ones have already failed.
+    const lower = plausible.filter((s) => s !== candidate && s.e1rm <= candidate.e1rm);
+    const otherWorkouts = lower.some((s) => s.workoutId !== candidate.workoutId);
     const near = lower.filter((s) => s.e1rm * OUTLIER_RATIO >= candidate.e1rm);
     const nearOwn = near.filter((s) => s.workoutId === candidate.workoutId).length;
     const backed =
@@ -372,8 +371,8 @@ export interface StrengthScore {
   score: ScoreValue | null;
   /** What's stopping a score: a lift of the total, or the bodyweight. */
   blocker: 'lifts' | 'bodyweight' | null;
-  /** Any set left out as a likely typo, across lifts. */
-  excludedCount: number;
+  /** Every set left out as a likely typo, across lifts, including lifts left with no best. */
+  excluded: StrengthSet[];
 }
 
 export interface StrengthScoreInput {
@@ -407,10 +406,10 @@ export function computeStrengthScore(input: StrengthScoreInput): StrengthScore {
 
   const lifts: LiftResult[] = [];
   const missing: LiftFamily[] = [];
-  let excludedCount = 0;
+  const allExcluded: StrengthSet[] = [];
   for (const family of LIFT_FAMILIES) {
     const { best, excluded } = pickBest(byFamily.get(family) ?? [], family, bwInUnit);
-    excludedCount += excluded.length;
+    allExcluded.push(...excluded);
     if (!best) {
       missing.push(family);
       continue;
@@ -454,7 +453,7 @@ export function computeStrengthScore(input: StrengthScoreInput): StrengthScore {
     totalKg,
     score,
     blocker: score ? null : !complete ? 'lifts' : 'bodyweight',
-    excludedCount,
+    excluded: allExcluded,
   };
 }
 
@@ -483,10 +482,23 @@ export function scoreLabel(score: ScoreValue): string {
 export function blockerMessage(score: StrengthScore): string | null {
   if (score.blocker === 'bodyweight') return 'Add your bodyweight in Profile to get your score.';
   if (score.blocker !== 'lifts') return null;
-  const needed = TOTAL_LIFTS.filter((f) => score.missing.includes(f)).map((f) => FAMILY_LABEL[f].toLowerCase());
-  const list =
-    needed.length <= 1 ? needed.join('') : `${needed.slice(0, -1).join(', ')} and ${needed[needed.length - 1]}`;
-  return `Log a ${list} to get your score.`;
+  const needed = TOTAL_LIFTS.filter((f) => score.missing.includes(f));
+  const leftOut = needed.filter((f) => wasLeftOut(score, f));
+  if (leftOut.length > 0) {
+    return `Your ${listOf(leftOut)} sets look like typos. Check them below, and your bodyweight.`;
+  }
+  return `Log a ${listOf(needed)} to get your score.`;
+}
+
+/** "squat, bench press and deadlift". */
+function listOf(families: readonly LiftFamily[]): string {
+  const names = families.map((f) => FAMILY_LABEL[f].toLowerCase());
+  return names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+/** A lift with sets logged, every one of them left out as a likely typo. */
+export function wasLeftOut(score: StrengthScore, family: LiftFamily): boolean {
+  return score.missing.includes(family) && score.excluded.some((s) => liftFamilyOf(s.exerciseName) === family);
 }
 
 /** How the score was worked out, in plain lines, for the detail screen. */

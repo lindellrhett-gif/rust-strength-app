@@ -18,6 +18,7 @@ import {
   formatScore,
   levelThresholds,
   scoreLabel,
+  wasLeftOut,
   type TableChoice,
 } from '@/domain/strengthScore';
 import { trimWeight } from '@/lib/format';
@@ -56,7 +57,7 @@ export default function Strength() {
 
   const { unit } = score;
   const value = score.score;
-  const excluded = score.lifts.flatMap((l) => l.excluded);
+  const { excluded } = score;
   const canShare = score.bodyweight != null && score.lifts.length > 0;
 
   return (
@@ -115,7 +116,15 @@ export default function Strength() {
         >
           {LIFT_FAMILIES.map((family) => {
             const lift = score.lifts.find((l) => l.family === family);
-            if (!lift) return <SettingRow key={family} label={FAMILY_LABEL[family]} value="Not logged yet" />;
+            if (!lift) {
+              return (
+                <SettingRow
+                  key={family}
+                  label={FAMILY_LABEL[family]}
+                  value={wasLeftOut(score, family) ? 'Left out, see below' : 'Not logged yet'}
+                />
+              );
+            }
             const badge = liftBadge(lift);
             return (
               <SettingRow

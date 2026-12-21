@@ -16,6 +16,7 @@ import {
   pickBest,
   resolveBodyweight,
   strengthTableKey,
+  wasLeftOut,
   type Bodyweight,
   type StrengthSet,
 } from '../src/domain/strengthScore';
@@ -193,6 +194,13 @@ describe('pickBest', () => {
     expect(pick.excluded).toEqual([]);
   });
 
+  it('doesn’t let an impossible session make a lone real one look doubtful', () => {
+    const typos = [set('Squat', 2250, 'a'), set('Squat', 2250, 'a'), set('Squat', 2250, 'a')];
+    const pick = pickBest([...typos, set('Squat', 315, 'b'), set('Squat', 262, 'b')], 'squat', 180);
+    expect(pick.best?.e1rm).toBe(315);
+    expect(pick.excluded).toEqual(typos);
+  });
+
   it('needs two of its own sets to back a big jump when there are other workouts', () => {
     const stray = set('Squat', 300, 'w2');
     const pick = pickBest([set('Squat', 150, 'w1'), stray, set('Squat', 160, 'w2')], 'squat', null);
@@ -345,7 +353,17 @@ describe('computeStrengthScore', () => {
     const s = computeStrengthScore({ sets: [...full, typo], unit: 'kg', bodyweight: BW_90, table: 'men' });
     expect(s.lifts[1].e1rm).toBe(120);
     expect(s.lifts[1].excluded).toEqual([typo]);
-    expect(s.excludedCount).toBe(1);
+    expect(s.excluded).toEqual([typo]);
+  });
+
+  it('keeps the sets of a lift left with no best, and says so', () => {
+    // Bodyweight mistyped as 38 kg: every deadlift is over 5.5x.
+    const s = computeStrengthScore({ sets: full, unit: 'kg', bodyweight: { kg: 38, source: 'profile' }, table: 'men' });
+    expect(s.missing).toContain('deadlift');
+    expect(wasLeftOut(s, 'deadlift')).toBe(true);
+    expect(wasLeftOut(s, 'row')).toBe(false);
+    expect(s.excluded.filter((x) => x.exerciseName === 'Conventional Deadlift')).toHaveLength(3);
+    expect(blockerMessage(s)).toBe('Your deadlift sets look like typos. Check them below, and your bodyweight.');
   });
 
   it('ignores lifts that are not main lifts', () => {
