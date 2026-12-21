@@ -219,7 +219,7 @@ Sources:
    needed for them. Steps shared with friends and weigh-ins reaching the coach
    are both user-facing and user-initiated; both must be in the privacy policy.
 
-## Legal wording needed (src/legal, not changed on this branch)
+## Legal wording (src/legal, done in documents version 1.10.0)
 
 Privacy Policy and the French version:
 - A section "Apple Health and Health Connect": off unless turned on; what is

@@ -6,7 +6,7 @@ import { LEGAL, representative } from '../config';
  * TERMS_FR_SOURCE_VERSION must equal LEGAL.version, and a test checks that.
  * Translation not yet reviewed by a French-speaking lawyer.
  */
-export const TERMS_FR_SOURCE_VERSION = '1.9.3';
+export const TERMS_FR_SOURCE_VERSION = '1.10.0';
 
 export const TERMS_OF_SERVICE_FR = `# Conditions d’utilisation
 
@@ -23,10 +23,13 @@ ${LEGAL.appName} est un outil de consignation et de calcul. Ce **n’est pas** u
 - Les suggestions de charge sont produites par une **formule mathématique** appliquée aux chiffres que vous saisissez. Ce sont des estimations, pas une prescription.
 - Le maximum estimé sur une répétition est une **estimation**, pas une mesure, ni une cible sécuritaire.
 - Les entraînements générés sont des **suggestions générales** établies à partir de votre équipement et de votre historique, et non un programme conçu pour vous par un professionnel.
-- La distance, l’allure, le dénivelé, les pas et les calories d’une course enregistrée sont des **estimations** tirées du GPS et des capteurs de mouvement de votre téléphone, qui peuvent être inexactes, surtout près de grands immeubles, sous les arbres ou dans les tunnels.
+- Les programmes sont des **plans généraux** tirés de la bibliothèque de l’Application. Leurs charges viennent d’une formule appliquée à ce que vous consignez, et ils ne sont pas conçus pour vous par un professionnel.
+- La distance, l’allure, le dénivelé, les pas et les calories d’une course enregistrée sont des **estimations** tirées du GPS et des capteurs de mouvement de votre téléphone, qui peuvent être inexactes, surtout près de grands immeubles, sous les arbres ou dans les tunnels. Il en va de même de la distance et des calories actives que l’Application enregistre dans Apple Health ou Health Connect.
+- Le Strength Score et les niveaux par levée sont des **estimations** tirées d’une formule publique (DOTS) et des repères approximatifs de l’Application selon le multiple du poids corporel. Ce ne sont ni une norme, ni un résultat de test, ni une mesure de votre santé.
 - Les trophées et les séries sont là pour vous motiver. Rien dans l’Application ne constitue une recommandation de vous entraîner malgré la douleur, une blessure ou l’épuisement.
 - Les calories et les nutriments du journal alimentaire proviennent des étiquettes des aliments, d’USDA FoodData Central, d’Open Food Facts (dont les fiches sont ajoutées par ses utilisateurs) et de ce que vous saisissez. Ils peuvent être erronés ou manquants. Vérifiez l’étiquette quand c’est important pour vous.
 - L’objectif calorique est une **estimation** tirée d’une équation standard (Mifflin-St Jeor) et des chiffres que vous entrez. Ce n’est ni un plan de régime ni un conseil en nutrition. Les objectifs de perte de poids ne sont offerts qu’aux adultes, d’après l’année de naissance que vous entrez.
+- L’objectif calorique adaptatif est une **estimation** tirée des aliments, de l’exercice et des pesées que vous consignez et des réponses au calculateur d’objectif, et n’est fiable que dans la mesure où vous consignez bien. Ce n’est ni une mesure, ni un plan de régime, ni un avis médical. Il ne suggère des objectifs de perte de poids qu’aux adultes, d’après l’année de naissance que vous entrez.
 
 **Le coach IA.** Les réponses, les notes d’entraînement et les bilans du coach sont rédigés par une intelligence artificielle à partir des renseignements que vous enregistrez. Ils peuvent être erronés ou incomplets, et ne constituent pas des conseils médicaux, nutritionnels ou professionnels. Le coach n’est ni une personne, ni un thérapeute, ni un conseiller. Ne l’utilisez pas à la place d’un médecin, d’un physiothérapeute, d’un diététiste ou d’un entraîneur qualifié, et arrêtez-vous pour obtenir de l’aide si quelque chose vous fait mal. Vous êtes responsable de ce que vous décidez de faire. Si vous pensez à vous faire du mal, communiquez avec une ligne d’écoute ou les services d’urgence, pas avec le coach : la façon dont le coach répond à ces messages est décrite (en anglais) à ${LEGAL.coachSafetyUrl}
 
@@ -64,7 +67,7 @@ L’Application comporte une dimension sociale : d’autres utilisateurs peuvent
 - Utiliser l’Application pour concevoir un produit concurrent
 - Tenter d’amener le coach IA à produire du contenu nuisible, de contourner ses limites ou ses règles de sécurité, ou de l’utiliser à toute autre fin que votre propre entraînement
 
-**Photos (dans les versions de l’Application qui les proposent).** Vous devez avoir 18 ans ou plus pour ajouter des photos. Ne publiez que des photos que vous avez prises ou que vous avez le droit de partager. Ne publiez ni nudité ni contenu sexuel, rien qui sexualise une personne de moins de 18 ans, ni violence ou blessures graphiques, ni automutilation, ni symboles haineux, ni consommation de drogues illégales, ni armes brandies de façon menaçante, ni documents privés de qui que ce soit. Les photos sont vérifiées automatiquement avant d’être montrées, et nous retirons les photos et suspendons les comptes qui enfreignent ces règles. Nous signalons tout contenu d’abus sexuel sur mineur aux autorités.
+**Photos (dans les versions de l’Application qui les proposent).** Vous devez avoir 18 ans ou plus pour ajouter des photos, qu’il s’agisse de photos d’entraînement ou de photos de progression privées. Ne publiez que des photos que vous avez prises ou que vous avez le droit de partager, et n’ajoutez comme photos de progression que des photos de vous-même. Ne publiez ni nudité ni contenu sexuel, rien qui sexualise une personne de moins de 18 ans, ni violence ou blessures graphiques, ni automutilation, ni symboles haineux, ni consommation de drogues illégales, ni armes brandies de façon menaçante, ni documents privés de qui que ce soit. Ces règles s’appliquent aussi aux photos de progression, même si personne d’autre ne les voit. Les photos d’entraînement sont vérifiées automatiquement avant d’être montrées, et nous retirons les photos et suspendons les comptes qui enfreignent ces règles. Les photos de progression ne sont ni vérifiées automatiquement ni examinées, puisque vous êtes la seule personne à pouvoir les voir, mais si nous apprenons que l’une d’elles enfreint ces règles, nous pouvons la supprimer et suspendre votre compte. Nous signalons tout contenu d’abus sexuel sur mineur aux autorités.
 
 ## 5. Contenu que vous créez
 

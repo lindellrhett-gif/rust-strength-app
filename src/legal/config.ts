@@ -184,7 +184,26 @@ export const LEGAL = {
   // already list, sent to nobody new, and the referral line only says that
   // a workout must be done in the App to count. Publish it with app 1.6, not
   // with 1.5.0: 1.9.2 goes live alone first.
-  version: '1.9.3',
+  // 1.10.0 (the Q2 features): programs (0064: the program, training days,
+  // place in it and target weights, as training data); body measurements and
+  // private progress photos (0065: 18+, Pro, US-only to add, a private
+  // bucket, never shared, never checked, never sent to the coach or
+  // Anthropic, deleted at once and swept by photo-cleanup, listed in the
+  // export, and the photo rules in the Terms); adaptive calorie goals (0066:
+  // the estimate, suggestion and decision of each check-in, no deficit under
+  // 18 or without a birth year, not read by the coach); the Strength Score
+  // (worked out on the phone, the DOTS table choice kept on the phone, a
+  // share card without bodyweight); and Apple Health / Health Connect sync
+  // (what is written and read, weigh-ins read reaching the account and the
+  // coach, no iCloud storage of the app's own, Google's Limited Use statement). A minor bump,
+  // so everyone accepts again: measurements and body photos are new kinds of
+  // health data, the Health Data policy promises separate consent before
+  // health data is collected or shared in a way it doesn't describe, Apple
+  // Health and Health Connect are new places health data goes, and a
+  // weigh-in read from them can reach Anthropic. The Terms gain new rules
+  // for progress photos too. Publish it with the app version that ships
+  // these features, not before.
+  version: '1.10.0',
 
   /** Last substantive edit to the documents. */
   lastUpdated: 'December 21, 2026',
