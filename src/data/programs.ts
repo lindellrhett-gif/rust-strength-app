@@ -230,22 +230,34 @@ export function useStartProgramSession() {
   return { startSession, isPending: startWorkout.isPending };
 }
 
+/** The program as it was before a workout moved it on: what the review re-judges from. */
+const programBefore = (workoutId: string) => ['program-before', workoutId] as const;
+
 /**
- * Called once a workout is finished, and reviewed if Finish opened the
- * review: if it was the program's session, works out next time's weights
- * from the sets logged in it (as this phone has them, signal or not, with
- * any corrections the review saved) and moves the program on. The session
- * counts for the day it was started. Returns how each lift went, or null
- * when the workout wasn't a program session or had none of its lifts in it
- * (then the program stays on that session).
+ * Called as a workout is finished: if it was the program's session, works
+ * out next time's weights from the sets logged in it (as this phone has
+ * them, signal or not) and moves the program on. The session counts for the
+ * day it was started.
+ *
+ * Called again from the review with the sets it corrected, it works the
+ * session out again from where the program stood before it, so a mistyped
+ * set doesn't move a weight. Returns how each lift went, or null when the
+ * workout wasn't a program session or had none of its lifts in it (then the
+ * program stays on that session).
  */
 export function useAdvanceProgramOnFinish() {
   const client = useQueryClient();
   const save = useSaveProgram();
   return useCallback(
     (workoutId: string, corrections: Record<string, { weight: number; reps: number }> = {}): LiftResult[] | null => {
-      const raw = client.getQueryData<ProgramState | null>(qk.program);
-      if (!raw || raw.currentWorkoutId !== workoutId) return null;
+      const current = client.getQueryData<ProgramState | null>(qk.program);
+      const before = client.getQueryData<ProgramState>(programBefore(workoutId));
+      // Counted already, and nothing done since: count it again, corrected.
+      const recount =
+        !!current && !!before && current.lastWorkoutId === workoutId && current.completed === before.completed + 1;
+      const raw = recount ? before : current;
+      if (!raw || (!recount && raw.currentWorkoutId !== workoutId)) return null;
+      if (recount && Object.keys(corrections).length === 0) return null;
       const unit = client.getQueryData<Profile>(qk.profile)?.unit ?? raw.unit;
       const state = stateInUnit(raw, unit);
       const program = programById(state.programId);
@@ -272,8 +284,11 @@ export function useAdvanceProgramOnFinish() {
       const startedAt = client.getQueryData<Workout | null>(qk.workout(workoutId))?.started_at;
       const day = toLocalDateString(startedAt ?? new Date());
       const next = advanceProgram({ state, workoutId, setsByKey, today: day, program });
-      // Nothing of the session logged: it stays the next one.
-      save(next ? next.state : { ...state, currentWorkoutId: null });
+      if (next) client.setQueryData(programBefore(workoutId), state);
+      // Nothing of the session logged: it stays the next one. (A recount
+      // keeps the session: corrections can't remove every set.)
+      if (next) save({ ...next.state, status: recount ? current!.status : next.state.status });
+      else if (!recount) save({ ...state, currentWorkoutId: null });
       return next?.results ?? null;
     },
     [client, save],

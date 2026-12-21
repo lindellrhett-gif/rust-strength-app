@@ -350,11 +350,10 @@ describe('judging a lift', () => {
     expect(judgeLift(item, sets(3, 99.5, 12)).outcome).toBe('top');
   });
 
-  it('counts a set rounded down to the equipment’s step as at the weight', () => {
-    // 65 planned on a 10 lb stack: suggested 60.
-    const pulldown = { sets: 3, repLow: 8, repHigh: 12, weight: 65 };
-    expect(judgeLift(pulldown, sets(3, 60, 12), 5).outcome).toBe('top');
-    expect(judgeLift(pulldown, sets(3, 55, 12), 5).outcome).toBe('missed');
+  it('allows the slack it is given, and no more', () => {
+    const curl = { sets: 2, repLow: 10, repHigh: 15, weight: 15 };
+    expect(judgeLift(curl, sets(2, 12.5, 15), 2.5).outcome).toBe('top');
+    expect(judgeLift(curl, sets(2, 10, 15), 2.5).outcome).toBe('missed');
   });
 
   it('extra sets beyond the plan don’t hurt', () => {
@@ -583,10 +582,11 @@ describe('the recommender in a program session', () => {
     expect(lines[1]).toMatch(/light starting weight/);
   });
 
-  it('rounds to the equipment’s step, and says so', () => {
-    const rec = recommendWithProgram({ ...input, increment: 10, program: target, sessionSets: [] });
-    expect(rec.suggestedWeight).toBe(140);
-    expect(explainSuggestion({ kind: 'weighted', rec }, ctx)).toContain('Rounded to 140 lb for the equipment in use.');
+  it('rounds up to the equipment’s step, never down, and says so', () => {
+    const rec = recommendWithProgram({ ...input, increment: 25, program: target, sessionSets: [] });
+    expect(rec.suggestedWeight).toBe(150);
+    expect(recommendWithProgram({ ...input, increment: 10, program: target, sessionSets: [] }).suggestedWeight).toBe(140);
+    expect(explainSuggestion({ kind: 'weighted', rec }, ctx)).toContain('Rounded to 150 lb for the equipment in use.');
   });
 
   it('eases off after a set today short of the reps, never above the program', () => {

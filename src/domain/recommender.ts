@@ -622,8 +622,8 @@ export interface ProgramBasis {
 }
 
 /**
- * The next set in a program session: the program's weight, rounded to the
- * equipment's step. The usual recommendation is still worked out alongside
+ * The next set in a program session: the program's weight, rounded up to
+ * the equipment's step. The usual recommendation is still worked out alongside
  * (its estimate is shown for reference), and one thing overrides the
  * program: when the last working set of this exercise today was at the
  * program's weight and fell short of its reps, the next one follows today's
@@ -638,7 +638,8 @@ export function recommendWithProgram(
 ): Recommendation & { program: ProgramBasis } {
   const target = input.program;
   const base = recommendNextWeight({ ...input, targetRepLow: target.repLow, targetRepHigh: target.repHigh });
-  let planned = roundToIncrement(target.weight, input.increment, 'nearest');
+  // Up, never down: a set at a weight under the plan wouldn't count as done (progression.ts).
+  let planned = roundToIncrement(target.weight, input.increment, 'up');
   if (planned <= 0) planned = input.increment > 0 ? input.increment : 1;
 
   const today = input.sessionSets.filter((s) => !s.isWarmup && s.weight > 0 && s.reps > 0);

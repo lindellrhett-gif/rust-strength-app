@@ -371,12 +371,15 @@ export function registerMutationDefaults(client: QueryClient): void {
     },
   });
   // Refreshed only once the last queued program write is in, so a read can't
-  // bring an older state back over a newer one still waiting to be sent.
-  const programSettled = () => {
-    if (client.isMutating({ mutationKey: mk.saveProgram }) + client.isMutating({ mutationKey: mk.stopProgram }) <= 1) {
-      void client.invalidateQueries({ queryKey: qk.program });
-    }
-  };
+  // bring an older state back over a newer one still waiting to be sent. On
+  // the next turn: during onSettled the write still counts as pending, and the
+  // read would take a refused write for one still queued (src/data/programs.ts).
+  const programSettled = () =>
+    setTimeout(() => {
+      if (client.isMutating({ mutationKey: mk.saveProgram }) + client.isMutating({ mutationKey: mk.stopProgram }) === 0) {
+        void client.invalidateQueries({ queryKey: qk.program });
+      }
+    }, 0);
   client.setMutationDefaults(mk.saveProgram, { mutationFn: saveProgramRow, scope: ms.program, onSettled: programSettled });
   client.setMutationDefaults(mk.stopProgram, { mutationFn: stopProgramRow, scope: ms.program, onSettled: programSettled });
   client.setMutationDefaults(mk.updateProfile, {

@@ -115,13 +115,13 @@ export default function ReviewWorkout() {
   const setProblem =
     changedSets.map((s) => liveEditProblem(s, draft.edits[s.id])).find((p) => p != null) ?? null;
 
-  /** `saved`: the sets this review corrected, which a program session is judged on. */
+  /** `saved`: the sets this review corrected. A program session is counted again with them. */
   const leave = (saved: { id: string; patch: { weight: number; reps: number } }[] = []) => {
-    if (afterFinish) {
-      // Finish held the program back for this review (app/workout/[id].tsx).
+    if (saved.length > 0) {
       advanceProgram(id!, Object.fromEntries(saved.map((s) => [s.id, { weight: s.patch.weight, reps: s.patch.reps }])));
-      router.replace({ pathname: '/workout/summary', params: { id } });
-    } else router.back();
+    }
+    if (afterFinish) router.replace({ pathname: '/workout/summary', params: { id } });
+    else router.back();
   };
 
   const setLength = (h: number, m: number) =>

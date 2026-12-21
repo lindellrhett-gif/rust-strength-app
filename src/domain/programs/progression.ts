@@ -60,9 +60,9 @@ export interface Judgement {
 
 /**
  * How a lift went against its plan. A set up to `slack` under the planned
- * weight still counts as at it: the set screen rounds the program's weight
- * to the equipment's step (a 10 lb stack puts 65 at 60 or 70), and a set
- * done at the weight suggested mustn't count as a miss.
+ * weight still counts as at it. (The set screen rounds a program's weight up
+ * to the equipment's step, never down, so a set at the weight it suggested
+ * is never under.)
  */
 export function judgeLift(
   item: Pick<PlannedProgramSet, 'sets' | 'repLow' | 'repHigh' | 'weight'>,
@@ -202,8 +202,8 @@ export function advanceProgram(input: {
   const targets = { ...state.targets };
   for (const [i, e] of session.exercises.entries()) {
     const item = plan.items[i];
-    // Rounding to a step leaves a set at most half a step under: one step is ample.
-    const judgement = judgeLift(item, input.setsByKey[e.key] ?? [], weightStep(state.unit));
+    // Half a step: a plate or stack that doesn't quite match, never a lighter weight.
+    const judgement = judgeLift(item, input.setsByKey[e.key] ?? [], weightStep(state.unit) / 2);
     const before = targets[e.key] ?? item.target;
     const after = progressLift({
       exercise: e,
