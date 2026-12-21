@@ -310,6 +310,8 @@ export const qk = {
   machineHistory: ['sets', 'machines'] as const,
   totals: ['stats', 'totals'] as const,
   prs: ['stats', 'prs'] as const,
+  /** The main lifts' heaviest sets, for the Strength Score (src/data/strengthScore.ts). Under 'stats', so a finished, imported or edited workout refreshes it. */
+  strengthSets: ['stats', 'strength-sets'] as const,
   workoutDates: ['stats', 'workout-dates'] as const,
   weeklyCoverage: (weekStart: string) => ['stats', 'coverage', weekStart] as const,
   /** A month's workouts, sets and earlier bests, for its recap. Under 'stats', so a finished or edited workout, or a set changed, refreshes it. */
