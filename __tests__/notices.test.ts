@@ -12,13 +12,23 @@ import { ANDROID_NOTICES } from '../src/legal/noticesAndroid';
 /** Only the Android app links these (package.json, expo.autolinking.ios). */
 const ANDROID_ONLY = ['expo-system-ui'];
 
+/**
+ * Added with Apple Health and Health Connect sync (store/HEALTH_SYNC.md) and
+ * not in the generated notices yet: `npm run notices` rewrites src/legal,
+ * which is regenerated before the release that ships them. Take them out of
+ * this list then; the last check fails once they are listed, as a reminder.
+ */
+const AWAITING_NOTICES = ['@kingstinct/react-native-healthkit', 'react-native-nitro-modules', 'react-native-health-connect'];
+
 /** In package.json but not in the iOS release bundle: build-only, debug-only, web-only, or Android-only. */
 const NOT_IN_RELEASE = ['@bacons/apple-targets', 'expo-build-properties', 'expo-dev-client', 'react-dom', 'react-hook-form', 'zod', ...ANDROID_ONLY];
 
 describe('acknowledgements', () => {
   it('list every dependency the app ships', () => {
     const deps = Object.keys(JSON.parse(readFileSync('package.json', 'utf8')).dependencies as Record<string, string>);
-    const missing = deps.filter((d) => !NOT_IN_RELEASE.includes(d) && !THIRD_PARTY_NOTICES.includes(`- ${d} `));
+    const missing = deps.filter(
+      (d) => !NOT_IN_RELEASE.includes(d) && !AWAITING_NOTICES.includes(d) && !THIRD_PARTY_NOTICES.includes(`- ${d} `),
+    );
     expect(missing).toEqual([]);
   });
 
@@ -39,6 +49,11 @@ describe('acknowledgements', () => {
       expect(THIRD_PARTY_NOTICES).not.toContain(`- ${name} `);
     }
     expect(ANDROID_NOTICES).toContain('Permission is hereby granted');
+  });
+
+  it('waits only for packages the notices really don’t list yet', () => {
+    const listed = AWAITING_NOTICES.filter((d) => `${THIRD_PARTY_NOTICES}\n${ANDROID_NOTICES}`.includes(`- ${d} `));
+    expect(listed).toEqual([]);
   });
 
   it('stays out of the renderer’s way: no tables, and only the headings it writes', () => {
