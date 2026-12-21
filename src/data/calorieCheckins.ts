@@ -22,17 +22,17 @@ import {
   type CalorieCheckin,
   type CheckinWeekday,
 } from '@/domain/nutrition/adaptive';
+import type { ActivityRecord } from '@/domain/activities';
 import { exerciseCaloriesForDay } from '@/domain/exercise';
 import { goalFor, type NutritionGoal } from '@/domain/nutrition/totals';
 import { addDays } from '@/domain/stats';
-import { toLocalDateString } from '@/lib/dates';
+import { localMidnight, toLocalDateString } from '@/lib/dates';
 import type { Json } from '@/lib/database.types';
 import { qk } from '@/lib/queryClient';
 import { supabase } from '@/lib/supabase';
 import { useToday } from '@/lib/useToday';
 import { useAuth } from '@/providers/AuthProvider';
 
-import { useActivities } from './activities';
 import { useDiaryRange, useNutritionGoals, useNutritionSettings, useWeighIns } from './nutrition';
 import { checkinFromRow, checkinToRow, goalToRow } from './nutritionRows';
 import { useProfile } from './profile';
@@ -51,6 +51,42 @@ export function useCalorieCheckins() {
         .limit(104);
       if (error) throw error;
       return (data ?? []).map(checkinFromRow);
+    },
+  });
+}
+
+/**
+ * Activities logged from `from` to `to` (local dates), with calories, for
+ * the exercise the diary adds back. By date, not the newest 100 the rest of
+ * the app reads, so a busy month is counted whole. Under 'activities', so
+ * logging or deleting one refreshes it.
+ */
+export function useActivitiesBetween(from: string, to: string) {
+  const { userId } = useAuth();
+  return useQuery({
+    queryKey: [...qk.activities, 'between', from, to] as const,
+    enabled: !!userId && from <= to,
+    queryFn: async (): Promise<ActivityRecord[]> => {
+      const { data, error } = await supabase
+        .from('activities')
+        .select('id, kind, name, performed_at, duration_seconds, distance, distance_unit, steps, calories')
+        // A day either side, since the local date is decided on the phone.
+        .gte('performed_at', localMidnight(addDays(from, -1)).toISOString())
+        .lt('performed_at', localMidnight(addDays(to, 2)).toISOString())
+        .order('performed_at')
+        .limit(2000);
+      if (error) throw error;
+      return (data ?? []).map((a) => ({
+        id: a.id,
+        kind: a.kind,
+        name: a.name,
+        performedAt: a.performed_at,
+        durationSeconds: a.duration_seconds,
+        distance: a.distance,
+        distanceUnit: a.distance_unit,
+        steps: a.steps,
+        calories: a.calories,
+      }));
     },
   });
 }
@@ -93,10 +129,12 @@ export function useAnswerCheckin() {
       });
       if (error) throw error;
     },
-    onSettled: (_d, _e, { record }) => {
-      void client.invalidateQueries({ queryKey: qk.calorieCheckins });
-      if (record.decision === 'accepted') void client.invalidateQueries({ queryKey: qk.nutritionGoals });
-    },
+    // Returned, so the mutation stays pending until the card knows it's answered.
+    onSettled: (_d, _e, { record }) =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: qk.calorieCheckins }),
+        record.decision === 'accepted' ? client.invalidateQueries({ queryKey: qk.nutritionGoals }) : null,
+      ]),
   });
 }
 
@@ -123,7 +161,7 @@ export function useAdaptiveCheckin(): AdaptiveCheckin {
   const entries = useDiaryRange(from, to);
   const completed = useCompletedDays(from, to);
   const weighIns = useWeighIns();
-  const activities = useActivities();
+  const activities = useActivitiesBetween(from, to);
   const checkins = useCalorieCheckins();
   const profile = useProfile();
 

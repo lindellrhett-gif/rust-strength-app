@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Card } from '@/components';
@@ -18,7 +19,9 @@ export function CheckinCard({ energyUnit }: { energyUnit: 'kcal' | 'kj' }) {
   const router = useRouter();
   const checkin = useAdaptiveCheckin();
   const answer = useAnswerCheckin();
-  if (!checkin.ready || !checkin.due || !checkin.result) return null;
+  // Answered here: gone at once, whatever the refetch is doing, so it can't be answered twice.
+  const [answeredOn, setAnsweredOn] = useState<string | null>(null);
+  if (!checkin.ready || !checkin.due || !checkin.result || answeredOn === checkin.today) return null;
 
   const r = checkin.result;
   const energy = (kcal: number) => `${formatEnergy(kcal, energyUnit)} ${energyUnitLabel(energyUnit)}`;
@@ -26,6 +29,7 @@ export function CheckinCard({ energyUnit }: { energyUnit: 'kcal' | 'kj' }) {
     answer.mutate(
       { record: checkinRecord(r, decision, checkin.today, checkin.lines), goal: decision === 'accepted' ? r.goal : null },
       {
+        onSuccess: () => setAnsweredOn(checkin.today),
         onError: (e) =>
           Alert.alert('Couldn’t save your answer', e instanceof Error ? e.message : 'Check your connection and try again.'),
       },

@@ -130,6 +130,12 @@ await asUser(db, bob, async () => {
   const target = (await db.query(`select targets, macro_mode from nutrition_goals where starts_on = '2026-12-28'`)).rows[0];
   check('with the macros and other targets sent', target.targets.fiber_g === 30 && target.macro_mode === 'percent', target);
 
+  check(
+    'an acceptance can’t be answered again as kept',
+    /already accepted/.test((await errorOf(() => answer(checkin({ checkin_on: '2026-12-28', decision: 'kept' })))) ?? ''),
+  );
+  await answer({ ...checkin({ checkin_on: '2026-12-28', suggested_kcal: 2100 }) }, goalRow());
+  check('but accepting again is fine', (await goals()).length === 2);
   await answer(checkin({ checkin_on: '2026-12-29', decision: 'kept', suggested_kcal: 2000 }));
   check('keeping leaves the goal alone', (await goals()).length === 2);
 

@@ -107,7 +107,8 @@ revoke all on calorie_checkins from anon;
 -- p_checkin: a calorie_checkins row as JSON (user_id is the caller's,
 -- whatever is sent). p_goal: on an acceptance, the nutrition_goals row to
 -- save, starting on the check-in's day with the suggested calories;
--- otherwise null. Answering again the same day replaces both.
+-- otherwise null. Answering again the same day replaces both, except that
+-- an acceptance can't be turned into "kept".
 create or replace function rpc_answer_calorie_checkin(p_checkin jsonb, p_goal jsonb default null)
 returns void
 language plpgsql
@@ -126,6 +127,14 @@ begin
     raise exception 'Send the check-in.' using errcode = '22023';
   end if;
   c := jsonb_populate_record(null::calorie_checkins, p_checkin);
+
+  -- An acceptance stands: undoing it is a change on the Goals screen, not a
+  -- second answer, which would leave the accepted goal without its record.
+  if exists (select 1 from calorie_checkins x
+              where x.user_id = me and x.checkin_on = c.checkin_on and x.decision = 'accepted')
+     and c.decision is distinct from 'accepted' then
+    raise exception 'You''ve already accepted this check-in. Change your goal on the Goals screen.' using errcode = '22023';
+  end if;
 
   if c.decision = 'accepted' then
     if p_goal is null or jsonb_typeof(p_goal) <> 'object' then
