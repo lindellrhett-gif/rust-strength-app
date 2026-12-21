@@ -7,6 +7,7 @@ import {
   defaultTrainingDays,
   filterPrograms,
   fromLb,
+  nextDueDay,
   nextSessionPlan,
   nextTrainingDay,
   programExerciseIds,
@@ -601,5 +602,26 @@ describe('the recommender in a program session', () => {
     const lines = explainSuggestion({ kind: 'weighted', rec }, ctx);
     expect(lines[0]).toContain('82.5% of your 300 lb training max');
     expect(lines[1]).toMatch(/training max went up 10 lb/);
+  });
+});
+
+describe('when the next session is due', () => {
+  const s = state(linear, { startedOn: '2026-12-20' });
+
+  it('today when it is due today', () => {
+    expect(nextDueDay(s, '2026-12-21', true)).toBe('2026-12-21');
+  });
+
+  it('the next training day after a session today', () => {
+    expect(nextDueDay({ ...s, lastSessionOn: '2026-12-21' }, '2026-12-21', false)).toBe('2026-12-23');
+  });
+
+  it('tomorrow, when today’s training day went to something else', () => {
+    // Monday was a training day, but a planned preset was done instead.
+    expect(nextDueDay(s, '2026-12-21', false)).toBe('2026-12-22');
+  });
+
+  it('nothing while paused', () => {
+    expect(nextDueDay({ ...s, status: 'paused' }, '2026-12-21', true)).toBeNull();
   });
 });

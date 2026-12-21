@@ -25,6 +25,7 @@ import {
   useRecentExerciseIds,
   useSetsForWorkout,
 } from '@/data/sets';
+import { useProgramTarget } from '@/data/programs';
 import { useWorkoutExercises } from '@/data/templates';
 import { parseInlineNumber } from '@/domain/inlineEdit';
 import { isLoadable } from '@/domain/plates';
@@ -47,7 +48,9 @@ import {
   recommendDuration,
   recommendNextWeight,
   recommendReps,
+  recommendWithProgram,
   repRangeOrDefault,
+  type LoggedSet,
 } from '@/domain/recommender';
 import { roundToIncrement } from '@/domain/rounding';
 import { carriedRpe, nextOrderIndex, saveBlocker } from '@/domain/setEntry';
@@ -146,6 +149,9 @@ export default function NewSet() {
     slot?.targetRepHigh ?? profile.data?.target_rep_high ?? 8,
   );
   const rangeFromPreset = slot != null;
+  // In the program's session, the program sets this exercise's weight
+  // (src/data/programs.ts), and its rest.
+  const programTarget = useProgramTarget(workoutId, loadType === 'weighted' ? exerciseId : null);
 
   const bodyWeight = profile.data?.body_weight ?? null;
 
@@ -182,8 +188,38 @@ export default function NewSet() {
     [history.data, machineId, machineSets.data],
   );
 
+  // This exercise's working sets so far in this workout, as this phone has them.
+  const sessionSets = useMemo(
+    (): LoggedSet[] =>
+      (existingSets.data ?? [])
+        .filter((s) => s.exercise_id === exerciseId && !s.is_warmup)
+        .sort((a, b) => a.order_index - b.order_index)
+        .map((s) => ({
+          weight: s.weight,
+          reps: s.reps,
+          rpe: s.rpe,
+          isWarmup: false,
+          machineId: s.machine_id,
+          performedAt: s.performed_at,
+        })),
+    [existingSets.data, exerciseId],
+  );
+
   const weightedRec = useMemo(() => {
     if (!exerciseId || !onMachine || loadType !== 'weighted') return null;
+    if (programTarget) {
+      return recommendWithProgram({
+        history: onMachine.history,
+        targetRepLow: programTarget.repLow,
+        targetRepHigh: programTarget.repHigh,
+        // A program's weights are on 5 lb or 2.5 kg steps; a machine's own step wins.
+        increment: machine?.increment ?? (unit === 'kg' ? 2.5 : 5),
+        currentMachineId: machineId,
+        isFirstWorkingSet,
+        program: programTarget,
+        sessionSets,
+      });
+    }
     return recommendNextWeight({
       history: onMachine.history,
       targetRepLow: repLow,
@@ -192,7 +228,20 @@ export default function NewSet() {
       currentMachineId: machineId,
       isFirstWorkingSet,
     });
-  }, [exerciseId, onMachine, loadType, repLow, repHigh, increment, machineId, isFirstWorkingSet]);
+  }, [
+    exerciseId,
+    onMachine,
+    loadType,
+    repLow,
+    repHigh,
+    increment,
+    machineId,
+    isFirstWorkingSet,
+    programTarget,
+    machine?.increment,
+    unit,
+    sessionSets,
+  ]);
 
   // What to say about machines under the suggestion.
   const machineNotes = useMemo(() => {
@@ -468,7 +517,7 @@ export default function NewSet() {
     // Rest starts the moment the set is in, not when the user next looks at
     // the screen. Warmups are excluded — nobody rests two minutes after a bar.
     if (profile.data?.rest_auto !== false && !isWarmup) {
-      restTimer.start(profile.data?.rest_seconds);
+      restTimer.start(programTarget?.restSeconds ?? profile.data?.rest_seconds);
       // Until the next suggestion is worked out (if this screen stays open),
       // the Lock Screen shows the set just done.
       if (exercise) {
@@ -649,10 +698,13 @@ export default function NewSet() {
           <Text key="why" style={text.caption}>
             {weightedRec.rationale}
           </Text>,
-          <Text key="e1rm" style={text.caption}>
-            Working e1RM ≈ {trimWeight(weightedRec.e1rm ?? 0)} {unit} · {weightedRec.confidence}{' '}
-            confidence
-          </Text>,
+          ...(weightedRec.e1rm != null
+            ? [
+                <Text key="e1rm" style={text.caption}>
+                  Working e1RM ≈ {trimWeight(weightedRec.e1rm)} {unit} · {weightedRec.confidence} confidence
+                </Text>,
+              ]
+            : []),
           ...machineNotes.map((n) => (
             <Text key={n} style={text.caption}>
               {n}

@@ -489,6 +489,22 @@ export function programSessionDue(state: ProgramState | null, today: string, lif
   return false;
 }
 
+/**
+ * The day the next session will be due: today when it is due today
+ * (`dueToday`, which knows about a workout already logged), else the first
+ * day after that it will be, a missed session made up included. Null while
+ * paused or with no days.
+ */
+export function nextDueDay(state: ProgramState | null, today: string, dueToday: boolean): string | null {
+  if (!state || state.status !== 'active') return null;
+  if (dueToday) return today;
+  let day = addDays(today, 1);
+  for (let i = 0; i < 7; i += 1, day = addDays(day, 1)) {
+    if (programSessionDue(state, day, false)) return day;
+  }
+  return null;
+}
+
 /** The next training day on or after `today`, as YYYY-MM-DD. Null with no days. */
 export function nextTrainingDay(state: Pick<ProgramState, 'trainingDays'>, today: string): string | null {
   if (state.trainingDays.length === 0) return null;

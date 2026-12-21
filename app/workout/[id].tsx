@@ -11,6 +11,7 @@ import { RestTimerBar } from '@/components/RestTimerBar';
 import { SaveTemplateModal } from '@/components/SaveTemplateModal';
 import { WorkoutTimer } from '@/components/WorkoutTimer';
 import { useProfile } from '@/data/profile';
+import { useAdvanceProgramOnFinish } from '@/data/programs';
 import { useDeleteSet, useSetsForWorkout, useUpdateSet } from '@/data/sets';
 import {
   useRemoveWorkoutExercise,
@@ -40,6 +41,7 @@ export default function WorkoutScreen() {
   const slots = useWorkoutExercises(id);
   const profile = useProfile();
   const endWorkout = useEndWorkout();
+  const advanceProgram = useAdvanceProgramOnFinish();
   const cancelWorkout = useDeleteWorkout();
   const deleteSet = useDeleteSet(id!);
   const updateSet = useUpdateSet(id!);
@@ -128,6 +130,9 @@ export default function WorkoutScreen() {
             // notification, after the session is already over.
             restTimer.stop();
             endWorkout.end(id!);
+            // A program session moves the program on, with next time's
+            // weights from the sets just logged (src/domain/programs).
+            advanceProgram(id!);
             // Review only when something looks off (a forgotten Finish, a set
             // far from the others); otherwise straight to the summary, which
             // has Edit workout for anything else (src/domain/finishCheck.ts).
