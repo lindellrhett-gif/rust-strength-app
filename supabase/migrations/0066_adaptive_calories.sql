@@ -17,7 +17,11 @@
 --     Your own rows only (RLS), writes need Pro (as 0039) and a consent
 --     record (as 0048). Deleting the account removes them (on delete
 --     cascade from auth.users).
---  3. "Download my data" adds the check-ins under nutrition.calorie_checkins.
+--  3. rpc_answer_calorie_checkin saves the answer, and on an acceptance the
+--     new goal, in one transaction, so a goal never changes without its
+--     record or the other way round. Security invoker, so the row policies,
+--     the Pro policies and the consent trigger all apply as to any write.
+--  4. "Download my data" adds the check-ins under nutrition.calorie_checkins.
 --     The export as it stands is kept as private.export_before_checkins and
 --     added to, as 0056 did, so whatever earlier migrations put in it stays.
 --     A later migration that rewrites rpc_export_my_data must keep this
@@ -98,7 +102,70 @@ create trigger require_health_consent before insert or update on calorie_checkin
 revoke all on calorie_checkins from anon;
 
 -- ---------------------------------------------------------------------------
--- 3. Download my data
+-- 3. Answering a check-in
+-- ---------------------------------------------------------------------------
+-- p_checkin: a calorie_checkins row as JSON (user_id is the caller's,
+-- whatever is sent). p_goal: on an acceptance, the nutrition_goals row to
+-- save, starting on the check-in's day with the suggested calories;
+-- otherwise null. Answering again the same day replaces both.
+create or replace function rpc_answer_calorie_checkin(p_checkin jsonb, p_goal jsonb default null)
+returns void
+language plpgsql
+security invoker
+set search_path = public, pg_catalog
+as $$
+declare
+  me uuid := auth.uid();
+  c calorie_checkins;
+  g nutrition_goals;
+begin
+  if me is null then
+    raise exception 'Sign in to answer the check-in.' using errcode = '42501';
+  end if;
+  if p_checkin is null or jsonb_typeof(p_checkin) <> 'object' then
+    raise exception 'Send the check-in.' using errcode = '22023';
+  end if;
+  c := jsonb_populate_record(null::calorie_checkins, p_checkin);
+
+  if c.decision = 'accepted' then
+    if p_goal is null or jsonb_typeof(p_goal) <> 'object' then
+      raise exception 'An accepted check-in needs its goal.' using errcode = '22023';
+    end if;
+    g := jsonb_populate_record(null::nutrition_goals, p_goal);
+    if g.starts_on is distinct from c.checkin_on or g.kcal is distinct from c.suggested_kcal then
+      raise exception 'The goal must be the one suggested, from the check-in''s day.' using errcode = '22023';
+    end if;
+    insert into nutrition_goals (user_id, starts_on, kcal, protein_g, carbs_g, fat_g, macro_mode, targets, meal_split)
+    values (me, g.starts_on, g.kcal, g.protein_g, g.carbs_g, g.fat_g, coalesce(g.macro_mode, 'percent'),
+            coalesce(g.targets, '{}'::jsonb), g.meal_split)
+    on conflict (user_id, starts_on) do update set
+      kcal = excluded.kcal, protein_g = excluded.protein_g, carbs_g = excluded.carbs_g, fat_g = excluded.fat_g,
+      macro_mode = excluded.macro_mode, targets = excluded.targets, meal_split = excluded.meal_split;
+  elsif p_goal is not null then
+    raise exception 'Only an accepted check-in changes the goal.' using errcode = '22023';
+  end if;
+
+  insert into calorie_checkins (user_id, checkin_on, decision, status, previous_kcal, suggested_kcal, expenditure_kcal,
+                                avg_intake_kcal, trend_kg_per_week, logged_days, weigh_ins, rate_kg_per_week,
+                                confidence, notes, explanation)
+  values (me, c.checkin_on, c.decision, c.status, c.previous_kcal, c.suggested_kcal, c.expenditure_kcal,
+          c.avg_intake_kcal, c.trend_kg_per_week, coalesce(c.logged_days, 0), coalesce(c.weigh_ins, 0),
+          coalesce(c.rate_kg_per_week, 0), coalesce(c.confidence, 0), coalesce(c.notes, '{}'),
+          coalesce(c.explanation, ''))
+  on conflict (user_id, checkin_on) do update set
+    decision = excluded.decision, status = excluded.status, previous_kcal = excluded.previous_kcal,
+    suggested_kcal = excluded.suggested_kcal, expenditure_kcal = excluded.expenditure_kcal,
+    avg_intake_kcal = excluded.avg_intake_kcal, trend_kg_per_week = excluded.trend_kg_per_week,
+    logged_days = excluded.logged_days, weigh_ins = excluded.weigh_ins, rate_kg_per_week = excluded.rate_kg_per_week,
+    confidence = excluded.confidence, notes = excluded.notes, explanation = excluded.explanation,
+    created_at = now();
+end $$;
+
+revoke all on function rpc_answer_calorie_checkin(jsonb, jsonb) from public, anon;
+grant execute on function rpc_answer_calorie_checkin(jsonb, jsonb) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 4. Download my data
 -- ---------------------------------------------------------------------------
 do $$
 begin

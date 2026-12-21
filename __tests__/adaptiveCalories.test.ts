@@ -585,3 +585,37 @@ describe('checkinHistoryLine', () => {
     expect(checkinHistoryLine({ ...base, status: 'inconsistent' }, kcal)).toContain('didn’t add up');
   });
 });
+
+describe('review fixes', () => {
+  it('food starts from the first weigh-in kept, not one dropped as a typo', () => {
+    const w = weighIns({ endKg: 85, perWeek: -0.3, span: 14 });
+    w.push({ id: 'typo', measuredOn: addDays(TODAY, -27), kg: 58 });
+    const d = days(28, (i) => (i < 14 ? 4000 : 2450));
+    const r = adaptiveEstimate(input({ days: d, weighIns: w, previous: null }));
+    expect(r.notes).toContain('outliers_dropped');
+    expect(r.from).toBe(addDays(TODAY, -14));
+    expect(r.avgIntakeKcal).toBe(2450);
+  });
+
+  it('a wild slope without a suggestion isn’t kept in the history', () => {
+    // Four weigh-ins, one typed in the wrong unit: too few to drop it.
+    const w: WeighIn[] = [
+      { id: 'a', measuredOn: addDays(TODAY, -12), kg: 81 },
+      { id: 'b', measuredOn: addDays(TODAY, -8), kg: 81 },
+      { id: 'c', measuredOn: addDays(TODAY, -4), kg: 80.5 },
+      { id: 'd', measuredOn: TODAY, kg: 180 },
+    ];
+    const r = adaptiveEstimate(input({ weighIns: w }));
+    expect(r.status).toBe('inconsistent');
+    expect(Math.abs(r.trendKgPerWeek!)).toBeGreaterThan(10);
+    expect(checkinRecord(r, 'kept', TODAY, []).trendKgPerWeek).toBeNull();
+  });
+
+  it('a calculator estimate below what a body plausibly burns isn’t a starting point', () => {
+    // 20 kg, 50 cm, 120 years old: the equation goes below zero.
+    const r = adaptiveEstimate(
+      input({ previous: null, settings: { ...ADULT, heightCm: 50, birthYear: 1906, sex: 'female' }, weighIns: weighIns({ endKg: 21, perWeek: 0 }) }),
+    );
+    expect(r.prior).toBeNull();
+  });
+});

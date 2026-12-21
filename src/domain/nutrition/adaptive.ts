@@ -101,6 +101,9 @@ export const MAX_GAIN_SHARE_PER_WEEK = 0.005;
 export const OUTLIER_KG = 2.5;
 export const OUTLIER_SHARE = 0.03;
 
+/** The largest weekly trend the check-in history keeps (the database's bound). */
+export const MAX_STORED_TREND_KG = 10;
+
 /** A suggestion closer than this to the current goal is "no change". */
 export const MIN_CHANGE_KCAL = 20;
 
@@ -233,6 +236,28 @@ function fitLine(points: readonly { x: number; y: number }[]): { slope: number; 
   return { slope, intercept: my - slope * mx };
 }
 
+function median(values: number[]): number {
+  const v = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(v.length / 2);
+  return v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2;
+}
+
+/**
+ * A line that a few wild points can't pull (Theil–Sen: the median of the
+ * slopes between every pair, through the median point), for finding them.
+ */
+function robustLine(points: readonly { x: number; y: number }[]): { slope: number; intercept: number } | null {
+  const slopes: number[] = [];
+  for (let i = 0; i < points.length; i += 1) {
+    for (let j = i + 1; j < points.length; j += 1) {
+      if (points[j].x !== points[i].x) slopes.push((points[j].y - points[i].y) / (points[j].x - points[i].x));
+    }
+  }
+  if (slopes.length === 0) return null;
+  const slope = median(slopes);
+  return { slope, intercept: median(points.map((p) => p.y - slope * p.x)) };
+}
+
 export interface WeightLine {
   /** kg a day. */
   slopePerDay: number;
@@ -241,15 +266,18 @@ export interface WeightLine {
   /** Weigh-ins used, outliers left out. */
   count: number;
   spanDays: number;
+  /** The first weigh-in kept. */
+  firstDay: string;
   dropped: number;
 }
 
 /**
- * The trend line through the weigh-ins from `from` to `today`. One weigh-in
- * a day (the latest given wins). A weigh-in further from the first line
- * than OUTLIER_KG (or OUTLIER_SHARE of the weight, whichever is more) is
- * dropped and the line fitted again, as long as enough are left. Null with
- * fewer than two weigh-ins on different days.
+ * The trend line through the weigh-ins from `from` to `today`: least
+ * squares, one weigh-in a day (the last one given for a day wins). With
+ * five or more, a weigh-in further than OUTLIER_KG (or OUTLIER_SHARE of the
+ * weight, whichever is more) from a robust line through them all is
+ * dropped first, as long as enough are left. Null with fewer than two
+ * weigh-ins on different days.
  */
 export function weightLine(weighIns: readonly WeighIn[], from: string, today: string): WeightLine | null {
   const end = dayNumber(today);
@@ -265,8 +293,8 @@ export function weightLine(weighIns: readonly WeighIn[], from: string, today: st
   let line = fitLine(points);
   if (!line) return null;
   let dropped = 0;
-  if (points.length >= MIN_WEIGH_INS + 1) {
-    const fit = line;
+  const fit = points.length >= MIN_WEIGH_INS + 1 ? robustLine(points) : null;
+  if (fit) {
     const kept = points.filter((p) => Math.abs(p.y - (fit.intercept + fit.slope * p.x)) <= Math.max(OUTLIER_KG, OUTLIER_SHARE * p.y));
     const refit = kept.length >= MIN_WEIGH_INS && kept.length < points.length ? fitLine(kept) : null;
     if (refit) {
@@ -281,6 +309,7 @@ export function weightLine(weighIns: readonly WeighIn[], from: string, today: st
     kgToday: line.intercept,
     count: points.length,
     spanDays: Math.max(...xs) - Math.min(...xs),
+    firstDay: addDays(today, Math.min(...xs)),
     dropped,
   };
 }
@@ -375,11 +404,7 @@ export function adaptiveEstimate(input: AdaptiveInput): AdaptiveResult {
   const trendKg = line ? Math.round(line.kgToday * 100) / 100 : null;
 
   // Food: from the first weigh-in in the window (so the scale covers it) to yesterday.
-  let from = windowStart;
-  if (weightOk) {
-    const firstWeighIn = firstWeighInDay(input.weighIns, windowStart, today);
-    if (firstWeighIn && firstWeighIn > from) from = firstWeighIn;
-  }
+  const from = weightOk && line.firstDay > windowStart ? line.firstDay : windowStart;
   const byDay = new Map<string, IntakeDay>();
   for (const d of input.days) if (d.day >= from && d.day <= to) byDay.set(d.day, d);
   const counted = [...byDay.values()].filter(countsAsLogged);
@@ -412,7 +437,7 @@ export function adaptiveEstimate(input: AdaptiveInput): AdaptiveResult {
   const prior: AdaptiveResult['prior'] =
     prev && prevAge > 0 && prevAge <= PREVIOUS_ESTIMATE_MAX_AGE_DAYS && Number.isFinite(prev.expenditureKcal) && prev.expenditureKcal > 0
       ? { kind: 'previous', kcal: prev.expenditureKcal }
-      : formulaKcal != null
+      : formulaKcal != null && formulaKcal >= MIN_PLAUSIBLE_KCAL
         ? { kind: 'formula', kcal: formulaKcal }
         : null;
 
@@ -470,7 +495,7 @@ export function adaptiveEstimate(input: AdaptiveInput): AdaptiveResult {
       notes.push('step_capped');
     }
   }
-  const expenditure = round10(estimate);
+  const expenditure = round10(Math.min(MAX_PLAUSIBLE_KCAL, Math.max(MIN_PLAUSIBLE_KCAL, estimate)));
 
   // Logged exercise comes back on the day it happens, so the goal leaves it out.
   const exerciseOut = settings.addExercise ? avgExercise : 0;
@@ -516,15 +541,6 @@ export function adaptiveEstimate(input: AdaptiveInput): AdaptiveResult {
     goal,
     notes,
   };
-}
-
-function firstWeighInDay(weighIns: readonly WeighIn[], from: string, today: string): string | null {
-  let first: string | null = null;
-  for (const w of weighIns) {
-    if (!validWeighInKg(w.kg) || w.measuredOn < from || w.measuredOn > today) continue;
-    if (first == null || w.measuredOn < first) first = w.measuredOn;
-  }
-  return first;
 }
 
 function latestKg(weighIns: readonly WeighIn[], today: string): number | null {
@@ -707,11 +723,13 @@ export function checkinRecord(r: AdaptiveResult, decision: CheckinDecision, toda
     status: r.status,
     previousKcal: r.currentKcal,
     suggestedKcal: r.suggestedKcal,
+    // Without a suggestion the slope can be anything (a typo among four weigh-ins); it isn't kept then.
+    trendKgPerWeek:
+      r.status === 'suggestion' && r.trendKgPerWeek != null && Math.abs(r.trendKgPerWeek) <= MAX_STORED_TREND_KG ? r.trendKgPerWeek : null,
     expenditureKcal: r.expenditureKcal,
     avgIntakeKcal: r.avgIntakeKcal,
-    trendKgPerWeek: r.trendKgPerWeek,
-    loggedDays: r.loggedDays,
-    weighIns: r.weighIns,
+    loggedDays: Math.min(366, r.loggedDays),
+    weighIns: Math.min(366, r.weighIns),
     rateKg: r.rateKg,
     confidence: r.confidence,
     notes: [...r.notes],

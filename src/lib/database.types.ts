@@ -1375,6 +1375,11 @@ export type Database = {
         Args: { p_before: string; p_exercise_ids: string[]; p_imported_before?: string | null };
         Returns: { exercise_id: string; best_weight: number | null; best_e1rm: number | null }[];
       };
+      /** Migration 0066: a check-in's answer and, when accepted, its goal, together. */
+      rpc_answer_calorie_checkin: {
+        Args: { p_checkin: Json; p_goal?: Json | null };
+        Returns: undefined;
+      };
       rpc_search_foods: {
         Args: { p_query: string; p_limit?: number };
         Returns: Database['public']['Tables']['foods']['Row'][];

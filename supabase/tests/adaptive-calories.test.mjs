@@ -110,6 +110,59 @@ check(
   (await errorOf(() => asAnon(db, () => db.query(`select * from calorie_checkins`)))) != null,
 );
 
+// --- Answering in one go --------------------------------------------------------
+const answer = (record, goal = null) =>
+  db.query(`select rpc_answer_calorie_checkin($1::jsonb, $2::jsonb)`, [JSON.stringify(record), goal && JSON.stringify(goal)]);
+const goalRow = (extra = {}) => ({
+  starts_on: '2026-12-28', kcal: 2100, protein_g: 140, carbs_g: 230, fat_g: 70, macro_mode: 'percent',
+  targets: { fiber_g: 30 }, meal_split: null, ...extra,
+});
+await asUser(db, bob, async () => {
+  await db.query(`insert into nutrition_goals (user_id, starts_on, kcal) values ($1, '2026-12-01', 2400)`, [bob]);
+  const goals = async () => (await db.query(`select starts_on::text, kcal from nutrition_goals order by starts_on`)).rows;
+
+  // Sent with someone else's id: saved as the caller's anyway.
+  await answer({ user_id: alice, ...checkin({ checkin_on: '2026-12-28', suggested_kcal: 2100 }) }, { user_id: alice, ...goalRow() });
+  let g = await goals();
+  check('accepting saves the goal from the check-in day', g.length === 2 && g[1].starts_on === '2026-12-28' && g[1].kcal === 2100, g);
+  const mine = (await db.query(`select user_id, decision from calorie_checkins`)).rows;
+  check('and the record, as the caller’s', mine.length === 1 && mine[0].user_id === bob && mine[0].decision === 'accepted', mine);
+  const target = (await db.query(`select targets, macro_mode from nutrition_goals where starts_on = '2026-12-28'`)).rows[0];
+  check('with the macros and other targets sent', target.targets.fiber_g === 30 && target.macro_mode === 'percent', target);
+
+  await answer(checkin({ checkin_on: '2026-12-29', decision: 'kept', suggested_kcal: 2000 }));
+  check('keeping leaves the goal alone', (await goals()).length === 2);
+
+  check(
+    'keeping can’t send a goal',
+    /Only an accepted/.test((await errorOf(() => answer(checkin({ checkin_on: '2026-12-30', decision: 'kept' }), goalRow({ starts_on: '2026-12-30' })))) ?? ''),
+  );
+  check(
+    'accepting needs the goal',
+    /needs its goal/.test((await errorOf(() => answer(checkin({ checkin_on: '2026-12-30' })))) ?? ''),
+  );
+  check(
+    'and it must be the one suggested',
+    /the one suggested/.test(
+      (await errorOf(() => answer(checkin({ checkin_on: '2026-12-30', suggested_kcal: 2100 }), goalRow({ starts_on: '2026-12-30', kcal: 1500 })))) ?? '',
+    ),
+  );
+  // A record the table refuses (a rate past 1 kg a week): the goal isn't saved either.
+  const refused = await errorOf(() =>
+    answer(checkin({ checkin_on: '2026-12-31', suggested_kcal: 1800, rate_kg_per_week: -3 }), goalRow({ starts_on: '2026-12-31', kcal: 1800 })),
+  );
+  g = await goals();
+  check('all or nothing: a refused record saves no goal', refused != null && g.length === 2, { refused, g });
+});
+await asUser(db, carol, async () => {
+  const noPro = await errorOf(() => answer(checkin(), goalRow({ starts_on: '2026-12-21', kcal: 2230 })));
+  check('answering needs Pro', noPro != null, noPro);
+});
+check(
+  'signed out, refused',
+  (await errorOf(() => asAnon(db, () => answer(checkin({ decision: 'kept' }))))) != null,
+);
+
 // --- Download my data ----------------------------------------------------------
 await asUser(db, alice, async () => {
   const data = (await db.query(`select rpc_export_my_data() as d`)).rows[0].d;
@@ -123,7 +176,8 @@ await asUser(db, alice, async () => {
 });
 await asUser(db, bob, async () => {
   const data = (await db.query(`select rpc_export_my_data() as d`)).rows[0].d;
-  check('bob’s export has none of hers', Array.isArray(data.nutrition?.calorie_checkins) && data.nutrition.calorie_checkins.length === 0);
+  const days = (data.nutrition?.calorie_checkins ?? []).map((c) => c.checkin_on);
+  check('bob’s export has only his own', JSON.stringify(days) === JSON.stringify(['2026-12-28', '2026-12-29']), days);
 });
 check(
   'the export before this one isn’t callable on its own',
@@ -133,8 +187,9 @@ check(
 // --- Deleting the account ------------------------------------------------------
 await asUser(db, alice, () => db.query(`select rpc_delete_my_account()`));
 check(
-  'deleting her account removes her check-ins',
-  (await db.query(`select count(*)::int n from calorie_checkins`)).rows[0].n === 0,
+  'deleting her account removes her check-ins, and only hers',
+  (await db.query(`select count(*)::int n from calorie_checkins where user_id = $1`, [alice])).rows[0].n === 0
+    && (await db.query(`select count(*)::int n from calorie_checkins where user_id = $1`, [bob])).rows[0].n === 2,
 );
 
 done();

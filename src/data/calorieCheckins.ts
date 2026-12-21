@@ -26,14 +26,15 @@ import { exerciseCaloriesForDay } from '@/domain/exercise';
 import { goalFor, type NutritionGoal } from '@/domain/nutrition/totals';
 import { addDays } from '@/domain/stats';
 import { toLocalDateString } from '@/lib/dates';
+import type { Json } from '@/lib/database.types';
 import { qk } from '@/lib/queryClient';
 import { supabase } from '@/lib/supabase';
 import { useToday } from '@/lib/useToday';
 import { useAuth } from '@/providers/AuthProvider';
 
 import { useActivities } from './activities';
-import { useDiaryRange, useNutritionGoals, useNutritionSettings, useSaveNutritionGoal, useWeighIns } from './nutrition';
-import { checkinFromRow, checkinToRow } from './nutritionRows';
+import { useDiaryRange, useNutritionGoals, useNutritionSettings, useWeighIns } from './nutrition';
+import { checkinFromRow, checkinToRow, goalToRow } from './nutritionRows';
 import { useProfile } from './profile';
 
 /** Newest first: two years of weekly check-ins is plenty to show. */
@@ -74,26 +75,28 @@ export function useCompletedDays(from: string, to: string) {
 }
 
 /**
- * Answer a check-in: accepting saves the suggested goal from today first,
- * then the record, so a record of an acceptance always has its goal. Saving
- * twice the same day replaces the record.
+ * Answer a check-in. Accepting also saves the suggested goal from today, in
+ * the same transaction (rpc_answer_calorie_checkin), so the goal never
+ * changes without its record. Answering twice the same day replaces it.
  */
 export function useAnswerCheckin() {
   const { userId } = useAuth();
   const client = useQueryClient();
-  const saveGoal = useSaveNutritionGoal();
   return useMutation({
     mutationFn: async ({ record, goal }: { record: CalorieCheckin; goal: NutritionGoal | null }) => {
-      if (record.decision === 'accepted') {
-        if (!goal) throw new Error('There’s no suggestion to accept.');
-        await saveGoal.mutateAsync({ goal, macroMode: goal.macroMode ?? 'percent' });
-      }
-      const { error } = await supabase
-        .from('calorie_checkins')
-        .upsert(checkinToRow(record, userId!), { onConflict: 'user_id,checkin_on' });
+      if (record.decision === 'accepted' && !goal) throw new Error('There’s no suggestion to accept.');
+      const { user_id: _checkinUser, ...checkin } = checkinToRow(record, userId!);
+      const goalRow = record.decision === 'accepted' && goal ? goalToRow(goal, userId!, goal.macroMode ?? 'percent') : null;
+      const { error } = await supabase.rpc('rpc_answer_calorie_checkin', {
+        p_checkin: checkin as unknown as Json,
+        p_goal: goalRow ? (goalRow as unknown as Json) : null,
+      });
       if (error) throw error;
     },
-    onSettled: () => client.invalidateQueries({ queryKey: qk.calorieCheckins }),
+    onSettled: (_d, _e, { record }) => {
+      void client.invalidateQueries({ queryKey: qk.calorieCheckins });
+      if (record.decision === 'accepted') void client.invalidateQueries({ queryKey: qk.nutritionGoals });
+    },
   });
 }
 
