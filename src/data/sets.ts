@@ -197,6 +197,7 @@ export function useAddSet() {
       client.invalidateQueries({ queryKey: qk.machineHistory });
       client.invalidateQueries({ queryKey: qk.totals });
       client.invalidateQueries({ queryKey: qk.prs });
+      client.invalidateQueries({ queryKey: qk.strengthSets });
       client.invalidateQueries({ queryKey: ['stats', 'coverage'] });
       // A set added to a past workout changes its month's recap.
       client.invalidateQueries({ queryKey: ['stats', 'month'] });
@@ -325,6 +326,8 @@ function refreshAfterSetChange(client: QueryClient, workoutId: string, exerciseI
   client.invalidateQueries({ queryKey: qk.machineHistory });
   client.invalidateQueries({ queryKey: qk.totals });
   client.invalidateQueries({ queryKey: qk.prs });
+  // A typo fixed or deleted comes back into, or out of, the score.
+  client.invalidateQueries({ queryKey: qk.strengthSets });
   client.invalidateQueries({ queryKey: ['stats', 'coverage'] });
   client.invalidateQueries({ queryKey: ['stats', 'month'] });
 }
