@@ -5,7 +5,7 @@ import { currentCacheOwner, mk, ms, qk } from '@/lib/queryClient';
 import { runStore } from '@/lib/runStore';
 import { OpenWorkoutConflictError, OtherAccountError, SessionUnavailableError } from '@/lib/sessionGuard';
 import { supabase } from '@/lib/supabase';
-import type { Database, DiaryEntryInsert } from '@/lib/database.types';
+import type { BodyMeasurementKind, Database, DiaryEntryInsert } from '@/lib/database.types';
 
 export { OpenWorkoutConflictError };
 
@@ -273,6 +273,41 @@ async function sendDeleteWeighInRow({ userId, measuredOn }: { userId: string; me
   if (error) throw error;
 }
 
+export interface MeasurementInput {
+  user_id: string;
+  measured_on: string;
+  kind: BodyMeasurementKind;
+  value: number;
+}
+
+/**
+ * A day's measurements, in one write: one value of each kind a day, a
+ * second one that day replacing the first.
+ */
+async function sendSaveMeasurementRows(rows: MeasurementInput[]): Promise<void> {
+  if (rows.length === 0) return;
+  const { error } = await supabase.from('body_measurements').upsert(rows, { onConflict: 'user_id,measured_on,kind' });
+  if (error) throw error;
+}
+
+async function sendDeleteMeasurementRow({
+  userId,
+  measuredOn,
+  kind,
+}: {
+  userId: string;
+  measuredOn: string;
+  kind: BodyMeasurementKind;
+}): Promise<void> {
+  const { error } = await supabase
+    .from('body_measurements')
+    .delete()
+    .eq('user_id', userId)
+    .eq('measured_on', measuredOn)
+    .eq('kind', kind);
+  if (error) throw error;
+}
+
 export interface DiaryDayInput {
   user_id: string;
   day: string;
@@ -342,6 +377,8 @@ export const saveDiaryDayRow = forThisAccount(sendSaveDiaryDayRow);
 export const insertWorkoutSlotRows = forThisAccount(sendInsertWorkoutSlotRows);
 export const saveProgramRow = forThisAccount(sendSaveProgramRow);
 export const stopProgramRow = forThisAccount(sendStopProgramRow);
+export const saveMeasurementRows = forThisAccount(sendSaveMeasurementRows);
+export const deleteMeasurementRow = forThisAccount(sendDeleteMeasurementRow);
 
 /**
  * Must run before the persisted cache is restored, or a queue replayed at
@@ -382,6 +419,8 @@ export function registerMutationDefaults(client: QueryClient): void {
     }, 0);
   client.setMutationDefaults(mk.saveProgram, { mutationFn: saveProgramRow, scope: ms.program, onSettled: programSettled });
   client.setMutationDefaults(mk.stopProgram, { mutationFn: stopProgramRow, scope: ms.program, onSettled: programSettled });
+  client.setMutationDefaults(mk.saveMeasurement, { mutationFn: saveMeasurementRows, scope: ms.body });
+  client.setMutationDefaults(mk.deleteMeasurement, { mutationFn: deleteMeasurementRow, scope: ms.body });
   client.setMutationDefaults(mk.updateProfile, {
     mutationFn: updateProfileRow,
     scope: ms.profile,

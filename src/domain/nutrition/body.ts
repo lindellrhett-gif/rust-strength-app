@@ -20,7 +20,7 @@ export const ML_PER_FL_OZ = 30;
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 /** A number as typed, commas for decimals too. NaN for anything else. */
-function typedNumber(typed: string): number {
+export function typedNumber(typed: string): number {
   const t = typed.trim().replace(',', '.');
   return t === '' || !/^\d*\.?\d+$|^\d+\.$/.test(t) ? NaN : Number(t);
 }

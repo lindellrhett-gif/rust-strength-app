@@ -158,7 +158,7 @@ export const PHOTO_UPLOAD_FAILED = 'Couldn’t upload the photo. Check your conn
 const APP_OUTDATED = 'This version of the app is out of date for photos. Update it, then add the photo again.';
 
 /** Storage's answer when a policy turned the upload away (403, row-level security). */
-function uploadRefused(error: unknown): boolean {
+export function uploadRefused(error: unknown): boolean {
   const e = error as { status?: unknown; statusCode?: unknown; message?: unknown } | null;
   if (e?.status === 403 || e?.statusCode === '403' || e?.statusCode === 403) return true;
   return typeof e?.message === 'string' && /row-level security|unauthorized/i.test(e.message);

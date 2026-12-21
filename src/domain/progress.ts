@@ -26,10 +26,13 @@ export interface ProgressSet {
   e1rm: number;
 }
 
-export interface ProgressPoint {
+/** One day's value: all a chart needs. */
+export interface ValuePoint {
   date: string;
-  /** The metric's value for this day. */
   value: number;
+}
+
+export interface ProgressPoint extends ValuePoint {
   /** Working sets logged that day. */
   sets: number;
   topWeight: number;
@@ -37,9 +40,9 @@ export interface ProgressPoint {
   topReps: number;
 }
 
-export interface ProgressSeries {
-  metric: ProgressMetric;
-  points: ProgressPoint[];
+/** Points oldest first, with what the chart and the summary need from them. */
+export interface ChartSeries<P extends ValuePoint = ValuePoint> {
+  points: P[];
   /** Bottom and top of the value axis, already padded for drawing. */
   min: number;
   max: number;
@@ -53,7 +56,11 @@ export interface ProgressSeries {
   changePct: number | null;
 }
 
-const EMPTY: Omit<ProgressSeries, 'metric'> = {
+export interface ProgressSeries extends ChartSeries<ProgressPoint> {
+  metric: ProgressMetric;
+}
+
+const EMPTY: ChartSeries<never> = {
   points: [],
   min: 0,
   max: 1,
@@ -75,13 +82,7 @@ function valueFor(metric: ProgressMetric, daySets: ProgressSet[]): number {
   return daySets.reduce((best, s) => Math.max(best, s.e1rm), 0);
 }
 
-/**
- * One point per training day, oldest first.
- *
- * The axis is padded by a tenth of the range rather than starting at zero: a
- * bench press that went 185 to 205 is a real change, and a zero-based axis
- * flattens it into a straight line.
- */
+/** One point per training day, oldest first. */
 export function buildProgressSeries(
   sets: ProgressSet[],
   metric: ProgressMetric,
@@ -108,7 +109,18 @@ export function buildProgressSeries(
     })
     .filter((p) => p.value > 0);
 
-  if (points.length === 0) return { metric, ...EMPTY };
+  return { metric, ...chartSeries(points) };
+}
+
+/**
+ * The range, first, latest and best of points already oldest first.
+ *
+ * The axis is padded by a tenth of the range rather than starting at zero:
+ * a bench press that went 185 to 205 is a real change, and a zero-based axis
+ * flattens it into a straight line.
+ */
+export function chartSeries<P extends ValuePoint>(points: P[]): ChartSeries<P> {
+  if (points.length === 0) return EMPTY;
 
   const values = points.map((p) => p.value);
   const rawMin = Math.min(...values);
@@ -123,7 +135,6 @@ export function buildProgressSeries(
   const bestIndex = values.indexOf(best);
 
   return {
-    metric,
     points,
     min: Math.max(0, rawMin - pad),
     max: rawMax + pad,
@@ -145,11 +156,11 @@ export interface ChartPadding {
   left: number;
 }
 
-export interface PlottedPoint {
+export interface PlottedPoint<P extends ValuePoint = ValuePoint> {
   index: number;
   x: number;
   y: number;
-  point: ProgressPoint;
+  point: P;
 }
 
 export interface GridLine {
@@ -157,8 +168,8 @@ export interface GridLine {
   value: number;
 }
 
-export interface ChartGeometry {
-  plotted: PlottedPoint[];
+export interface ChartGeometry<P extends ValuePoint = ValuePoint> {
+  plotted: PlottedPoint<P>[];
   /** SVG path for the line, empty when there is nothing to draw. */
   path: string;
   /** The same line closed down to the baseline, for the soft fill under it. */
@@ -185,17 +196,17 @@ export function niceTicks(min: number, max: number, target = 3): number[] {
   return ticks;
 }
 
-export function buildChartGeometry(
-  series: ProgressSeries,
+export function buildChartGeometry<P extends ValuePoint>(
+  series: ChartSeries<P>,
   width: number,
   height: number,
   padding: ChartPadding,
-): ChartGeometry {
+): ChartGeometry<P> {
   const plotWidth = Math.max(0, width - padding.left - padding.right);
   const plotHeight = Math.max(0, height - padding.top - padding.bottom);
   const baselineY = padding.top + plotHeight;
 
-  const empty: ChartGeometry = {
+  const empty: ChartGeometry<P> = {
     plotted: [],
     path: '',
     areaPath: '',
@@ -215,7 +226,7 @@ export function buildChartGeometry(
     // A lone point sits in the middle rather than pinned to the left edge.
     count === 1 ? padding.left + plotWidth / 2 : padding.left + (index / (count - 1)) * plotWidth;
 
-  const plotted: PlottedPoint[] = series.points.map((point, index) => ({
+  const plotted: PlottedPoint<P>[] = series.points.map((point, index) => ({
     index,
     x: toX(index),
     y: toY(point.value),

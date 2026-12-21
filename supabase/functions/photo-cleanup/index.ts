@@ -12,6 +12,11 @@
  *    (rpc_photo_upload_cleanup_batch), even if the step above failed. A
  *    file that fails is skipped for the rest of the run and tried again
  *    next time.
+ *  - Private progress photos (progress-photos, migration 0065) that no row
+ *    points at: a day after upload, or at once when their account is gone
+ *    (rpc_progress_photo_cleanup_batch). The app deletes a photo's file
+ *    itself; this catches the ones it couldn't. Never held or checked, since
+ *    nobody but their owner sees them.
  *  - Evidence copies (workout-photo-evidence) of cases staff have released
  *    (rpc_photo_case_cleanup_batch), after which the case keeps only its
  *    number, dates, CyberTipline report number and who authorised the
@@ -31,6 +36,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 const PUBLISHED = 'workout-photos';
 const UPLOADS = 'workout-photo-uploads';
 const EVIDENCE = 'workout-photo-evidence';
+const PROGRESS = 'progress-photos';
 const BATCH = 100;
 const MAX_BATCHES = 20;
 
@@ -114,6 +120,26 @@ Deno.serve(async (req) => {
     for (const name of names) if (!gone.has(name)) skip.push(name);
   }
   failed += skip.length;
+
+  // Progress photo files nothing points at, whatever happened above.
+  const progressSkip: string[] = [];
+  for (let round = 0; round < MAX_BATCHES; round += 1) {
+    const { data, error } = await admin.rpc('rpc_progress_photo_cleanup_batch', {
+      p_limit: BATCH,
+      p_skip: progressSkip,
+    });
+    if (error) {
+      console.error(`photo-cleanup: couldn't list progress photos: ${error.message}`);
+      problems.push('progress photo list failed');
+      break;
+    }
+    const names = ((data ?? []) as { name: string }[]).map((r) => r.name);
+    if (names.length === 0) break;
+    const gone = await remove(PROGRESS, names);
+    deleted += gone.size;
+    for (const name of names) if (!gone.has(name)) progressSkip.push(name);
+  }
+  failed += progressSkip.length;
 
   // Evidence copies of cases staff have released.
   const { data: released, error: releasedError } = await admin.rpc('rpc_photo_case_cleanup_batch', {
