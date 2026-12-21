@@ -7,6 +7,7 @@ import { Button, Card, EmptyState, Field, LoadingView } from '@/components';
 import { NumberStepper } from '@/components/NumberStepper';
 import { keyboardAware } from '@/components/keyboard';
 import { useProfile } from '@/data/profile';
+import { useAdvanceProgramOnFinish } from '@/data/programs';
 import { useSetsForWorkout, type SetWithRefs } from '@/data/sets';
 import { useSaveWorkoutReview, useWorkout } from '@/data/workouts';
 import { reviewReasons } from '@/domain/finishCheck';
@@ -55,6 +56,7 @@ export default function ReviewWorkout() {
   const sets = useSetsForWorkout(id);
   const profile = useProfile();
   const save = useSaveWorkoutReview();
+  const advanceProgram = useAdvanceProgramOnFinish();
   const online = useIsOnline();
   const unit = profile.data?.unit ?? 'lb';
 
@@ -113,9 +115,13 @@ export default function ReviewWorkout() {
   const setProblem =
     changedSets.map((s) => liveEditProblem(s, draft.edits[s.id])).find((p) => p != null) ?? null;
 
-  const leave = () => {
-    if (afterFinish) router.replace({ pathname: '/workout/summary', params: { id } });
-    else router.back();
+  /** `saved`: the sets this review corrected, which a program session is judged on. */
+  const leave = (saved: { id: string; patch: { weight: number; reps: number } }[] = []) => {
+    if (afterFinish) {
+      // Finish held the program back for this review (app/workout/[id].tsx).
+      advanceProgram(id!, Object.fromEntries(saved.map((s) => [s.id, { weight: s.patch.weight, reps: s.patch.reps }])));
+      router.replace({ pathname: '/workout/summary', params: { id } });
+    } else router.back();
   };
 
   const setLength = (h: number, m: number) =>
@@ -137,25 +143,22 @@ export default function ReviewWorkout() {
         afterFinish
           ? [
               { text: 'Stay here', style: 'cancel' },
-              { text: 'Skip for now', onPress: leave },
+              { text: 'Skip for now', onPress: () => leave() },
             ]
           : [{ text: 'OK' }],
       );
       return;
     }
-    save.mutate(
-      {
-        id: id!,
-        name,
-        endedAt,
-        sets: changedSets.map((s) => ({ id: s.id, patch: patchForEdit(s, draft.edits[s.id]) })),
-      },
-      {
-        onSuccess: leave,
-        onError: (e) =>
-          Alert.alert('Could not save', e instanceof Error ? e.message : 'Please try again.'),
-      },
-    );
+    const review = {
+      id: id!,
+      name,
+      endedAt,
+      sets: changedSets.map((s) => ({ id: s.id, patch: patchForEdit(s, draft.edits[s.id]) })),
+    };
+    save.mutate(review, {
+      onSuccess: () => leave(review.sets),
+      onError: (e) => Alert.alert('Could not save', e instanceof Error ? e.message : 'Please try again.'),
+    });
   };
 
   return (

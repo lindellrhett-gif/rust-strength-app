@@ -130,9 +130,6 @@ export default function WorkoutScreen() {
             // notification, after the session is already over.
             restTimer.stop();
             endWorkout.end(id!);
-            // A program session moves the program on, with next time's
-            // weights from the sets just logged (src/domain/programs).
-            advanceProgram(id!);
             // Review only when something looks off (a forgotten Finish, a set
             // far from the others); otherwise straight to the summary, which
             // has Edit workout for anything else (src/domain/finishCheck.ts).
@@ -142,6 +139,10 @@ export default function WorkoutScreen() {
               groupable,
               unit,
             );
+            // A program session moves the program on, with next time's
+            // weights from the sets logged (src/domain/programs): now, or
+            // once the review has had the chance to fix a set.
+            if (reasons.length === 0) advanceProgram(id!);
             router.replace(
               reasons.length > 0
                 ? { pathname: '/workout/review', params: { id, from: 'finish' } }

@@ -40,7 +40,7 @@ export const WAVE_MISSES_TO_DELOAD = 2;
 export const DELOAD_FACTOR = 0.9;
 /** Every set at or under this RPE, and a linear lift goes up two steps. */
 export const EASY_RPE = 7;
-/** A set this close under the planned weight still counts as at it (rounding, a different stack). */
+/** A set this close under the planned weight still counts as at it. */
 const WEIGHT_TOLERANCE = 0.01;
 
 export interface ProgramLoggedSet {
@@ -58,14 +58,21 @@ export interface Judgement {
   easy: boolean;
 }
 
-/** How a lift went against its plan. */
+/**
+ * How a lift went against its plan. A set up to `slack` under the planned
+ * weight still counts as at it: the set screen rounds the program's weight
+ * to the equipment's step (a 10 lb stack puts 65 at 60 or 70), and a set
+ * done at the weight suggested mustn't count as a miss.
+ */
 export function judgeLift(
   item: Pick<PlannedProgramSet, 'sets' | 'repLow' | 'repHigh' | 'weight'>,
   sets: readonly ProgramLoggedSet[],
+  slack = 0,
 ): Judgement {
   const working = sets.filter((s) => !s.isWarmup && s.reps > 0 && s.weight > 0);
   if (working.length === 0) return { outcome: 'skipped', easy: false };
-  const atWeight = working.filter((s) => s.weight >= item.weight * (1 - WEIGHT_TOLERANCE) - 1e-9);
+  const least = item.weight - Math.max(item.weight * WEIGHT_TOLERANCE, slack) - 1e-9;
+  const atWeight = working.filter((s) => s.weight >= least);
   const reaching = (reps: number) => atWeight.filter((s) => s.reps >= reps);
   const top = reaching(item.repHigh);
   if (top.length >= item.sets) {
@@ -195,7 +202,8 @@ export function advanceProgram(input: {
   const targets = { ...state.targets };
   for (const [i, e] of session.exercises.entries()) {
     const item = plan.items[i];
-    const judgement = judgeLift(item, input.setsByKey[e.key] ?? []);
+    // Rounding to a step leaves a set at most half a step under: one step is ample.
+    const judgement = judgeLift(item, input.setsByKey[e.key] ?? [], weightStep(state.unit));
     const before = targets[e.key] ?? item.target;
     const after = progressLift({
       exercise: e,

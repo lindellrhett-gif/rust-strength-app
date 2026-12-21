@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
+import { Alert } from 'react-native';
 
 import { mk, ms, qk } from '@/lib/queryClient';
 import { supabase } from '@/lib/supabase';
@@ -44,6 +45,20 @@ import { useStartWorkout } from './workouts';
  * with no signal, and land in order once it's back. The cached state is
  * changed at once, so Today and the set screen follow it straight away.
  */
+
+/**
+ * A program write the server refused, after its retries (a dropped
+ * connection waits instead). The program goes back to what the server has.
+ */
+function notSaved(title: string, e: unknown) {
+  // Supabase's errors are plain objects with a message, not Errors.
+  const err = (e && typeof e === 'object' ? e : {}) as { code?: string; message?: unknown };
+  const message = typeof err.message === 'string' && err.message ? err.message : 'Please try again.';
+  Alert.alert(
+    title,
+    isMissingTable(err) ? 'Programs aren’t available on the server yet. Please try again after the next update.' : message,
+  );
+}
 
 /** PostgREST and Postgres for "no such table": the server doesn't have 0064 yet. */
 function isMissingTable(error: { code?: string }): boolean {
@@ -108,8 +123,14 @@ export function useProgram() {
 export function useSaveProgram() {
   const { userId } = useAuth();
   const client = useQueryClient();
-  // Its onSettled is the registered one (mutationDefaults.ts).
-  const mutation = useMutation({ mutationKey: mk.saveProgram, mutationFn: saveProgramRow, scope: ms.program });
+  // Its onSettled is the registered one (mutationDefaults.ts), which reads the
+  // row back: a save the server refused shows as it really is, and says so.
+  const mutation = useMutation({
+    mutationKey: mk.saveProgram,
+    mutationFn: saveProgramRow,
+    scope: ms.program,
+    onError: (e) => notSaved('Couldn’t save your program', e),
+  });
   const { mutate } = mutation;
   return useCallback(
     (state: ProgramState) => {
@@ -126,7 +147,12 @@ export function useSaveProgram() {
 export function useStopProgram() {
   const { userId } = useAuth();
   const client = useQueryClient();
-  const mutation = useMutation({ mutationKey: mk.stopProgram, mutationFn: stopProgramRow, scope: ms.program });
+  const mutation = useMutation({
+    mutationKey: mk.stopProgram,
+    mutationFn: stopProgramRow,
+    scope: ms.program,
+    onError: (e) => notSaved('Couldn’t stop your program', e),
+  });
   const { mutate } = mutation;
   return useCallback(() => {
     if (!userId) return;
@@ -205,17 +231,19 @@ export function useStartProgramSession() {
 }
 
 /**
- * Called as a workout is finished: if it was the program's session, works
- * out next time's weights from the sets logged in it (as this phone has
- * them, signal or not) and moves the program on. Returns how each lift
- * went, or null when the workout wasn't a program session or had none of
- * its lifts in it (then the program stays on that session).
+ * Called once a workout is finished, and reviewed if Finish opened the
+ * review: if it was the program's session, works out next time's weights
+ * from the sets logged in it (as this phone has them, signal or not, with
+ * any corrections the review saved) and moves the program on. The session
+ * counts for the day it was started. Returns how each lift went, or null
+ * when the workout wasn't a program session or had none of its lifts in it
+ * (then the program stays on that session).
  */
 export function useAdvanceProgramOnFinish() {
   const client = useQueryClient();
   const save = useSaveProgram();
   return useCallback(
-    (workoutId: string): LiftResult[] | null => {
+    (workoutId: string, corrections: Record<string, { weight: number; reps: number }> = {}): LiftResult[] | null => {
       const raw = client.getQueryData<ProgramState | null>(qk.program);
       if (!raw || raw.currentWorkoutId !== workoutId) return null;
       const unit = client.getQueryData<Profile>(qk.profile)?.unit ?? raw.unit;
@@ -238,9 +266,12 @@ export function useAdvanceProgramOnFinish() {
       for (const [key, exerciseId] of Object.entries(ids)) {
         setsByKey[key] = sets
           .filter((s) => s.exercise_id === exerciseId)
+          .map((s) => ({ ...s, ...corrections[s.id] }))
           .map((s) => ({ weight: s.weight, reps: s.reps, rpe: s.rpe, isWarmup: s.is_warmup }));
       }
-      const next = advanceProgram({ state, workoutId, setsByKey, today: toLocalDateString(), program });
+      const startedAt = client.getQueryData<Workout | null>(qk.workout(workoutId))?.started_at;
+      const day = toLocalDateString(startedAt ?? new Date());
+      const next = advanceProgram({ state, workoutId, setsByKey, today: day, program });
       // Nothing of the session logged: it stays the next one.
       save(next ? next.state : { ...state, currentWorkoutId: null });
       return next?.results ?? null;

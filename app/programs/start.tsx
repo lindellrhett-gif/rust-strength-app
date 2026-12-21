@@ -7,6 +7,7 @@ import { Button, Card, EmptyState, NumberStepper } from '@/components';
 import { keyboardAware } from '@/components/keyboard';
 import { WeekdayPicker } from '@/components/programs/ProgramParts';
 import { useProfile } from '@/data/profile';
+import { useExercises } from '@/data/exercises';
 import { useProgram, useProgramHistory, useSaveProgram } from '@/data/programs';
 import { programById, programExercises } from '@/domain/programs/library';
 import {
@@ -37,6 +38,7 @@ export default function StartProgram() {
   const save = useSaveProgram();
   const program = programById(id);
   const history = useProgramHistory(program);
+  const exercises = useExercises();
   const unit = profile.data?.unit ?? 'lb';
 
   // The days answered in the first-run questions, where the program runs on that many.
@@ -59,10 +61,12 @@ export default function StartProgram() {
 
   if (!program) return <EmptyState title="Program not found" />;
 
-  const exercises = programExercises(program);
+  const lifts = programExercises(program);
   const fits = daysFit(program, days);
   const step = weightStep(unit);
-  const loadingHistory = history.isLoading;
+  // The history waits on the catalog (to match the lifts to it), so both count.
+  const loadingHistory = (!exercises.data && exercises.isLoading) || history.isLoading;
+  const noHistory = history.isError || (!exercises.data && !exercises.isLoading);
 
   const start = () => {
     const state = startProgram({
@@ -111,14 +115,14 @@ export default function StartProgram() {
 
         <Card title="Starting weights">
           <Text style={text.caption}>
-            {history.isError
+            {noHistory
               ? 'Your history couldn’t load, so these are light starts. Change any of them.'
               : 'From your sets in the last six months, a little under what they say, so the first weeks build. A light start where you have none. Change any of them.'}
           </Text>
           {loadingHistory ? (
             <ActivityIndicator color={colors.primary} />
           ) : (
-            exercises.map((e) => {
+            lifts.map((e) => {
               const s = suggested.find((x) => x.key === e.key)!;
               const value = weights[e.key] ?? s.weight;
               const wave = e.rule.kind === 'wave';

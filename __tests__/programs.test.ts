@@ -346,8 +346,15 @@ describe('judging a lift', () => {
   it('only counts sets at the planned weight, or heavier', () => {
     expect(judgeLift(item, sets(3, 90, 12)).outcome).toBe('missed');
     expect(judgeLift(item, sets(3, 105, 12)).outcome).toBe('top');
-    // A hair under, from a different stack's rounding, still counts.
+    // A hair under still counts.
     expect(judgeLift(item, sets(3, 99.5, 12)).outcome).toBe('top');
+  });
+
+  it('counts a set rounded down to the equipment’s step as at the weight', () => {
+    // 65 planned on a 10 lb stack: suggested 60.
+    const pulldown = { sets: 3, repLow: 8, repHigh: 12, weight: 65 };
+    expect(judgeLift(pulldown, sets(3, 60, 12), 5).outcome).toBe('top');
+    expect(judgeLift(pulldown, sets(3, 55, 12), 5).outcome).toBe('missed');
   });
 
   it('extra sets beyond the plan don’t hurt', () => {
