@@ -234,8 +234,8 @@ export function syncHealth(userId: string, opts: HealthSyncOptions = { weighIns:
 }
 
 /**
- * A pass that sees settings changed just now: after the one in flight, if
- * any, since that one read the settings before the change.
+ * A fresh pass, after the one in flight if any: that one read the settings
+ * and the server's lists before whatever just changed.
  */
 export function syncHealthAfterChange(userId: string, opts: HealthSyncOptions): Promise<HealthSyncResult> {
   const inFlight = running.get(userId);
@@ -269,7 +269,9 @@ export function useHealthSync(): void {
       }
       busy = true;
       lastRun.current = Date.now();
-      void syncHealth(userId, { weighIns: diary }).then((r) => {
+      // After any pass already under way (one the Health screen started reads
+      // the lists from before this change), never joined to it.
+      void syncHealthAfterChange(userId, { weighIns: diary }).then((r) => {
         busy = false;
         if (r.weighIns > 0) {
           void client.invalidateQueries({ queryKey: qk.weighIns });

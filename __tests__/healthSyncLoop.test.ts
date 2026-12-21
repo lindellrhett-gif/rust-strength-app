@@ -56,7 +56,7 @@ const mockHealth = {
 jest.mock('@/lib/health', () => mockHealth);
 
 /* eslint-disable @typescript-eslint/no-require-imports -- after the mocks above */
-const { syncHealth } = require('@/data/healthSync') as typeof import('@/data/healthSync');
+const { syncHealth, syncHealthAfterChange } = require('@/data/healthSync') as typeof import('@/data/healthSync');
 const settingsLib = require('@/lib/healthSettings') as typeof import('@/lib/healthSettings');
 const { changeHealthSetting, DEFAULT_HEALTH_SETTINGS } = require('@/domain/healthSync') as typeof import('@/domain/healthSync');
 /* eslint-enable @typescript-eslint/no-require-imports */
@@ -294,4 +294,18 @@ it('adds weigh-ins from Health once, never over one already there', async () => 
   mockTables.body_weights = [{ data: [{ measured_on: day(yesterday) }], error: null }];
   expect((await syncHealth('u1')).weighIns).toBe(0);
   expect(mockCalls.some((c) => c.op === 'upsert')).toBe(false);
+});
+
+it('runs a fresh pass after one already under way, which read the lists too early', async () => {
+  turnOn({ write: true });
+  // Saved while the first pass is going: the first pass's list hasn't got it, the next one has.
+  mockTables.workouts = [
+    { data: [], error: null },
+    { data: [workout('w1', NOW - 2 * HOUR)], error: null },
+  ];
+  const first = syncHealth('u1');
+  const second = syncHealthAfterChange('u1', { weighIns: true });
+  expect(syncHealth('u1')).toBe(first);
+  expect((await first).wrote).toBe(0);
+  expect((await second).wrote).toBe(1);
 });
