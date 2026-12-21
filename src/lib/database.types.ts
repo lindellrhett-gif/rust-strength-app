@@ -965,6 +965,9 @@ export type Database = {
           activity_level: 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active' | null;
           goal_weight_kg: number | null;
           weekly_change_kg: number | null;
+          /** Migration 0066: adaptive goals and the check-in weekday (0 is Sunday). */
+          goal_mode: 'fixed' | 'adaptive';
+          checkin_weekday: number;
           updated_at: string;
         };
         Insert: {
@@ -980,9 +983,54 @@ export type Database = {
           activity_level?: 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active' | null;
           goal_weight_kg?: number | null;
           weekly_change_kg?: number | null;
+          goal_mode?: 'fixed' | 'adaptive';
+          checkin_weekday?: number;
           updated_at?: string;
         };
         Update: Partial<Database['public']['Tables']['nutrition_settings']['Insert']>;
+        Relationships: [];
+      };
+      /** Migration 0066: the weekly adaptive-goal check-ins. */
+      calorie_checkins: {
+        Row: {
+          id: string;
+          user_id: string;
+          checkin_on: string;
+          decision: 'accepted' | 'kept';
+          status: 'suggestion' | 'not_enough_data' | 'inconsistent';
+          previous_kcal: number | null;
+          suggested_kcal: number | null;
+          expenditure_kcal: number | null;
+          avg_intake_kcal: number | null;
+          trend_kg_per_week: number | null;
+          logged_days: number;
+          weigh_ins: number;
+          rate_kg_per_week: number;
+          confidence: number;
+          notes: string[];
+          explanation: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          checkin_on: string;
+          decision: 'accepted' | 'kept';
+          status: 'suggestion' | 'not_enough_data' | 'inconsistent';
+          previous_kcal?: number | null;
+          suggested_kcal?: number | null;
+          expenditure_kcal?: number | null;
+          avg_intake_kcal?: number | null;
+          trend_kg_per_week?: number | null;
+          logged_days?: number;
+          weigh_ins?: number;
+          rate_kg_per_week?: number;
+          confidence?: number;
+          notes?: string[];
+          explanation?: string;
+          created_at?: string;
+        };
+        Update: Partial<Database['public']['Tables']['calorie_checkins']['Insert']>;
         Relationships: [];
       };
     };
@@ -1475,6 +1523,8 @@ export type WaterLogRow = Database['public']['Tables']['water_logs']['Row'];
 export type BodyWeightRow = Database['public']['Tables']['body_weights']['Row'];
 export type NutritionGoalRow = Database['public']['Tables']['nutrition_goals']['Row'];
 export type NutritionSettingsRow = Database['public']['Tables']['nutrition_settings']['Row'];
+export type CalorieCheckinRow = Database['public']['Tables']['calorie_checkins']['Row'];
+export type CalorieCheckinInsert = Database['public']['Tables']['calorie_checkins']['Insert'];
 export type SavedMealRow = Database['public']['Tables']['saved_meals']['Row'];
 export type SavedMealItemRow = Database['public']['Tables']['saved_meal_items']['Row'];
 export type RecipeItemRow = Database['public']['Tables']['recipe_items']['Row'];
