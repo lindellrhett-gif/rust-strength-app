@@ -1,4 +1,4 @@
-import { canPlanOn, presetPlanForToday } from '../src/domain/planning';
+import { canPlanOn, presetPlanForToday, todayStart } from '../src/domain/planning';
 
 describe('which days can be planned', () => {
   const today = '2026-10-10';
@@ -32,5 +32,19 @@ describe('what Start workout loads on Today', () => {
     expect(presetPlanForToday(plans, today, true)).toBeNull();
     expect(presetPlanForToday(plans, '2026-12-15', false)).toBeNull();
     expect(presetPlanForToday([plans[1]], today, false)).toBeNull();
+  });
+});
+
+describe('a preset planned for today, or the program', () => {
+  it('a preset planned for today wins over a program session', () => {
+    expect(todayStart({ id: 'p' }, true)).toEqual({ kind: 'preset', plan: { id: 'p' } });
+  });
+
+  it('otherwise the program session, when one is due', () => {
+    expect(todayStart(null, true)).toEqual({ kind: 'program' });
+  });
+
+  it('otherwise an empty workout', () => {
+    expect(todayStart(null, false)).toEqual({ kind: 'empty' });
   });
 });

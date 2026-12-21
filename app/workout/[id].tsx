@@ -11,6 +11,7 @@ import { RestTimerBar } from '@/components/RestTimerBar';
 import { SaveTemplateModal } from '@/components/SaveTemplateModal';
 import { WorkoutTimer } from '@/components/WorkoutTimer';
 import { useProfile } from '@/data/profile';
+import { useAdvanceProgramOnFinish, useProgram } from '@/data/programs';
 import { useDeleteSet, useSetsForWorkout, useUpdateSet } from '@/data/sets';
 import {
   useRemoveWorkoutExercise,
@@ -40,6 +41,9 @@ export default function WorkoutScreen() {
   const slots = useWorkoutExercises(id);
   const profile = useProfile();
   const endWorkout = useEndWorkout();
+  const advanceProgram = useAdvanceProgramOnFinish();
+  // Kept loaded, so Finish has the program to move on, even on a cold start.
+  useProgram();
   const cancelWorkout = useDeleteWorkout();
   const deleteSet = useDeleteSet(id!);
   const updateSet = useUpdateSet(id!);
@@ -137,6 +141,10 @@ export default function WorkoutScreen() {
               groupable,
               unit,
             );
+            // A program session moves the program on, with next time's
+            // weights from the sets logged (src/domain/programs). The
+            // review counts it again if it corrects a set.
+            advanceProgram(id!);
             router.replace(
               reasons.length > 0
                 ? { pathname: '/workout/review', params: { id, from: 'finish' } }

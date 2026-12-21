@@ -260,6 +260,11 @@ export const mk = {
   deleteWeighIn: ['mutation', 'delete-weigh-in'] as const,
   saveDiaryDay: ['mutation', 'save-diary-day'] as const,
   updateProfile: ['mutation', 'update-profile'] as const,
+  /** A program session's exercises, written onto the workout it starts (behind the workout's start). */
+  addSlots: ['mutation', 'add-slots'] as const,
+  /** The program followed (migration 0064): started, moved on, paused, or stopped. */
+  saveProgram: ['mutation', 'save-program'] as const,
+  stopProgram: ['mutation', 'stop-program'] as const,
 };
 
 /**
@@ -278,6 +283,7 @@ export const ms = {
   workout: { id: 'workout' },
   diary: { id: 'diary' },
   profile: { id: 'profile' },
+  program: { id: 'program' },
 } as const;
 
 /** Central place for query keys so invalidation stays consistent. */
@@ -304,6 +310,10 @@ export const qk = {
   /** A month's activities, for its recap. Under 'activities', so logging one refreshes it. */
   monthActivities: (month: string) => ['activities', 'month', month] as const,
   planned: ['planned'] as const,
+  /** The program followed (src/data/programs.ts). */
+  program: ['program'] as const,
+  /** Recent working sets of a program's lifts, for its starting weights. */
+  programHistory: (programId: string) => ['sets', 'program', programId] as const,
   friendships: ['friendships'] as const,
   referrals: ['referrals'] as const,
   userSearch: ['user-search'] as const,

@@ -14,6 +14,7 @@ import {
 } from '@/components/profile/ProfileSheets';
 import { SettingGroup, SettingRow, type HelpContent } from '@/components/SettingRow';
 import { useMyLevel } from '@/data/level';
+import { useProgram } from '@/data/programs';
 import { bodyWeightPatch, useChangeUnit, useProfile, useUpdateProfile, type ProfileUpdate } from '@/data/profile';
 import { useRestDays } from '@/data/restDays';
 import { useTrainedDates } from '@/data/stats';
@@ -91,6 +92,7 @@ export default function ProfileScreen() {
   const saveStepGoal = useSetStepGoal();
   const exportWorkouts = useExportWorkoutsCsv();
   const online = useIsOnline();
+  const followed = useProgram();
 
   const bodyweightField = useRef<TextInput>(null);
   const stepGoalField = useRef<TextInput>(null);
@@ -206,6 +208,11 @@ export default function ProfileScreen() {
       </SettingGroup>
 
       <SettingGroup title="Training">
+        <SettingRow
+          label="Program"
+          value={followed.program ? followed.program.name : 'None'}
+          onPress={() => router.push('/programs')}
+        />
         {onboarding && profileHasTrainingGoal(p) ? (
           <SettingRow
             label="Your goal"

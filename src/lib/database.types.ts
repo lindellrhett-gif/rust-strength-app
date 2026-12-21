@@ -594,6 +594,52 @@ export type Database = {
           },
         ];
       };
+      /** Migration 0064: the program an account follows (src/domain/programs). One row per account. */
+      user_programs: {
+        Row: {
+          user_id: string;
+          program_id: string;
+          status: 'active' | 'paused';
+          /** Weekdays, Sunday = 0. */
+          training_days: number[];
+          started_on: string;
+          completed: number;
+          last_session_on: string | null;
+          current_workout_id: string | null;
+          last_workout_id: string | null;
+          unit: Database['public']['Enums']['weight_unit'];
+          /** By program exercise key: LiftTarget in src/domain/programs/plan.ts. */
+          targets: Json;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          user_id: string;
+          program_id: string;
+          status?: 'active' | 'paused';
+          training_days: number[];
+          started_on: string;
+          completed?: number;
+          last_session_on?: string | null;
+          current_workout_id?: string | null;
+          last_workout_id?: string | null;
+          unit: Database['public']['Enums']['weight_unit'];
+          targets?: Json;
+        };
+        Update: {
+          program_id?: string;
+          status?: 'active' | 'paused';
+          training_days?: number[];
+          started_on?: string;
+          completed?: number;
+          last_session_on?: string | null;
+          current_workout_id?: string | null;
+          last_workout_id?: string | null;
+          unit?: Database['public']['Enums']['weight_unit'];
+          targets?: Json;
+        };
+        Relationships: [];
+      };
       user_blocks: {
         Row: { id: string; blocker_id: string; blocked_id: string; created_at: string };
         Insert: { id?: string; blocker_id: string; blocked_id: string; created_at?: string };
@@ -1457,6 +1503,7 @@ export type PlannedSession = Database['public']['Tables']['planned_sessions']['R
 export type WorkoutTemplate = Database['public']['Tables']['workout_templates']['Row'];
 export type TemplateExercise = Database['public']['Tables']['template_exercises']['Row'];
 export type WorkoutExercise = Database['public']['Tables']['workout_exercises']['Row'];
+export type UserProgramRow = Database['public']['Tables']['user_programs']['Row'];
 export type ActivityRow = Database['public']['Tables']['activities']['Row'];
 export type RestDay = Database['public']['Tables']['rest_days']['Row'];
 export type Friendship = Database['public']['Tables']['friendships']['Row'];

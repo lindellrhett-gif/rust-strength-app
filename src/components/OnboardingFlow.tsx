@@ -1,9 +1,11 @@
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Button } from './Button';
 import { Card } from './Card';
 import { FirstWeekCard } from './FirstWeekCard';
+import { ProgramPickCard } from './programs/ProgramPickCard';
 import { ModalScreen } from './ModalScreen';
 import { OnboardingTour } from './OnboardingCards';
 import { ProUpsell } from './ProUpsell';
@@ -93,6 +95,7 @@ function startStage(mode: OnboardingMode, profile: ReturnType<typeof useProfile>
 
 function FlowSteps({ mode, onDone, save }: { mode: OnboardingMode; onDone: () => void; save: SaveAnswers }) {
   const profile = useProfile();
+  const router = useRouter();
   const [stage, setStage] = useState<Stage | null>(() => startStage(mode, profile));
   const [plan, setPlan] = useState<{ answers: TrainingAnswers; repRange: [number, number] | null } | null>(null);
 
@@ -133,7 +136,18 @@ function FlowSteps({ mode, onDone, save }: { mode: OnboardingMode; onDone: () =>
     );
   }
   if (start === 'plan' && plan) {
-    return <PlanPage answers={plan.answers} repRange={plan.repRange} onNext={() => setStage('tour')} />;
+    return (
+      <PlanPage
+        answers={plan.answers}
+        repRange={plan.repRange}
+        onNext={() => setStage('tour')}
+        onOpenProgram={(id) => {
+          // The cards can be seen again from Profile > How this app works.
+          onDone();
+          router.push(`/programs/${id}`);
+        }}
+      />
+    );
   }
   return <OnboardingTour onDone={onDone} />;
 }
@@ -333,10 +347,12 @@ function PlanPage({
   answers,
   repRange,
   onNext,
+  onOpenProgram,
 }: {
   answers: TrainingAnswers;
   repRange: [number, number] | null;
   onNext: () => void;
+  onOpenProgram: (programId: string) => void;
 }) {
   const status = useProStatus();
   const plan = planSummary(answers, repRange);
@@ -359,6 +375,7 @@ function PlanPage({
         {plan.because ? <Text style={styles.because}>{plan.because}</Text> : null}
         {plan.repRange ? <Text style={text.bodyMuted}>{plan.repRange}</Text> : null}
         <FirstWeekCard answers={answers} repRange={repRange} />
+        <ProgramPickCard answers={answers} onOpen={onOpenProgram} />
         <Card title="Reminders">
           <ReminderControls suggestedDays={trainingDays} />
         </Card>

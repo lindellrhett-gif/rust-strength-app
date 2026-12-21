@@ -16,6 +16,7 @@ import {
   type AssistedRecommendation,
   type DurationRecommendation,
   type LoggedSet,
+  type ProgramBasis,
   type Recommendation,
   type RepsRecommendation,
   repsInReserve,
@@ -95,6 +96,9 @@ export function coachQuestion(exerciseName: string, suggestion: string): string 
 
 function explainLoad(input: Extract<WhyInput, { kind: 'weighted' | 'assisted' }>, ctx: WhyContext): string[] {
   const rec = input.rec;
+  if (input.kind === 'weighted' && rec.program && rec.suggestedWeight != null) {
+    return explainProgram(rec.program, rec.suggestedWeight, rec.e1rm, ctx);
+  }
   const basis = rec.basis;
   if (!basis || rec.suggestedWeight == null || rec.e1rm == null) return [];
   const assisted = input.kind === 'assisted';
@@ -231,6 +235,72 @@ function explainLoad(input: Extract<WhyInput, { kind: 'weighted' | 'assisted' }>
     lines.push(`${parts.join('; ')} from sessions you did on both.`);
   }
 
+  return lines;
+}
+
+// --- Program sessions ----------------------------------------------------------
+
+/**
+ * A weight a program set (recommendWithProgram): what the program asks for
+ * today, what last moved it, and anything today's sets changed.
+ */
+function explainProgram(program: ProgramBasis, suggested: number, e1rm: number | null, ctx: WhyContext): string[] {
+  const t = program.target;
+  const w = (n: number) => `${trim(n)} ${ctx.unit}`;
+  const reps = t.repLow === t.repHigh ? `${t.repLow}` : `${t.repLow}–${t.repHigh}`;
+  const wave =
+    t.trainingMax != null && t.pct != null
+      ? `, ${trim(Math.round(t.pct * 1000) / 10)}% of your ${w(t.trainingMax)} training max`
+      : '';
+  const lines = [`Your program set this: ${t.sets}×${reps} at ${w(t.weight)}${wave} (${t.programName}, ${t.heading}).`];
+
+  const moved = w(Math.abs(t.change));
+  switch (t.reason) {
+    case 'startHistory':
+      lines.push(
+        t.trainingMax != null
+          ? 'Your training max started at 90% of your estimated 1RM from your recent sets of this lift.'
+          : 'It’s your starting weight, worked out from your recent sets of this lift with room to build.',
+      );
+      break;
+    case 'startDefault':
+      lines.push('It’s a light starting weight, as you have no recent sets of this lift. It goes up as you get the reps.');
+      break;
+    case 'startEdited':
+      lines.push(t.trainingMax != null ? 'It’s the training max you chose at the start.' : 'It’s the starting weight you chose.');
+      break;
+    case 'up':
+      lines.push(`Up ${moved} from last time, as every set reached the top of the reps.`);
+      break;
+    case 'upEasy':
+      lines.push(`Up ${moved}, two steps, as you got every rep last time and every set felt easy.`);
+      break;
+    case 'held':
+      lines.push('Same as last time: every set was in the rep range, and it goes up once they all reach the top.');
+      break;
+    case 'missed':
+      lines.push('Same as last time, which was short of the reps. Miss it again a time or two and it drops 10% to build back up.');
+      break;
+    case 'deload':
+      lines.push(`Down ${moved} (10%) after missing the reps a few sessions in a row, to build back up.`);
+      break;
+    case 'cycleUp':
+      lines.push(`Your training max went up ${moved} this cycle, after you got every rep in the heaviest week.`);
+      break;
+    case 'cycleHeld':
+      lines.push('Your training max stayed the same this cycle, as the heaviest week wasn’t done in full.');
+      break;
+    case 'cycleDeload':
+      lines.push(`Your training max went down ${moved} (10%) after two cycles short in the heaviest week.`);
+      break;
+  }
+
+  if (program.easedOff) {
+    lines.push(`Your last set today was short of ${t.repLow} reps at that weight, so this one is ${w(suggested)}, from how today’s sets went.`);
+  } else if (Math.abs(suggested - t.weight) >= 0.05) {
+    lines.push(`Rounded to ${w(suggested)} for the equipment in use.`);
+  }
+  if (e1rm != null) lines.push(`For reference, your estimated 1RM is ${w(e1rm)}.`);
   return lines;
 }
 
