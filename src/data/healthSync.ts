@@ -98,6 +98,22 @@ async function fetchRuns(from: number): Promise<RunRowForHealth[] | null> {
   });
 }
 
+/**
+ * Which of these session ids the server still has, workouts or activities.
+ * An edit can move a session's start out of the window, and the window's
+ * list then lacks it, so a session is only taken out of Health once it is
+ * really gone. Null when the server couldn't answer.
+ */
+async function stillOnServer(ids: string[]): Promise<Set<string> | null> {
+  if (ids.length === 0) return new Set();
+  const [w, a] = await Promise.all([
+    supabase.from('workouts').select('id').in('id', ids),
+    supabase.from('activities').select('id').in('id', ids),
+  ]);
+  if (w.error || a.error || !w.data || !a.data) return null;
+  return new Set([...w.data, ...a.data].map((r) => r.id));
+}
+
 async function syncSessions(userId: string, since: number, now: number): Promise<{ wrote: number; removed: number }> {
   const windowStart = syncWindowStart(now, since);
   const [workouts, runs] = await Promise.all([fetchWorkouts(windowStart), fetchRuns(windowStart)]);
@@ -110,7 +126,9 @@ async function syncSessions(userId: string, since: number, now: number): Promise
   const ledger = await loadHealthLedger(userId);
   const plan = planHealthWrites(sessions, ledger, windowStart);
   // A list cut short could make sessions look deleted.
-  const removals = workouts.length >= ROW_LIMIT || runs.length >= ROW_LIMIT ? [] : plan.remove;
+  const candidates = workouts.length >= ROW_LIMIT || runs.length >= ROW_LIMIT ? [] : plan.remove;
+  const kept = await stillOnServer(candidates);
+  const removals = kept ? candidates.filter((id) => !kept.has(id)) : [];
 
   let wrote = 0;
   let removed = 0;
@@ -200,6 +218,15 @@ export function syncHealth(userId: string): Promise<HealthSyncResult> {
   })();
   running.set(userId, done);
   return done;
+}
+
+/**
+ * A pass that sees settings changed just now: after the one in flight, if
+ * any, since that one read the settings before the change.
+ */
+export function syncHealthAfterChange(userId: string): Promise<HealthSyncResult> {
+  const inFlight = running.get(userId);
+  return inFlight ? inFlight.then(() => syncHealth(userId)) : syncHealth(userId);
 }
 
 /**

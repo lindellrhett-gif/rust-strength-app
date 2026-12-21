@@ -8,7 +8,8 @@
  * blocked in app.json). Steps there come from Health Connect, which the
  * phone's step counter, Google Fit, Samsung Health or a watch write to, once
  * the person turns on "Count steps with Health Connect" (Profile > Health
- * Connect) and allows it. Without that, Android has no steps, as before.
+ * Connect) and allows it: today's steps and shared daily steps, not a run's
+ * (runStepsDuring). Without that, Android has no steps, as before.
  *
  * Privacy: today's count is only ever shown on screen. The only step count
  * that leaves the phone is a run's total, saved with the run.
@@ -116,10 +117,20 @@ export async function stepsDuring(spans: readonly [number, number][]): Promise<n
   }
 }
 
-/** Like stepsDuring, but gives up after `ms` so a slow answer never holds up a save. */
+/**
+ * Steps during a run, live and at the finish. iPhone only: on Android they'd
+ * come from Health Connect, which other apps fill in batches, often minutes
+ * late, so a run's total read as it ends would be short, and it is saved
+ * with the run for good. Android runs have no steps, as before.
+ */
+export function runStepsDuring(spans: readonly [number, number][]): Promise<number | null> {
+  return Platform.OS === 'ios' ? stepsDuring(spans) : Promise.resolve(null);
+}
+
+/** Like runStepsDuring, but gives up after `ms` so a slow answer never holds up a save. */
 export function stepsDuringWithin(spans: readonly [number, number][], ms: number): Promise<number | null> {
   return Promise.race([
-    stepsDuring(spans),
+    runStepsDuring(spans),
     new Promise<null>((resolve) => setTimeout(() => resolve(null), ms)),
   ]);
 }

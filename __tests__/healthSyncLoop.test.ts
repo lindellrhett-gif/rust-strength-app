@@ -26,7 +26,7 @@ let mockSignedIn: string | null = 'u1';
 
 function mockBuilder(table: string) {
   const b: Record<string, unknown> = {};
-  for (const op of ['select', 'gte', 'not', 'eq', 'order', 'limit', 'upsert']) {
+  for (const op of ['select', 'gte', 'not', 'eq', 'in', 'order', 'limit', 'upsert']) {
     b[op] = (...args: unknown[]) => {
       mockCalls.push({ table, op, args });
       return b;
@@ -169,6 +169,35 @@ it('writes an edited workout again, and takes out a deleted one', async () => {
   expect(mockHealth.removeHealthSession.mock.calls.map((c) => c[0]).sort()).toEqual(['w1', 'w2']);
   expect(mockHealth.writeHealthSession.mock.calls.map((c) => c[0].id)).toEqual(['w1']);
   expect(Object.keys(ledger().sessions)).toEqual(['w1']);
+});
+
+it('never takes out a session the server still has, though an edit moved it out of the list', async () => {
+  turnOn({ write: true });
+  mockTables.workouts = [{ data: [workout('w1', NOW - 2 * HOUR)], error: null }];
+  await syncHealth('u1');
+  jest.clearAllMocks();
+  // The window's list lacks it; asked by id, the server still has it.
+  mockTables.workouts = [
+    { data: [], error: null },
+    { data: [{ id: 'w1' }], error: null },
+  ];
+  expect((await syncHealth('u1')).removed).toBe(0);
+  expect(mockHealth.removeHealthSession).not.toHaveBeenCalled();
+  expect(mockCalls.find((c) => c.table === 'workouts' && c.op === 'in')?.args).toEqual(['id', ['w1']]);
+  expect(Object.keys(ledger().sessions)).toEqual(['w1']);
+});
+
+it('takes nothing out when the server can’t say what it still has', async () => {
+  turnOn({ write: true });
+  mockTables.workouts = [{ data: [workout('w1', NOW - 2 * HOUR)], error: null }];
+  await syncHealth('u1');
+  jest.clearAllMocks();
+  mockTables.workouts = [
+    { data: [], error: null },
+    { data: null, error: { message: 'offline' } },
+  ];
+  expect((await syncHealth('u1')).removed).toBe(0);
+  expect(mockHealth.removeHealthSession).not.toHaveBeenCalled();
 });
 
 it('keeps a session it couldn’t take out, to try again', async () => {

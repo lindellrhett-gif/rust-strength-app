@@ -211,6 +211,22 @@ describe('Apple Health', () => {
     ]);
   });
 
+  it('counts HealthKit’s “no data” on a delete as nothing to take out', async () => {
+    mockHK.deleteObjects.mockRejectedValueOnce(new Error('No data available for the specified predicate.'));
+    await expect(health.removeHealthSession('new-session')).resolves.toBeUndefined();
+    expect(mockHK.deleteObjects).toHaveBeenCalledTimes(3);
+    mockHK.deleteObjects.mockRejectedValueOnce(new Error('Not authorized'));
+    await expect(health.removeHealthSession('x')).rejects.toThrow('Not authorized');
+  });
+
+  it('tells the no-data error from others', () => {
+    expect(hk.isNoDataError(new Error('Error Domain=com.apple.healthkit Code=11 "No data"'))).toBe(true);
+    expect(hk.isNoDataError(new Error('errorNoData'))).toBe(true);
+    expect(hk.isNoDataError(new Error('Code=110'))).toBe(false);
+    expect(hk.isNoDataError(new Error('Authorization not determined'))).toBe(false);
+    expect(hk.isNoDataError(null)).toBe(false);
+  });
+
   it('reads body weight in kilograms once it has been asked for', async () => {
     mockHK.queryQuantitySamples.mockResolvedValueOnce([
       { quantity: 80.5, unit: 'kg', startDate: new Date(T0) },

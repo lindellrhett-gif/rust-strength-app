@@ -12,7 +12,7 @@ default for everyone: Profile > Your data > **Apple Health** (iPhone) or
 | **Writes** each run (recorded or typed in) | Running workout, distance and active energy added as samples; treadmill marked indoor | Exercise session (Running or Running treadmill), plus a Distance record and an Active calories record over the same span |
 | **Never writes** | Imported workouts (`workouts.import_source`, 0062), other activities, routes | the same |
 | **Reads** body weight | into the food diary's weigh-ins | the same |
-| **Reads** steps | no: the iPhone's motion chip already counts them (Core Motion, unchanged) | yes, when "Count steps with Health Connect" is on: Today's steps, a run's steps, shared daily steps |
+| **Reads** steps | no: the iPhone's motion chip already counts them (Core Motion, unchanged) | yes, when "Count steps with Health Connect" is on: Today's steps and shared daily steps. Not a run's steps: other apps fill Health Connect in batches, often minutes late, so a total read as the run ends would be short and saved for good |
 
 - **Calories.** Lifting has no calorie estimate in the app, so none is written
   (guideline 5.1.3(ii): no inaccurate data). A run's estimate is the ACSM
@@ -28,7 +28,8 @@ default for everyone: Profile > Your data > **Apple Health** (iPhone) or
   runs from the last 30 days (and at most a week before sync was turned on)
   and compares them with what this phone wrote. A changed session (a new end
   time on the review screen, a renamed or trimmed run) is taken out of Health
-  and written again; a deleted one is taken out. Older than 30 days, an edit or
+  and written again; a deleted one is taken out, once the server confirms by
+  id that it is gone (an edit can move a start out of the window). Older than 30 days, an edit or
   delete is not followed, and what was written stays.
 - **When.** At launch, when the app comes back, and a few seconds after the
   workout or activity lists refresh (every save, edit and delete). Never in the
@@ -36,7 +37,7 @@ default for everyone: Profile > Your data > **Apple Health** (iPhone) or
   background read).
 - **Steps on Android**: Health Connect's own total, which counts a walk once
   even when the phone and a watch both wrote it. The 7-day upload for shared
-  steps works as on iPhone.
+  steps works as on iPhone. Runs on Android still have no step count.
 
 ### What is stored, and where
 
@@ -141,8 +142,8 @@ Sources:
    with and without the Health Connect app): the same, in Health Connect >
    Data and access. Also: tap the privacy policy link on Health Connect's
    permission screen (must open the policy in the browser), "Count steps with
-   Health Connect" (Today's tile, a run's steps, shared steps), and a release
-   build (R8) to check nothing is stripped.
+   Health Connect" (Today's tile, shared steps), and a release build (R8) to
+   check nothing is stripped.
 6. **Acknowledgements**: `npm run notices` before the release, then take the
    three packages out of `AWAITING_NOTICES` in `__tests__/notices.test.ts`. The
    Android pass also needs `androidx.health.connect:connect-client` (Apache 2.0)
@@ -197,8 +198,8 @@ Sources:
      Health Connect to the food diary's weigh-ins, which track their weight
      trend and set their calorie goal."
    - Steps (read): "When the user turns it on, shows today's steps against
-     their step goal, the steps of each run, and, if they choose, shares daily
-     step totals with their friends for the steps leaderboard."
+     their step goal and, if they choose, shares daily step totals with their
+     friends for the steps leaderboard."
    Expect Google's review to ask for a video of each; record the Health screen,
    a finished workout appearing in Health Connect, and the privacy policy link.
 2. **Data safety**: Health and fitness > Health info (weight: collected, from
@@ -222,9 +223,8 @@ Privacy Policy and the French version:
   calories; never imported workouts); what is read (body weight, and on
   Android steps); that body weight read is saved to the account as a weigh-in
   (and so is in the data export and deleted with the account, and is part of
-  the coach's context when the coach is used); that steps read on Android may
-  be saved with a run and, if the person shares steps, uploaded as daily
-  totals; that nothing else read from Health leaves the phone; that Health
+  the coach's context when the coach is used); that steps read on Android are
+  uploaded as daily totals only if the person shares steps; that nothing else read from Health leaves the phone; that Health
   data is never used for advertising, marketing or sold, and is not stored in
   iCloud; that what was written to Health stays there until the person deletes
   it in Health (deleting the account doesn't remove it from the phone's Health).
@@ -241,6 +241,7 @@ categories written out to them.
 The native compile of everything above; Health's and Health Connect's
 permission sheets; that HealthKit accepts the custom metadata key and deletes
 by it (documented API, not tried); Health Connect's upsert and delete by
-client record id; the rationale activity opening from Health Connect's screen
+client record id; whether HealthKit's delete with nothing matching returns
+0 or its "no data" error (both are handled); the rationale activity opening from Health Connect's screen
 on Android 13 and 14+; R8 keeping it; steps aggregation against a real phone;
 what the Health app shows for a workout written without energy.

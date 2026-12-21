@@ -157,10 +157,25 @@ export async function removeHealthKitSession(sessionId: string): Promise<void> {
   const access = healthKitWriteAccess();
   if (!access.workout) throw new Error('Saving workouts to Apple Health isn’t allowed.');
   const filter = { metadata: { withMetadataKey: HK_SESSION_KEY, operatorType: EQUAL_TO, value: sessionId } };
+  const remove = async (type: typeof WORKOUT | typeof DISTANCE | typeof ENERGY) => {
+    try {
+      await hk.deleteObjects(type, filter);
+    } catch (e) {
+      // Nothing to delete (a session never written) can come back as HealthKit's
+      // "no data" error rather than a count of 0; that is the outcome wanted.
+      if (!isNoDataError(e)) throw e;
+    }
+  };
   // Samples first: the workout is what marks the session as written.
-  if (access.distance) await hk.deleteObjects(DISTANCE, filter);
-  if (access.energy) await hk.deleteObjects(ENERGY, filter);
-  await hk.deleteObjects(WORKOUT, filter);
+  if (access.distance) await remove(DISTANCE);
+  if (access.energy) await remove(ENERGY);
+  await remove(WORKOUT);
+}
+
+/** HKError.errorNoData (code 11), as it reaches JavaScript through Nitro. */
+export function isNoDataError(e: unknown): boolean {
+  const message = e instanceof Error ? e.message : typeof e === 'string' ? e : '';
+  return /no data available|errorNoData|healthkit code[ =]11\b|Code=11\b/i.test(message);
 }
 
 /** Body weight readings between two times, from every source. Empty when nothing can be read. */

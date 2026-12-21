@@ -278,8 +278,10 @@ export interface HealthPlan {
 /**
  * What to do, given every session in the window as the server has it now.
  * A ledger entry whose session started inside the window but is gone from
- * the list was deleted (or is now an import, or too short); one that
- * started before the window is left alone, as the list can't say.
+ * the list may have been deleted: it is a removal candidate, which the sync
+ * checks with the server before taking it out (an edit can move a session's
+ * start out of the window). One that started before the window is left
+ * alone, as the list can't say.
  */
 export function planHealthWrites(
   sessions: readonly HealthSession[],
@@ -290,8 +292,10 @@ export function planHealthWrites(
   const remove: string[] = [];
   const seen = new Set<string>();
   for (const s of sessions) {
-    if (s.start < windowStart || seen.has(s.id)) continue;
+    if (seen.has(s.id)) continue;
+    // Still there, even if an edit moved it out of the window: never taken out.
     seen.add(s.id);
+    if (s.start < windowStart) continue;
     const entry = ledger.sessions[s.id];
     if (!entry || entry.fp !== sessionFingerprint(s)) write.push(s);
   }

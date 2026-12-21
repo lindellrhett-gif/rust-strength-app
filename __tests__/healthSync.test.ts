@@ -243,6 +243,12 @@ describe('planHealthWrites', () => {
     expect(planHealthWrites([], ledgerWith(old), windowStart)).toEqual({ write: [], remove: [] });
   });
 
+  it('never takes out a session an edit moved to before the window', () => {
+    const s = session();
+    const moved = { ...s, start: windowStart - 60_000 };
+    expect(planHealthWrites([moved], ledgerWith(s), windowStart)).toEqual({ write: [], remove: [] });
+  });
+
   it('never writes a session from before the window, or one twice', () => {
     const old = session({ id: 'old', start: windowStart - 1 });
     const s = session();

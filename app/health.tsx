@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Linking, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Card, Screen } from '@/components';
-import { syncHealth } from '@/data/healthSync';
+import { syncHealthAfterChange } from '@/data/healthSync';
 import { changeHealthSetting } from '@/domain/healthSync';
 import {
   HEALTH_CONNECT_PLAY_URL,
@@ -92,7 +92,7 @@ export default function HealthScreen() {
         return;
       }
       saveHealthSettings(userId, changeHealthSetting(settings, key, true, Date.now()));
-      if (key !== 'readSteps') void syncHealth(userId);
+      if (key !== 'readSteps') void syncHealthAfterChange(userId);
     } finally {
       setBusy(false);
     }
@@ -149,7 +149,7 @@ export default function HealthScreen() {
         {Platform.OS === 'android' ? (
           <Row
             label="Count steps with Health Connect"
-            caption="Today’s steps, run steps and shared daily steps come from Health Connect, which your phone or watch keeps."
+            caption="Today’s steps and the daily steps you share come from Health Connect, which your phone or watch fills in."
             value={!!settings?.readSteps}
             allowed={access?.steps}
             disabled={unavailable || busy || !settings}
@@ -163,7 +163,7 @@ export default function HealthScreen() {
           <Text style={text.caption}>
             {Platform.OS === 'ios'
               ? 'What’s read from Health stays on your phone, except weigh-ins added to the food diary, which are saved to your account like any weigh-in. Steps on iPhone come from its motion sensors, not Health. Health data is never used for ads.'
-              : 'What’s read from Health Connect stays on your phone, except weigh-ins added to the food diary, a run’s step total saved with the run, and daily steps if you share them with friends. Health Connect data is never used for ads.'}
+              : 'What’s read from Health Connect stays on your phone, except weigh-ins added to the food diary, and daily steps if you share them with friends. Health Connect data is never used for ads.'}
           </Text>
           <LinkRow
             label={Platform.OS === 'ios' ? 'Open the Health app' : 'Health Connect settings'}
