@@ -20,7 +20,7 @@ import {
   WINDOW_DAYS,
   type AdaptiveResult,
   type CalorieCheckin,
-  type CheckinWeekday,
+  checkinWeekday,
 } from '@/domain/nutrition/adaptive';
 import type { ActivityRecord } from '@/domain/activities';
 import { exerciseCaloriesForDay } from '@/domain/exercise';
@@ -194,7 +194,7 @@ export function useAdaptiveCheckin(): AdaptiveCheckin {
       previous: previousEstimate(history, today),
     });
     const lines = explainCheckin(result, { weightUnit: profile.data?.unit ?? 'lb', energyUnit: s.energyUnit });
-    const due = on && checkinDue(today, s.checkinWeekday as CheckinWeekday, history);
+    const due = on && checkinDue(today, checkinWeekday(s.checkinWeekday), history);
     return { ready: true, on, due, result, lines, today };
   }, [ready, on, today, from, to, settings.data, goals.data, entries.data, completed.data, weighIns.data, activities.data, checkins.data, profile.data]);
 }

@@ -17,7 +17,7 @@ import {
   MIN_WEIGH_INS,
   noDeficitReason,
   WINDOW_DAYS,
-  type CheckinWeekday,
+  checkinWeekday,
 } from '@/domain/nutrition/adaptive';
 import { dayLabel, energyUnitLabel, formatEnergy } from '@/domain/nutrition/diary';
 import { CALORIE_FLOOR } from '@/domain/nutrition/goals';
@@ -76,7 +76,7 @@ function AdaptiveForm({ settings, unit }: { settings: NutritionSettings; unit: '
     saveNow({ weeklyChangeKg: d === 'maintain' ? 0 : (d === 'lose' ? -1 : 1) * (change !== 0 ? nearest.kg : rates[1].kg) });
   const setRate = (kg: number) => saveNow({ weeklyChangeKg: (direction === 'lose' ? -1 : 1) * kg });
 
-  const weekday = settings.checkinWeekday as CheckinWeekday;
+  const weekday = checkinWeekday(settings.checkinWeekday);
   const thisWeeksDay = checkinDayFor(checkin.today, weekday);
 
   return (

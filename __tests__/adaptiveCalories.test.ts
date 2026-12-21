@@ -516,6 +516,18 @@ describe('the weekly check-in', () => {
     expect(checkinDue('2026-12-21', 1, [{ checkinOn: '2026-12-29' }])).toBe(true);
   });
 
+  it('at most once a week: moving the day later doesn’t bring a second one', () => {
+    // Answered Monday the 21st, then the day moved to Wednesday.
+    expect(checkinDue('2026-12-23', 3, [{ checkinOn: '2026-12-21' }])).toBe(false);
+    // The Wednesday after, it's due.
+    expect(checkinDue('2026-12-30', 3, [{ checkinOn: '2026-12-21' }])).toBe(true);
+  });
+
+  it('a missing or odd stored weekday is Monday', () => {
+    expect(checkinDayFor('2026-12-23', undefined as unknown as 1)).toBe('2026-12-21');
+    expect(checkinDue('2026-12-21', 9 as unknown as 1, [])).toBe(true);
+  });
+
   it('starts from the latest earlier estimate', () => {
     const history = [
       { checkinOn: '2026-12-07', expenditureKcal: 2600 },

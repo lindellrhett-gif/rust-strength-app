@@ -665,7 +665,7 @@ export function weekdayOf(day: string): CheckinWeekday {
 
 /** This week's check-in date: the latest day on or before `today` that falls on `weekday`. */
 export function checkinDayFor(today: string, weekday: CheckinWeekday): string {
-  const back = (weekdayOf(today) - weekday + 7) % 7;
+  const back = (weekdayOf(today) - checkinWeekday(weekday) + 7) % 7;
   return addDays(today, -back);
 }
 
@@ -691,14 +691,26 @@ export interface CalorieCheckin {
   explanation: string;
 }
 
+/** A stored weekday, or Monday for anything else (a missing or out-of-range value). */
+export function checkinWeekday(value: unknown): CheckinWeekday {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 6
+    ? (value as CheckinWeekday)
+    : DEFAULT_CHECKIN_WEEKDAY;
+}
+
 /**
  * Whether the check-in card shows today: from the chosen weekday until it is
- * answered, for the rest of that week. A check-in answered on or after this
- * week's day closes it.
+ * answered, for the rest of that week, and at most once a week. An answer on
+ * or after this week's day closes it, and so does any answer in the last six
+ * days, so moving the check-in day later can't bring a second one (and a
+ * second step in the estimate) in the same week.
  */
 export function checkinDue(today: string, weekday: CheckinWeekday, history: readonly Pick<CalorieCheckin, 'checkinOn'>[]): boolean {
-  const day = checkinDayFor(today, weekday);
-  return !history.some((c) => c.checkinOn >= day && c.checkinOn <= today);
+  const day = checkinDayFor(today, checkinWeekday(weekday));
+  return !history.some((c) => {
+    if (c.checkinOn > today) return false;
+    return c.checkinOn >= day || daysBetween(c.checkinOn, today) < 7;
+  });
 }
 
 /** The latest check-in before today with an estimate, to start the next one from. */
