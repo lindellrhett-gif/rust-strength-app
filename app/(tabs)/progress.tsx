@@ -7,14 +7,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { keyboardAware } from '@/components/keyboard';
 import { CalendarSection } from '@/components/progress/CalendarSection';
 import { ProgressHeadline, ProgressTiles, TopRecords } from '@/components/progress/ProgressSummary';
+import { StrengthScoreCard } from '@/components/progress/StrengthScoreCard';
 import { settledOrAfter } from '@/lib/pullRefresh';
 import { colors } from '@/theme/colors';
 import { radius, spacing } from '@/theme/typography';
 
 /**
  * Progress: three headline numbers, the calendar and the chosen day, the way
- * into every recent workout and the monthly recaps, your best lifts, then
- * running and food. Every other number is under All stats. Calendar and Stats
+ * into every recent workout and the monthly recaps, the Strength Score and
+ * your best lifts, then running and food. Every other number is under All stats. Calendar and Stats
  * were separate tabs before 1.2.
  */
 export default function Progress() {
@@ -59,6 +60,7 @@ export default function Progress() {
           <Text style={styles.chev}>›</Text>
         </Pressable>
 
+        <StrengthScoreCard />
         <TopRecords />
         <ProgressTiles />
       </ScrollView>
