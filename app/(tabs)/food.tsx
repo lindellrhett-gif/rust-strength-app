@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Card, LoadingView } from '@/components';
 import { keyboardAware } from '@/components/keyboard';
 import { CalorieSummary } from '@/components/nutrition/CalorieSummary';
+import { CheckinCard } from '@/components/nutrition/CheckinCard';
 import { EntrySheet } from '@/components/nutrition/EntrySheet';
 import { MacroBars } from '@/components/nutrition/MacroBars';
 import { MealSection } from '@/components/nutrition/MealSection';
@@ -171,6 +172,9 @@ function Diary() {
           </Pressable>
         </View>
 
+        {/* Adaptive goals only, and only on today: the check-in is about this week. */}
+        {s.goalMode === 'adaptive' && day === today ? <CheckinCard energyUnit={s.energyUnit} /> : null}
+
         <Card>
           <CalorieSummary budget={view.budget} unit={s.energyUnit} />
           <MacroBars total={view.total} progress={view.macros} netCarbs={s.netCarbs} />
@@ -238,6 +242,7 @@ function Diary() {
         <Card>
           {[
             { label: 'Goals and targets', path: '/nutrition/goals' },
+            { label: s.goalMode === 'adaptive' ? 'Adaptive goal: on' : 'Adaptive goal', path: '/nutrition/adaptive' },
             { label: 'Weight', path: '/nutrition/weight' },
             { label: 'Reports', path: '/nutrition/reports' },
             { label: 'Diary settings', path: '/nutrition/settings' },

@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 
 import {
+  checkinFromRow,
+  checkinToRow,
   diaryDayFromRow,
   entryFromRow,
   entryPatch,
@@ -21,21 +23,33 @@ import {
   validWeighInKg,
   waterTotal,
 } from '../src/domain/nutrition/settings';
-import type { DiaryEntryRow, FoodRow, NutritionGoalRow, NutritionSettingsRow } from '../src/lib/database.types';
+import type { CalorieCheckin } from '../src/domain/nutrition/adaptive';
+import type { CalorieCheckinRow, DiaryEntryRow, FoodRow, NutritionGoalRow, NutritionSettingsRow } from '../src/lib/database.types';
 
 /**
- * The columns a table has in migration 0027, read from the SQL itself, so a
- * misspelt column in the app fails here instead of on someone's phone.
+ * The columns a table has in migrations 0027 and 0066, read from the SQL
+ * itself, so a misspelt column in the app fails here instead of on
+ * someone's phone.
  */
-const migration = readFileSync('supabase/migrations/0027_nutrition.sql', 'utf8');
+const migration = ['0027_nutrition.sql', '0066_adaptive_calories.sql']
+  .map((f) => readFileSync(`supabase/migrations/${f}`, 'utf8'))
+  .join('\n');
+const COLUMN = /^\s+(?:add column if not exists\s+)?([a-z_0-9]+)\s+(uuid|text|real|int|smallint|date|timestamptz|jsonb|boolean|tsvector|nutrient_amount|text\[\])/;
 function columnsOf(table: string): Set<string> {
   const start = migration.indexOf(`create table if not exists ${table} (`);
   if (start < 0) throw new Error(`no table ${table}`);
   const body = migration.slice(start, migration.indexOf('\n);', start));
   const cols = new Set<string>();
   for (const line of body.split('\n').slice(1)) {
-    const m = /^\s+([a-z_0-9]+)\s+(uuid|text|real|int|smallint|date|timestamptz|jsonb|boolean|tsvector|nutrient_amount|text\[\])/.exec(line);
+    const m = COLUMN.exec(line);
     if (m) cols.add(m[1]);
+  }
+  // Columns added later: "alter table x\n  add column if not exists y type, ...;"
+  for (const at of migration.split(`alter table ${table}\n`).slice(1)) {
+    for (const line of at.slice(0, at.indexOf(';') + 1).split('\n')) {
+      const m = /^\s+add column if not exists ([a-z_0-9]+)\s/.exec(line);
+      if (m) cols.add(m[1]);
+    }
   }
   return cols;
 }
@@ -147,11 +161,56 @@ describe('rows to the app’s shapes', () => {
       activity_level: 'moderate',
       goal_weight_kg: 78,
       weekly_change_kg: -0.25,
+      goal_mode: 'adaptive',
+      checkin_weekday: 0,
       updated_at: '2026-10-28T00:00:00Z',
     };
-    expect(settingsFromRow(row)).toMatchObject({ mealNames: ['Breakfast', 'Lunch', 'Dinner'], energyUnit: 'kj', activity: 'moderate' });
+    expect(settingsFromRow(row)).toMatchObject({
+      mealNames: ['Breakfast', 'Lunch', 'Dinner'],
+      energyUnit: 'kj',
+      activity: 'moderate',
+      goalMode: 'adaptive',
+      checkinWeekday: 0,
+    });
     expect(settingsToRow({ netCarbs: false })).toEqual({ net_carbs: false });
     expect(settingsToRow({ sex: null })).toEqual({ sex_for_calculator: null });
+    expect(settingsToRow({ goalMode: 'adaptive', checkinWeekday: 5 })).toEqual({ goal_mode: 'adaptive', checkin_weekday: 5 });
+    for (const key of ['goal_mode', 'checkin_weekday']) expect(columnsOf('nutrition_settings')).toContain(key);
+  });
+
+  it('reads a settings row from before migration 0066 as a fixed goal, checking in on Monday', () => {
+    const old = { user_id: 'u1', meal_names: [], energy_unit: 'kcal', add_exercise: true, net_carbs: false } as unknown as NutritionSettingsRow;
+    expect(settingsFromRow(old)).toMatchObject({ goalMode: 'fixed', checkinWeekday: 1 });
+    expect(settingsFromRow({ ...old, checkin_weekday: 9 })).toMatchObject({ checkinWeekday: 1 });
+  });
+
+  it('check-ins both ways', () => {
+    const checkin: CalorieCheckin = {
+      checkinOn: '2026-12-21',
+      decision: 'accepted',
+      status: 'suggestion',
+      previousKcal: 2400,
+      suggestedKcal: 2230,
+      expenditureKcal: 2780,
+      avgIntakeKcal: 2450,
+      trendKgPerWeek: -0.3,
+      loggedDays: 28,
+      weighIns: 29,
+      rateKg: -0.5,
+      confidence: 1,
+      notes: ['blended'],
+      explanation: 'You averaged 2,450 kcal.',
+    };
+    const cols = columnsOf('calorie_checkins');
+    for (const key of Object.keys(checkinToRow(checkin, 'u1'))) expect(cols).toContain(key);
+    const row = { ...checkinToRow(checkin, 'u1'), id: 'c1', created_at: '2026-12-21T08:00:00Z' } as CalorieCheckinRow;
+    expect(row.user_id).toBe('u1');
+    expect(row.trend_kg_per_week).toBe(-0.3);
+    expect(checkinFromRow(row)).toEqual(checkin);
+    expect(checkinToRow({ ...checkin, suggestedKcal: 2230.4, explanation: 'x'.repeat(3000) }, 'u1')).toMatchObject({
+      suggested_kcal: 2230,
+      explanation: 'x'.repeat(2000),
+    });
   });
 
   it('keeps only nutrient targets it knows, both ways', () => {
