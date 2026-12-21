@@ -235,8 +235,18 @@ describe('Hevy dates in other languages', () => {
     ['6 дек. 2026 г., 18:00', [2026, 12, 6, 18, 0]],
     ['6 9月 2026, 18:00', [2026, 9, 6, 18, 0]],
     ['6 9월 2026, 18:00', [2026, 9, 6, 18, 0]],
+    ['6 augusti 2026 18:00', [2026, 8, 6, 18, 0]],
+    ['6 maj 2026 18:00', [2026, 5, 6, 18, 0]],
+    ['6 des. 2026, 18:00', [2026, 12, 6, 18, 0]],
+    ['6 Febr. 2026, 18:00', [2026, 2, 6, 18, 0]],
   ])('reads %s', (text, [y, mo, d, h, mi]) => {
     expect(parseDateTime(text)?.toISOString()).toBe(local(y, mo, d, h, mi));
+  });
+
+  it('reads short forms several languages share as the same month', () => {
+    for (const [text, month] of [['6 mar 2026', 3], ['6 set 2026', 9], ['6 out 2026', 10], ['6 ago 2026', 8], ['6 gen 2026', 1]] as const) {
+      expect(new Date(parseDateTime(text)!).getMonth() + 1).toBe(month);
+    }
   });
 
   it('still refuses what isn’t a month', () => {

@@ -262,21 +262,22 @@ export function parseNumber(raw: string | undefined, commaDecimal = true): numbe
 /**
  * Month names and their short forms in the languages Hevy writes dates in,
  * lower case and without the dot: English, German, French, Spanish,
- * Italian, Portuguese, Dutch and Russian. None means two months.
+ * Italian, Portuguese, Dutch, Russian and the Scandinavian short forms.
+ * None means two months.
  */
 const MONTH_NAMES: readonly (readonly string[])[] = [
   ['jan', 'january', 'januar', 'jän', 'jänner', 'janv', 'janvier', 'ene', 'enero', 'gen', 'gennaio', 'janeiro', 'januari', 'янв', 'январь', 'января'],
   ['feb', 'february', 'februar', 'févr', 'février', 'fev', 'fevr', 'febrero', 'febbraio', 'fevereiro', 'februari', 'фев', 'февр', 'февраль', 'февраля'],
   ['mar', 'march', 'mär', 'märz', 'mrz', 'mars', 'marzo', 'março', 'mrt', 'maart', 'мар', 'март', 'марта'],
   ['apr', 'april', 'avr', 'avril', 'abr', 'abril', 'aprile', 'апр', 'апрель', 'апреля'],
-  ['may', 'mai', 'mayo', 'mag', 'maggio', 'maio', 'mei', 'май', 'мая'],
+  ['may', 'mai', 'mayo', 'mag', 'maggio', 'maio', 'mei', 'maj', 'май', 'мая'],
   ['jun', 'june', 'juni', 'juin', 'junio', 'giu', 'giugno', 'junho', 'июн', 'июнь', 'июня'],
   ['jul', 'july', 'juli', 'juil', 'juillet', 'julio', 'lug', 'luglio', 'julho', 'июл', 'июль', 'июля'],
   ['aug', 'august', 'août', 'aout', 'ago', 'agosto', 'augustus', 'авг', 'август', 'августа'],
   ['sep', 'sept', 'september', 'septembre', 'septiembre', 'set', 'settembre', 'setembro', 'сен', 'сент', 'сентябрь', 'сентября'],
   ['oct', 'october', 'okt', 'oktober', 'octobre', 'octubre', 'ott', 'ottobre', 'out', 'outubro', 'окт', 'октябрь', 'октября'],
   ['nov', 'november', 'novembre', 'noviembre', 'novembro', 'ноя', 'нояб', 'ноябрь', 'ноября'],
-  ['dec', 'december', 'dez', 'dezember', 'déc', 'décembre', 'dic', 'diciembre', 'dicembre', 'dezembro', 'дек', 'декабрь', 'декабря'],
+  ['dec', 'december', 'dez', 'dezember', 'des', 'desember', 'déc', 'décembre', 'dic', 'diciembre', 'dicembre', 'dezembro', 'дек', 'декабрь', 'декабря'],
 ];
 
 const MONTHS: ReadonlyMap<string, number> = new Map(MONTH_NAMES.flatMap((names, i) => names.map((n) => [n, i + 1] as const)));
@@ -286,7 +287,9 @@ function monthNumber(name: string): number | undefined {
   const n = name.normalize('NFC').toLowerCase().replace(/\.$/, '');
   const cjk = /^(\d{1,2})\s*[月월]$/.exec(n);
   if (cjk) return +cjk[1];
-  return MONTHS.get(n);
+  // Failing the list, a longer name by its first three letters, as English
+  // and most other languages share them ("augusti", "marts", "febr").
+  return MONTHS.get(n) ?? (n.length > 3 ? MONTHS.get(n.slice(0, 3)) : undefined);
 }
 
 /** Hours on a 12-hour clock, when there's an AM or PM. */
