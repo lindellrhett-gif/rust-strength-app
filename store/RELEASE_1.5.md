@@ -20,6 +20,8 @@ him.
    plus a reminder, the streak reminder, and asking the coach mid-workout about the last set).
 5. **(Rhett's OK)** Publish legal 1.9.2 on bluestemsoftware.com (`SITE_DIR=... npm run legal`).
    It describes the free note and the reminders, so it goes live with or just before 1.5.0.
+   Build it from a commit before legal 1.9.3 (the import, export and recap text for app 1.6),
+   or the pages will describe features 1.5.0 doesn't have.
 6. **(Rhett's OK)** Submit both stores with the notes below; Rhett releases.
 
 ## What's New in 1.5.0 (App Store, en-US)
