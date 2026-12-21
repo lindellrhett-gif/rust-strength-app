@@ -19,6 +19,7 @@ modules, same Info.plist).
 | Name prompts | Save as a meal, Save as a route and Rename route use a sheet (Alert.prompt is iOS only). It and the other small sheets with a text field sit near the top on Android, clear of the keyboard. | always |
 | Run recording | expo-location foreground service (`FOREGROUND_SERVICE_LOCATION`) with a "Recording your run" notification. No background location. | always |
 | iOS only, off on Android | Live Activities (Lock Screen card hidden in Running settings), the widget, steps (the tile shows a dash; sharing steps says the phone can't count them). | n/a |
+| Health Connect | Workouts and runs written, body weight and steps read, all opt-in (Profile > Health Connect); steps come only from Health Connect. See [HEALTH_SYNC.md](HEALTH_SYNC.md). Needs minSdk 26. | the switches |
 
 Android permissions (app.json, checked by `__tests__/androidPermissions.test.ts`):
 INTERNET, VIBRATE, RECEIVE_BOOT_COMPLETED (expo-task-manager schedules the
@@ -26,6 +27,8 @@ run's location updates as a persisted job, which Android refuses without it:
 blocking it crashed every run), ACCESS_FINE/COARSE_LOCATION, FOREGROUND_SERVICE,
 FOREGROUND_SERVICE_LOCATION, CAMERA, POST_NOTIFICATIONS, MODIFY_AUDIO_SETTINGS,
 WRITE_EXTERNAL_STORAGE (Android 12 and older only, to save share cards).
+Health Connect (HEALTH_SYNC.md): health.WRITE_EXERCISE, WRITE_DISTANCE,
+WRITE_ACTIVE_CALORIES_BURNED, READ_WEIGHT, READ_STEPS.
 Blocked: background location, all photo/media reading, microphone, activity
 recognition, overlays, media-playback and microphone foreground services.
 
