@@ -507,7 +507,11 @@ describe('units and the stored row', () => {
     const s = state(linear);
     const kg = stateInUnit({ ...s, targets: { squat: { weight: 225, failures: 0, reason: 'up', change: 10 } } }, 'kg');
     expect(kg.unit).toBe('kg');
-    expect(kg.targets.squat).toMatchObject({ weight: 102.5, change: 5 });
+    expect(kg.targets.squat.weight).toBeCloseTo(102.06, 2);
+    // Planned on a real step.
+    expect(nextSessionPlan(linear, kg).items[0].weight).toBe(102.5);
+    // And back again, nothing lost.
+    expect(stateInUnit(kg, 'lb').targets.squat.weight).toBeCloseTo(225, 1);
     expect(stateInUnit(s, 'lb')).toBe(s);
   });
 

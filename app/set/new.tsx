@@ -206,10 +206,11 @@ export default function NewSet() {
   );
 
   const weightedRec = useMemo(() => {
-    if (!exerciseId || !onMachine || loadType !== 'weighted') return null;
+    if (!exerciseId || loadType !== 'weighted') return null;
     if (programTarget) {
+      // The program's weight stands without history (offline, or a lift never done).
       return recommendWithProgram({
-        history: onMachine.history,
+        history: onMachine?.history ?? [],
         targetRepLow: programTarget.repLow,
         targetRepHigh: programTarget.repHigh,
         // A program's weights are on 5 lb or 2.5 kg steps; a machine's own step wins.
@@ -220,6 +221,7 @@ export default function NewSet() {
         sessionSets,
       });
     }
+    if (!onMachine) return null;
     return recommendNextWeight({
       history: onMachine.history,
       targetRepLow: repLow,

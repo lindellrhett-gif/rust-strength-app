@@ -101,18 +101,16 @@ export function stepIn(stepLb: number, unit: Unit): number {
 /**
  * The state with its weights in `unit`: a change of unit in Profile converts
  * the logged weights on the server (migration 0052), and this keeps the
- * program's weights with them.
+ * program's weights with them. Not rounded to a step, so switching units and
+ * back loses nothing; the session plan rounds (sessionPlanAt).
  */
 export function stateInUnit(state: ProgramState, unit: Unit): ProgramState {
   if (state.unit === unit) return state;
   const factor = unit === 'kg' ? 1 / LB_PER_KG : LB_PER_KG;
+  const exact = (n: number) => Math.round(n * factor * 1000) / 1000;
   const targets: Record<string, LiftTarget> = {};
   for (const [key, t] of Object.entries(state.targets)) {
-    targets[key] = {
-      ...t,
-      weight: roundToIncrement(t.weight * factor, weightStep(unit)),
-      change: roundToIncrement(t.change * factor, weightStep(unit)),
-    };
+    targets[key] = { ...t, weight: exact(t.weight), change: exact(t.change) };
   }
   return { ...state, unit, targets };
 }
@@ -411,11 +409,12 @@ export function sessionPlanAt(program: Program, state: ProgramState, completed: 
       change: 0,
     };
     const base = { key: e.key, name: e.name, restSeconds: e.restSeconds, rule: e.rule.kind, target };
+    const onStep = roundToIncrement(target.weight, step);
     switch (e.rule.kind) {
       case 'linear':
-        return { ...base, sets: e.rule.sets, repLow: e.rule.reps, repHigh: e.rule.reps, weight: target.weight };
+        return { ...base, sets: e.rule.sets, repLow: e.rule.reps, repHigh: e.rule.reps, weight: onStep };
       case 'double':
-        return { ...base, sets: e.rule.sets, repLow: e.rule.repLow, repHigh: e.rule.repHigh, weight: target.weight };
+        return { ...base, sets: e.rule.sets, repLow: e.rule.repLow, repHigh: e.rule.repHigh, weight: onStep };
       case 'wave': {
         const w = wave ?? { sets: 3, reps: 5, pct: 0.75, label: '' };
         const min = e.minLb != null ? fromLb(e.minLb, state.unit, 'nearest') : step;

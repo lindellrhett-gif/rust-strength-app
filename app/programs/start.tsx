@@ -66,7 +66,8 @@ export default function StartProgram() {
   const step = weightStep(unit);
   // The history waits on the catalog (to match the lifts to it), so both count.
   const loadingHistory = (!exercises.data && exercises.isLoading) || history.isLoading;
-  const noHistory = history.isError || (!exercises.data && !exercises.isLoading);
+  // Failed, or waiting on a signal that isn't there: the light starts are what's shown.
+  const noHistory = !history.data && !loadingHistory;
 
   const start = () => {
     const state = startProgram({

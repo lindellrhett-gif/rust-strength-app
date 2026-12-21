@@ -135,6 +135,8 @@ export function useSaveProgram() {
   return useCallback(
     (state: ProgramState) => {
       if (!userId) return;
+      // A read already on its way would land over this with the older row.
+      void client.cancelQueries({ queryKey: qk.program });
       client.setQueryData<ProgramState | null>(qk.program, state);
       const row = rowFromState(userId, state);
       mutate({ ...row, targets: row.targets as unknown as Json } satisfies ProgramRowInsert);
@@ -156,6 +158,7 @@ export function useStopProgram() {
   const { mutate } = mutation;
   return useCallback(() => {
     if (!userId) return;
+    void client.cancelQueries({ queryKey: qk.program });
     client.setQueryData<ProgramState | null>(qk.program, null);
     mutate({ userId });
   }, [userId, client, mutate]);
