@@ -4,6 +4,8 @@ import { Alert, Linking, Platform, Pressable, StyleSheet, Switch, Text, View } f
 
 import { Card, Screen } from '@/components';
 import { syncHealthAfterChange } from '@/data/healthSync';
+import { useAccess } from '@/data/subscription';
+import { hasFeature } from '@/domain/entitlements';
 import { changeHealthSetting } from '@/domain/healthSync';
 import {
   HEALTH_CONNECT_PLAY_URL,
@@ -36,6 +38,8 @@ export default function HealthScreen() {
   const [status, setStatus] = useState<HealthStatus | null>(null);
   const [access, setAccess] = useState<HealthParts | null>(null);
   const [busy, setBusy] = useState(false);
+  // Weigh-ins go into the food diary, which needs Pro once subscriptions are on.
+  const diary = hasFeature('nutrition', useAccess());
 
   // Read again on coming back, as permissions may have changed in Health's own settings.
   useEffect(() => {
@@ -92,7 +96,7 @@ export default function HealthScreen() {
         return;
       }
       saveHealthSettings(userId, changeHealthSetting(settings, key, true, Date.now()));
-      if (key !== 'readSteps') void syncHealthAfterChange(userId);
+      if (key !== 'readSteps') void syncHealthAfterChange(userId, { weighIns: diary });
     } finally {
       setBusy(false);
     }
@@ -140,10 +144,14 @@ export default function HealthScreen() {
       <Card title={`Read from ${store}`}>
         <Row
           label="Body weight"
-          caption="Adds your weight to the food diary’s weigh-ins, one a day, on days with none yet."
-          value={!!settings?.readWeight}
+          caption={
+            diary
+              ? 'Adds your weight to the food diary’s weigh-ins, one a day, on days with none yet.'
+              : 'Adds your weight to the food diary’s weigh-ins. The food diary is part of Rust Strength Pro.'
+          }
+          value={!!settings?.readWeight && diary}
           allowed={access?.weight}
-          disabled={unavailable || busy || !settings}
+          disabled={unavailable || busy || !settings || !diary}
           onChange={(v) => void toggle('readWeight', v)}
         />
         {Platform.OS === 'android' ? (

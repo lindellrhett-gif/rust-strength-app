@@ -18,6 +18,7 @@ jest.mock('react-native', () => ({ AppState: { addEventListener: () => ({ remove
 jest.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({}) }));
 jest.mock('@/providers/AuthProvider', () => ({ useAuth: () => ({ userId: 'u1' }) }));
 jest.mock('@/lib/queryClient', () => ({ qk: { weighIns: ['weigh-ins'], profile: ['profile'] } }));
+jest.mock('@/data/subscription', () => ({ useAccess: () => ({ subscriptionsOn: false, pro: false }) }));
 
 type Result = { data: unknown; error: { code?: string; message?: string } | null };
 const mockTables: Record<string, Result[]> = {};
@@ -198,6 +199,27 @@ it('takes nothing out when the server can’t say what it still has', async () =
   ];
   expect((await syncHealth('u1')).removed).toBe(0);
   expect(mockHealth.removeHealthSession).not.toHaveBeenCalled();
+});
+
+it('takes out at once a session an edit made too short to write', async () => {
+  turnOn({ write: true });
+  mockTables.workouts = [{ data: [workout('w1', NOW - 2 * HOUR)], error: null }];
+  await syncHealth('u1');
+  jest.clearAllMocks();
+  mockCalls.length = 0;
+  mockTables.workouts = [{ data: [workout('w1', NOW - 2 * HOUR, { ended_at: iso(NOW - 2 * HOUR + 30_000) })], error: null }];
+  expect((await syncHealth('u1')).removed).toBe(1);
+  expect(mockHealth.removeHealthSession).toHaveBeenCalledWith('w1');
+  expect(mockCalls.some((c) => c.op === 'in')).toBe(false);
+  expect(ledger().sessions).toEqual({});
+});
+
+it('adds no weigh-ins without the food diary (Pro, once subscriptions are on)', async () => {
+  turnOn({ weight: true });
+  mockHealth.readHealthWeights.mockResolvedValue([{ at: NOW - 48 * HOUR, kg: 80 }]);
+  expect(await syncHealth('u1', { weighIns: false })).toEqual({ wrote: 0, removed: 0, weighIns: 0 });
+  expect(mockHealth.readHealthWeights).not.toHaveBeenCalled();
+  expect(mockCalls.some((c) => c.table === 'body_weights')).toBe(false);
 });
 
 it('keeps a session it couldn’t take out, to try again', async () => {

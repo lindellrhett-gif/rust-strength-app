@@ -23,13 +23,17 @@ default for everyone: Profile > Your data > **Apple Health** (iPhone) or
   days with no weigh-in yet. Never overwrites one (the insert is
   `on conflict do nothing`). One added from Health and then deleted in the
   diary is not added again. A new weigh-in also updates the profile's
-  bodyweight, as any weigh-in does (0027 trigger).
+  bodyweight, as any weigh-in does (0027 trigger). Weigh-ins are part of the
+  food diary, so once subscriptions are on this switch needs Pro like the
+  diary (the server refuses the insert otherwise, 0039); without it the
+  switch is greyed out with a word about Pro.
 - **Edits and deletes.** Each pass reads the account's finished workouts and
   runs from the last 30 days (and at most a week before sync was turned on)
   and compares them with what this phone wrote. A changed session (a new end
   time on the review screen, a renamed or trimmed run) is taken out of Health
   and written again; a deleted one is taken out, once the server confirms by
-  id that it is gone (an edit can move a start out of the window). Older than 30 days, an edit or
+  id that it is gone (an edit can move a start out of the window). One an
+  edit made unwritable (under a minute, over a day) is taken out at once. Older than 30 days, an edit or
   delete is not followed, and what was written stays.
 - **When.** At launch, when the app comes back, and a few seconds after the
   workout or activity lists refresh (every save, edit and delete). Never in the

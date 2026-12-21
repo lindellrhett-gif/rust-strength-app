@@ -13,6 +13,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 
+import { hasFeature } from '@/domain/entitlements';
 import {
   MAX_SESSION_MS,
   planHealthWrites,
@@ -32,6 +33,8 @@ import { loadHealthLedger, loadHealthSettings, saveHealthLedger, useHealthSettin
 import { qk } from '@/lib/queryClient';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
+
+import { useAccess } from './subscription';
 
 const DAY_MS = 86_400_000;
 /** Weigh-ins are looked for this far back: as far as Health Connect lets a new app read. */
@@ -127,8 +130,13 @@ async function syncSessions(userId: string, since: number, now: number): Promise
   const plan = planHealthWrites(sessions, ledger, windowStart);
   // A list cut short could make sessions look deleted.
   const candidates = workouts.length >= ROW_LIMIT || runs.length >= ROW_LIMIT ? [] : plan.remove;
-  const kept = await stillOnServer(candidates);
-  const removals = kept ? candidates.filter((id) => !kept.has(id)) : [];
+  // In the list but no longer to be written (edited to under a minute, say): out at once.
+  const fetched = new Set([...workouts.map((w) => w.id), ...runs.map((r) => r.id)]);
+  const unwritable = candidates.filter((id) => fetched.has(id));
+  // Not in the list: gone, or moved out of the window by an edit. The server says which.
+  const missing = candidates.filter((id) => !fetched.has(id));
+  const kept = await stillOnServer(missing);
+  const removals = [...unwritable, ...(kept ? missing.filter((id) => !kept.has(id)) : [])];
 
   let wrote = 0;
   let removed = 0;
@@ -193,13 +201,18 @@ const running = new Map<string, Promise<HealthSyncResult>>();
  * One pass for `userId`. Does nothing while every switch is off, without the
  * health store, or once another account is signed in. Never throws.
  */
-export function syncHealth(userId: string): Promise<HealthSyncResult> {
+export interface HealthSyncOptions {
+  /** Whether weigh-ins may be added: the food diary needs Pro once subscriptions are on (0039). */
+  weighIns: boolean;
+}
+
+export function syncHealth(userId: string, opts: HealthSyncOptions = { weighIns: true }): Promise<HealthSyncResult> {
   const inFlight = running.get(userId);
   if (inFlight) return inFlight;
   const done = (async (): Promise<HealthSyncResult> => {
     try {
       const settings = await loadHealthSettings(userId);
-      if (!settings.writeSessions && !settings.readWeight) return NOTHING;
+      if (!settings.writeSessions && !(settings.readWeight && opts.weighIns)) return NOTHING;
       if ((await healthStatus()) !== 'available') return NOTHING;
       if ((await signedInUser()) !== userId) return NOTHING;
       const access = await healthAccess();
@@ -208,7 +221,7 @@ export function syncHealth(userId: string): Promise<HealthSyncResult> {
         settings.writeSessions && settings.writeSince != null && access.write
           ? await syncSessions(userId, settings.writeSince, now)
           : { wrote: 0, removed: 0 };
-      const weighIns = settings.readWeight && access.weight ? await syncWeighIns(userId, now) : 0;
+      const weighIns = opts.weighIns && settings.readWeight && access.weight ? await syncWeighIns(userId, now) : 0;
       return { ...sessions, weighIns };
     } catch {
       return NOTHING;
@@ -224,9 +237,9 @@ export function syncHealth(userId: string): Promise<HealthSyncResult> {
  * A pass that sees settings changed just now: after the one in flight, if
  * any, since that one read the settings before the change.
  */
-export function syncHealthAfterChange(userId: string): Promise<HealthSyncResult> {
+export function syncHealthAfterChange(userId: string, opts: HealthSyncOptions): Promise<HealthSyncResult> {
   const inFlight = running.get(userId);
-  return inFlight ? inFlight.then(() => syncHealth(userId)) : syncHealth(userId);
+  return inFlight ? inFlight.then(() => syncHealth(userId, opts)) : syncHealth(userId, opts);
 }
 
 /**
@@ -238,7 +251,8 @@ export function useHealthSync(): void {
   const client = useQueryClient();
   const { userId } = useAuth();
   const settings = useHealthSettings(userId);
-  const on = !!settings && (settings.writeSessions || settings.readWeight);
+  const diary = hasFeature('nutrition', useAccess());
+  const on = !!settings && (settings.writeSessions || (settings.readWeight && diary));
   const lastRun = useRef(0);
 
   useEffect(() => {
@@ -255,7 +269,7 @@ export function useHealthSync(): void {
       }
       busy = true;
       lastRun.current = Date.now();
-      void syncHealth(userId).then((r) => {
+      void syncHealth(userId, { weighIns: diary }).then((r) => {
         busy = false;
         if (r.weighIns > 0) {
           void client.invalidateQueries({ queryKey: qk.weighIns });
@@ -288,5 +302,5 @@ export function useHealthSync(): void {
       appState.remove();
       cache();
     };
-  }, [on, userId, client]);
+  }, [on, userId, client, diary]);
 }
