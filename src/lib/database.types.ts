@@ -913,6 +913,43 @@ export type Database = {
         Update: { kg?: number };
         Relationships: [];
       };
+      /** Migration 0065: one value of each kind a day, in cm (a percentage for body_fat). Only the owner reads or writes. */
+      body_measurements: {
+        Row: {
+          id: string;
+          user_id: string;
+          measured_on: string;
+          kind: BodyMeasurementKind;
+          value: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          measured_on: string;
+          kind: BodyMeasurementKind;
+          value: number;
+          created_at?: string;
+        };
+        Update: { value?: number };
+        Relationships: [];
+      };
+      /** Migration 0065: private progress photos, seen only by the owner. Written only by rpc_save_progress_photo; the owner can read and delete. */
+      progress_photos: {
+        Row: {
+          id: string;
+          user_id: string;
+          taken_on: string;
+          pose: 'front' | 'side' | 'back';
+          object_path: string;
+          width: number;
+          height: number;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       nutrition_goals: {
         Row: {
           id: string;
@@ -1055,6 +1092,13 @@ export type Database = {
       rpc_report_workout_photo: {
         Args: { p_workout_id: string; p_object_path: string; p_details?: string | null };
         Returns: undefined;
+      };
+      /** Migration 0065: you say you're 18 or older, for photos (sets photo_adult_at). */
+      rpc_confirm_photo_adult: { Args: { p_adult: boolean }; Returns: string | null };
+      /** Migration 0065: puts an uploaded progress photo on a day and pose; returns the file it replaced, for the app to delete. */
+      rpc_save_progress_photo: {
+        Args: { p_taken_on: string; p_pose: 'front' | 'side' | 'back'; p_object_path: string; p_width: number; p_height: number };
+        Returns: string | null;
       };
       /** Migration 0053: consent taken back and every coach message deleted, in one locked step. */
       rpc_coach_turn_off: { Args: Record<string, never>; Returns: undefined };
@@ -1442,6 +1486,20 @@ export type Database = {
 
 // --- Convenience aliases used throughout the app ---------------------------
 
+/** Migration 0065: the kinds of body measurement (src/domain/bodyMeasurements.ts). */
+export type BodyMeasurementKind =
+  | 'waist'
+  | 'chest'
+  | 'hips'
+  | 'arm_left'
+  | 'arm_right'
+  | 'thigh_left'
+  | 'thigh_right'
+  | 'calf'
+  | 'neck'
+  | 'shoulders'
+  | 'body_fat';
+
 export type MuscleGroup = Database['public']['Enums']['muscle_group'];
 export type WeightUnit = Database['public']['Enums']['weight_unit'];
 export type EquipmentKind = Database['public']['Enums']['equipment_kind'];
@@ -1473,6 +1531,8 @@ export type DiaryEntryInsert = Database['public']['Tables']['diary_entries']['In
 export type DiaryDayRow = Database['public']['Tables']['diary_days']['Row'];
 export type WaterLogRow = Database['public']['Tables']['water_logs']['Row'];
 export type BodyWeightRow = Database['public']['Tables']['body_weights']['Row'];
+export type BodyMeasurementRow = Database['public']['Tables']['body_measurements']['Row'];
+export type ProgressPhotoRow = Database['public']['Tables']['progress_photos']['Row'];
 export type NutritionGoalRow = Database['public']['Tables']['nutrition_goals']['Row'];
 export type NutritionSettingsRow = Database['public']['Tables']['nutrition_settings']['Row'];
 export type SavedMealRow = Database['public']['Tables']['saved_meals']['Row'];

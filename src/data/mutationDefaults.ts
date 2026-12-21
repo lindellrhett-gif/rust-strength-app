@@ -5,7 +5,7 @@ import { currentCacheOwner, mk, ms, qk } from '@/lib/queryClient';
 import { runStore } from '@/lib/runStore';
 import { OpenWorkoutConflictError, OtherAccountError, SessionUnavailableError } from '@/lib/sessionGuard';
 import { supabase } from '@/lib/supabase';
-import type { Database, DiaryEntryInsert } from '@/lib/database.types';
+import type { BodyMeasurementKind, Database, DiaryEntryInsert } from '@/lib/database.types';
 
 export { OpenWorkoutConflictError };
 
@@ -273,6 +273,37 @@ async function sendDeleteWeighInRow({ userId, measuredOn }: { userId: string; me
   if (error) throw error;
 }
 
+export interface MeasurementInput {
+  user_id: string;
+  measured_on: string;
+  kind: BodyMeasurementKind;
+  value: number;
+}
+
+/** One value of each kind a day: a second one that day replaces the first. */
+async function sendSaveMeasurementRow(row: MeasurementInput): Promise<void> {
+  const { error } = await supabase.from('body_measurements').upsert(row, { onConflict: 'user_id,measured_on,kind' });
+  if (error) throw error;
+}
+
+async function sendDeleteMeasurementRow({
+  userId,
+  measuredOn,
+  kind,
+}: {
+  userId: string;
+  measuredOn: string;
+  kind: BodyMeasurementKind;
+}): Promise<void> {
+  const { error } = await supabase
+    .from('body_measurements')
+    .delete()
+    .eq('user_id', userId)
+    .eq('measured_on', measuredOn)
+    .eq('kind', kind);
+  if (error) throw error;
+}
+
 export interface DiaryDayInput {
   user_id: string;
   day: string;
@@ -302,6 +333,8 @@ export const deleteWaterRow = forThisAccount(sendDeleteWaterRow);
 export const saveWeighInRow = forThisAccount(sendSaveWeighInRow);
 export const deleteWeighInRow = forThisAccount(sendDeleteWeighInRow);
 export const saveDiaryDayRow = forThisAccount(sendSaveDiaryDayRow);
+export const saveMeasurementRow = forThisAccount(sendSaveMeasurementRow);
+export const deleteMeasurementRow = forThisAccount(sendDeleteMeasurementRow);
 
 /**
  * Must run before the persisted cache is restored, or a queue replayed at
@@ -322,6 +355,8 @@ export function registerMutationDefaults(client: QueryClient): void {
   client.setMutationDefaults(mk.saveWeighIn, { mutationFn: saveWeighInRow, scope: ms.diary });
   client.setMutationDefaults(mk.deleteWeighIn, { mutationFn: deleteWeighInRow, scope: ms.diary });
   client.setMutationDefaults(mk.saveDiaryDay, { mutationFn: saveDiaryDayRow, scope: ms.diary });
+  client.setMutationDefaults(mk.saveMeasurement, { mutationFn: saveMeasurementRow, scope: ms.body });
+  client.setMutationDefaults(mk.deleteMeasurement, { mutationFn: deleteMeasurementRow, scope: ms.body });
   client.setMutationDefaults(mk.updateProfile, {
     mutationFn: updateProfileRow,
     scope: ms.profile,

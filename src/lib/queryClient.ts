@@ -204,6 +204,9 @@ export const persistOptions: Omit<PersistQueryClientOptions, 'queryClient'> = {
       defaultShouldDehydrateQuery(query) &&
       Date.now() - query.state.dataUpdatedAt <= CACHE_MAX_AGE &&
       !isTypedSearch(query.queryKey) &&
+      // Private progress photos: their links open the pictures for an hour,
+      // so they stay in memory only.
+      !(query.queryKey[0] === 'body' && query.queryKey[1] === 'photos') &&
       // The store's trial quote: a stale copy could promise a free month the
       // store no longer offers this person, so it is always asked afresh.
       !(query.queryKey[0] === 'subscription' && query.queryKey[1] === 'trial-offer'),
@@ -259,6 +262,9 @@ export const mk = {
   saveWeighIn: ['mutation', 'save-weigh-in'] as const,
   deleteWeighIn: ['mutation', 'delete-weigh-in'] as const,
   saveDiaryDay: ['mutation', 'save-diary-day'] as const,
+  // Body measurements (0065), often taken at home or the gym with no signal.
+  saveMeasurement: ['mutation', 'save-measurement'] as const,
+  deleteMeasurement: ['mutation', 'delete-measurement'] as const,
   updateProfile: ['mutation', 'update-profile'] as const,
 };
 
@@ -277,6 +283,7 @@ export const ms = {
    */
   workout: { id: 'workout' },
   diary: { id: 'diary' },
+  body: { id: 'body' },
   profile: { id: 'profile' },
 } as const;
 
@@ -342,6 +349,10 @@ export const qk = {
   diaryDay: (day: string) => ['diary', 'day', day] as const,
   water: (day: string) => ['diary', 'water', day] as const,
   weighIns: ['weigh-ins'] as const,
+  /** Migration 0065: your body measurements. */
+  measurements: ['body', 'measurements'] as const,
+  /** Migration 0065: your private progress photos, with links. Never written to the phone's cache. */
+  progressPhotos: ['body', 'photos'] as const,
   // The AI coach (migration 0040). Everything under 'coach', so turning it
   // off or deleting the history clears it all at once.
   coachChat: ['coach', 'chat'] as const,
