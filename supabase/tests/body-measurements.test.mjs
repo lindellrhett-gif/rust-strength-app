@@ -114,6 +114,10 @@ const { rows: stillNull } = await db.query(`select photo_adult_at from profiles 
 check('the app can’t set the 18+ answer by a profile update', forgedAge && stillNull[0].photo_adult_at === null, stillNull);
 
 check('an adult with Pro can upload to their own folder', (await errorOf(() => upload(alice, first))) === null);
+const { rows: probe } = await asUser(db, bob, () =>
+  db.query(`select private.progress_photo_upload_allowed($1) as ok, private.progress_photo_upload_allowed($2) as mine`, [alice, bob]),
+);
+check('the upload check only answers about the person asking', probe[0].ok === false && probe[0].mine === true, probe);
 const freeUpload = await errorOf(() => upload(free, nameFor(free)));
 check('a free account can’t upload (Pro, on the server)', freeUpload != null, freeUpload);
 const elsewhere = await errorOf(() => upload(alice, nameFor(bob)));

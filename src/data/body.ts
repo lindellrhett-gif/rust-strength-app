@@ -249,7 +249,16 @@ export async function addProgressPhoto(
     p_height: saved.height,
   });
   if (error) {
-    await removeFiles([path]);
+    // The save may have landed with only its answer lost: delete the file
+    // only once we know no photo points at it. If we can't tell, cleanup
+    // deletes it in a day if nothing does.
+    const { data: rows, error: lookError } = await supabase
+      .from('progress_photos')
+      .select('id')
+      .eq('object_path', path)
+      .limit(1);
+    if (!lookError && (rows ?? []).length > 0) return;
+    if (!lookError) await removeFiles([path]);
     throw new Error(SAVE_FAILED);
   }
   if (typeof data === 'string' && data) await removeFiles([data]);

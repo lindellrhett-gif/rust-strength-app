@@ -131,7 +131,8 @@ revoke all on function private.progress_photos_max() from public, anon, authenti
 /**
  * Whether a person may upload a progress photo now: they've said they're 18
  * or older, have the Terms and health-data consent on record, have Pro, and
- * have fewer than private.progress_photos_max() files stored.
+ * have fewer than private.progress_photos_max() files stored. Only ever
+ * about the person asking, so it can't tell anyone about another account.
  */
 create or replace function private.progress_photo_upload_allowed(p_user_id uuid)
 returns boolean
@@ -140,7 +141,8 @@ security definer
 set search_path = public, pg_temp
 stable
 as $$
-  select exists (
+  select p_user_id = auth.uid()
+     and exists (
            select 1 from profiles p
            where p.user_id = p_user_id
              and p.photo_adult_at is not null
