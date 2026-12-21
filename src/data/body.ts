@@ -13,6 +13,7 @@
 
 import { onlineManager, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
+import { File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { useCallback } from 'react';
 import { Alert } from 'react-native';
@@ -188,6 +189,22 @@ function requireOnline(): void {
   if (!onlineManager.isOnline()) throw new Error(PROGRESS_PHOTO_OFFLINE);
 }
 
+/**
+ * Deletes a copy of a body photo the camera, picker or resizing left in the
+ * app's cache folder, so it isn't kept on the phone. Only ever a file there:
+ * never anything in the person's photo library.
+ */
+export function forgetLocalPhoto(uri: string | null | undefined): void {
+  if (!uri) return;
+  try {
+    if (!uri.startsWith('file://') || !uri.startsWith(Paths.cache.uri)) return;
+    const file = new File(uri);
+    if (file.exists) file.delete();
+  } catch {
+    // Not ours to delete, or already gone.
+  }
+}
+
 /** Deletes files from your folder. A failure is left to photo-cleanup (0065). */
 async function removeFiles(paths: string[]): Promise<void> {
   if (paths.length === 0) return;
@@ -224,6 +241,8 @@ export async function addProgressPhoto(
   }
   const image = await context.renderAsync();
   const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: PHOTO_QUALITY, base64: true });
+  // The bytes are in memory now; the resized file isn't needed.
+  forgetLocalPhoto(saved.uri);
   if (!saved.base64) throw new Error('Couldn’t read that photo. Try another one.');
   const bytes = base64ToBytes(saved.base64);
   if (bytes.byteLength > PHOTO_MAX_BYTES) throw new Error('That photo is too big to send. Try another one.');

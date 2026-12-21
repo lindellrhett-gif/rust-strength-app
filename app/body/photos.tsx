@@ -6,7 +6,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Card, LoadingView } from '@/components';
 import { Chips } from '@/components/nutrition/Chips';
-import { useAddProgressPhoto, useDeleteProgressPhoto, usePhotoAdultAnswer, useProgressPhotos } from '@/data/body';
+import {
+  forgetLocalPhoto,
+  useAddProgressPhoto,
+  useDeleteProgressPhoto,
+  usePhotoAdultAnswer,
+  useProgressPhotos,
+} from '@/data/body';
 import { useAccess, useShowPaywall } from '@/data/subscription';
 import type { PickedPhoto } from '@/data/workoutPhotos';
 import {
@@ -127,12 +133,16 @@ export default function ProgressPhotosScreen() {
     );
 
   const choose = async (source: Source) => {
+    let picked: PickedPhoto | null = null;
     try {
-      const picked = await pickPhoto(source);
+      picked = await pickPhoto(source);
       if (!picked) return;
       await add.mutateAsync({ takenOn: day, pose, photo: picked });
     } catch (e) {
       Alert.alert('Couldn’t add the photo', e instanceof Error ? e.message : 'Please try again.');
+    } finally {
+      // The camera's shot, or the picker's copy, in the app's own folders.
+      forgetLocalPhoto(picked?.uri);
     }
   };
 
