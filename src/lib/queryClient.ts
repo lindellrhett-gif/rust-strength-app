@@ -355,6 +355,10 @@ export const qk = {
   coachSavedAll: ['coach', 'saved'] as const,
   nutritionSettings: ['nutrition', 'settings'] as const,
   nutritionGoals: ['nutrition', 'goals'] as const,
+  /** The adaptive goal's weekly check-ins (migration 0066). */
+  calorieCheckins: ['nutrition', 'checkins'] as const,
+  /** Days marked complete in a range, for the adaptive estimate. Under 'diary', so diary writes refresh it. */
+  completedDays: (from: string, to: string) => ['diary', 'completed', from, to] as const,
   foodSearch: (query: string) => ['foods', 'search', query] as const,
   food: (id: string) => ['foods', id] as const,
   /** An Open Food Facts product, by its barcode. */

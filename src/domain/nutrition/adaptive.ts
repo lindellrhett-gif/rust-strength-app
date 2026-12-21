@@ -719,6 +719,24 @@ export function checkinRecord(r: AdaptiveResult, decision: CheckinDecision, toda
   };
 }
 
+/**
+ * One line for a past check-in: "Accepted 2,230 kcal (was 2,400 kcal).
+ * Burning about 2,780 kcal", "Kept 2,400 kcal (suggested 2,230 kcal)",
+ * "No suggestion: not enough logged yet".
+ */
+export function checkinHistoryLine(c: CalorieCheckin, energyWords: (kcal: number) => string): string {
+  if (c.status === 'not_enough_data') return 'No suggestion: not enough logged yet';
+  if (c.status === 'inconsistent') return 'No suggestion: the log and the scale didn’t add up';
+  const burned = c.expenditureKcal != null ? `. Burning about ${energyWords(c.expenditureKcal)}` : '';
+  if (c.decision === 'accepted' && c.suggestedKcal != null) {
+    const was = c.previousKcal != null ? ` (was ${energyWords(c.previousKcal)})` : '';
+    return `Accepted ${energyWords(c.suggestedKcal)}${was}${burned}`;
+  }
+  const kept = c.previousKcal != null ? `Kept ${energyWords(c.previousKcal)}` : 'Kept your goal';
+  const suggested = c.suggestedKcal != null ? ` (suggested ${energyWords(c.suggestedKcal)})` : '';
+  return `${kept}${suggested}${burned}`;
+}
+
 /** The intake days for the estimate, from the diary's day totals and the days marked complete. */
 export function intakeDays(
   totals: ReadonlyMap<string, number>,

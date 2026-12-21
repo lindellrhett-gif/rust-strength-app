@@ -2,6 +2,7 @@ import {
   adaptiveEstimate,
   checkinDayFor,
   checkinDue,
+  checkinHistoryLine,
   checkinRecord,
   countsAsLogged,
   explainCheckin,
@@ -568,3 +569,19 @@ describe('intakeDays', () => {
 function round10(n: number) {
   return Math.round(n / 10) * 10;
 }
+
+describe('checkinHistoryLine', () => {
+  const kcal = (n: number) => `${n.toLocaleString('en-US')} kcal`;
+  const base = checkinRecord(adaptiveEstimate(input()), 'accepted', TODAY, []);
+  it('says what was chosen, against what', () => {
+    expect(checkinHistoryLine(base, kcal)).toBe('Accepted 2,230 kcal (was 2,400 kcal). Burning about 2,780 kcal');
+    expect(checkinHistoryLine({ ...base, decision: 'kept' }, kcal)).toBe('Kept 2,400 kcal (suggested 2,230 kcal). Burning about 2,780 kcal');
+    expect(checkinHistoryLine({ ...base, decision: 'kept', previousKcal: null }, kcal)).toBe(
+      'Kept your goal (suggested 2,230 kcal). Burning about 2,780 kcal',
+    );
+  });
+  it('and why there was nothing to choose', () => {
+    expect(checkinHistoryLine({ ...base, status: 'not_enough_data' }, kcal)).toBe('No suggestion: not enough logged yet');
+    expect(checkinHistoryLine({ ...base, status: 'inconsistent' }, kcal)).toContain('didn’t add up');
+  });
+});

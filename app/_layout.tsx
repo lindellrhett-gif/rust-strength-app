@@ -210,6 +210,7 @@ function AppStack() {
           options={{ headerShown: true, presentation: 'modal', title: 'Recipe' }}
         />
         <Stack.Screen name="nutrition/goals" options={{ headerShown: true, title: 'Goals' }} />
+        <Stack.Screen name="nutrition/adaptive" options={{ headerShown: true, title: 'Adaptive goal' }} />
         <Stack.Screen name="nutrition/weight" options={{ headerShown: true, title: 'Weight' }} />
         <Stack.Screen name="nutrition/reports" options={{ headerShown: true, title: 'Nutrition reports' }} />
         <Stack.Screen name="nutrition/settings" options={{ headerShown: true, title: 'Diary settings' }} />
