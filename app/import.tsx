@@ -16,7 +16,7 @@ import { asLoadType, exerciseSublabel } from '@/domain/loadType';
 import {
   ImportFileError,
   SOURCE_LABEL,
-  convertWeight,
+  workoutsInUnit,
   describeSkipped,
   distinctExercises,
   mergeSkipped,
@@ -40,6 +40,8 @@ interface Pick {
 
 interface Progress {
   chunks: ImportWorkoutPayload[][];
+  /** The unit the chunks' weights are in. */
+  unit: WeightUnit;
   /** Chunks confirmed by the server. */
   done: number;
   added: number;
@@ -154,10 +156,15 @@ export default function ImportWorkouts() {
     return out;
   }, [picks, byId]);
 
-  const bodyWeight = profile.data?.body_weight ? convertWeight(profile.data.body_weight, profileUnit, unit) : null;
+  // Weights go in the profile's unit, converted here from the file's at
+  // full precision (Strong writes 135 lb as 61.23492 kg).
+  const bodyWeight = profile.data?.body_weight || null;
   const plan = useMemo(
-    () => (file ? planImport(file.parsed.workouts, { choices, bodyWeight, unit }) : null),
-    [file, choices, bodyWeight, unit],
+    () =>
+      file
+        ? planImport(workoutsInUnit(file.parsed.workouts, unit, profileUnit), { choices, bodyWeight, unit: profileUnit })
+        : null,
+    [file, choices, bodyWeight, unit, profileUnit],
   );
 
   const runChunks = async (state: Progress) => {
@@ -169,7 +176,7 @@ export default function ImportWorkouts() {
       for (let i = current.done; i < current.chunks.length; i++) {
         let result;
         try {
-          result = await sendImportChunk(file.parsed.source, unit, current.chunks[i]);
+          result = await sendImportChunk(file.parsed.source, current.unit, current.chunks[i]);
         } catch (e) {
           // One workout the server won't take refuses its whole chunk: send
           // that chunk's workouts one by one instead, so only it is held up.
@@ -215,6 +222,7 @@ export default function ImportWorkouts() {
     setPlanSkipped(plan.skipped);
     void runChunks({
       chunks: chunkWorkouts(plan.workouts),
+      unit: profileUnit,
       done: 0,
       added: 0,
       duplicates: 0,

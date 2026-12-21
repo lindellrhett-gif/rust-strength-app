@@ -9,23 +9,33 @@
  * (src/domain/exerciseMatch.ts) or turned into rows to save
  * (src/domain/importPlan.ts).
  *
- * What each app writes, as far as we know (the apps don't publish it, and
- * both have changed it over the years), so columns are found by name, in
- * any order, ignoring case, spaces and punctuation:
+ * What each app writes, from importers that read real exports (the apps
+ * don't publish a format, and both have changed it over the years), so
+ * columns are found by name, in any order, ignoring case, spaces and
+ * punctuation:
  *
- *   Strong: Date, Workout Name, Duration, Exercise Name, Set Order, Weight,
- *     Reps, Distance, Seconds, Notes, Workout Notes, RPE. Comma or semicolon
- *     separated, by the phone's region. Weights are in whatever unit Strong
- *     was set to and the file doesn't say, so the person confirms it. Older
- *     versions add Weight Unit and Distance Unit columns, which are used
- *     when there. Set Order is a number, or W for a warm-up (D drop set and
- *     F failure count as working sets). Dates look like 2026-12-15 18:02:11,
- *     durations like 1h 5m or 01:05:00.
+ *   Strong 6 (2025 on): semicolon separated, every field quoted, with
+ *     Workout #, Date, Workout Name, Duration (sec), Exercise Name, Set Order,
+ *     Weight (kg), Reps, RPE, Distance (meters), Seconds, Notes, Workout
+ *     Notes. Weights are always kilograms, to five places when the app was
+ *     set to pounds (135 lb is 61.23492). Each exercise has a row whose Set
+ *     Order is "Rest Timer", with the rest in Seconds ("120.0").
+ *   Strong before that: Date, Workout Name, Duration, Exercise Name, Set
+ *     Order, Weight, Reps, Distance, Seconds, Notes, Workout Notes, RPE,
+ *     comma separated (semicolons in some regions), unused numbers written
+ *     as 0. Weights are in whatever unit Strong was set to and the file
+ *     doesn't say, so the person confirms it. Older versions add Weight Unit
+ *     and Distance Unit columns, which are used when there. Durations look
+ *     like 1h 5m, 1h 00m, 45m or 3h.
+ *   Both: dates like 2026-12-15 18:02:11; Set Order a number, or W for a
+ *     warm-up (D drop set and F failure count as working sets).
  *   Hevy: title, start_time, end_time, description, exercise_title,
- *     superset_id, exercise_notes, set_index, set_type (normal, warmup,
- *     dropset, failure), weight_kg or weight_lbs, reps, distance_km or
- *     distance_miles, duration_seconds, rpe. Dates look like
- *     "15 Dec 2026, 18:02".
+ *     superset_id, exercise_notes, set_index (from 0), set_type (normal,
+ *     warmup, dropset, failure), weight_kg or weight_lbs, reps, distance_km
+ *     or distance_miles (named for the account's units), duration_seconds,
+ *     rpe. Dates look like "15 Dec 2026, 18:02", or "Dec 15, 2026, 6:02 PM"
+ *     on a US phone, with the month in the app's language ("15 Dez. 2026,
+ *     18:02", "15 décembre 2026 à 18:02", "15 12月 2026, 18:02").
  *   Rust Strength (src/domain/workoutExport.ts): one row per set with the
  *     start and end as ISO 8601 times and everything a set stores, so a file
  *     exported here imports back unchanged.
@@ -207,9 +217,10 @@ function suffixedColumn(cols: Columns, names: readonly string[], not: readonly s
 
 /** A workout length from a Duration cell, plain numbers in the header's unit. */
 function durationCell(text: string | undefined, rest: string): number | null {
-  if (/^(m|min|mins|minute|minutes)$/.test(rest)) {
+  const unit = /^(m|min|mins|minute|minutes)$/.test(rest) ? 60 : /^(s|sec|secs|second|seconds)$/.test(rest) ? 1 : null;
+  if (unit != null) {
     const n = parseNumber(text);
-    if (n != null) return Math.round(n * 60);
+    if (n != null && !Number.isNaN(n)) return Math.round(n * unit);
   }
   return parseDuration(text);
 }
@@ -248,13 +259,34 @@ export function parseNumber(raw: string | undefined, commaDecimal = true): numbe
   return /^[+-]?(\d+\.?\d*|\.\d+)$/.test(t) ? Number(t) : NaN;
 }
 
-const MONTHS: Record<string, number> = {
-  jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12,
-};
+/**
+ * Month names and their short forms in the languages Hevy writes dates in,
+ * lower case and without the dot: English, German, French, Spanish,
+ * Italian, Portuguese, Dutch and Russian. None means two months.
+ */
+const MONTH_NAMES: readonly (readonly string[])[] = [
+  ['jan', 'january', 'januar', 'jän', 'jänner', 'janv', 'janvier', 'ene', 'enero', 'gen', 'gennaio', 'janeiro', 'januari', 'янв', 'январь', 'января'],
+  ['feb', 'february', 'februar', 'févr', 'février', 'fev', 'fevr', 'febrero', 'febbraio', 'fevereiro', 'februari', 'фев', 'февр', 'февраль', 'февраля'],
+  ['mar', 'march', 'mär', 'märz', 'mrz', 'mars', 'marzo', 'março', 'mrt', 'maart', 'мар', 'март', 'марта'],
+  ['apr', 'april', 'avr', 'avril', 'abr', 'abril', 'aprile', 'апр', 'апрель', 'апреля'],
+  ['may', 'mai', 'mayo', 'mag', 'maggio', 'maio', 'mei', 'май', 'мая'],
+  ['jun', 'june', 'juni', 'juin', 'junio', 'giu', 'giugno', 'junho', 'июн', 'июнь', 'июня'],
+  ['jul', 'july', 'juli', 'juil', 'juillet', 'julio', 'lug', 'luglio', 'julho', 'июл', 'июль', 'июля'],
+  ['aug', 'august', 'août', 'aout', 'ago', 'agosto', 'augustus', 'авг', 'август', 'августа'],
+  ['sep', 'sept', 'september', 'septembre', 'septiembre', 'set', 'settembre', 'setembro', 'сен', 'сент', 'сентябрь', 'сентября'],
+  ['oct', 'october', 'okt', 'oktober', 'octobre', 'octubre', 'ott', 'ottobre', 'out', 'outubro', 'окт', 'октябрь', 'октября'],
+  ['nov', 'november', 'novembre', 'noviembre', 'novembro', 'ноя', 'нояб', 'ноябрь', 'ноября'],
+  ['dec', 'december', 'dez', 'dezember', 'déc', 'décembre', 'dic', 'diciembre', 'dicembre', 'dezembro', 'дек', 'декабрь', 'декабря'],
+];
 
+const MONTHS: ReadonlyMap<string, number> = new Map(MONTH_NAMES.flatMap((names, i) => names.map((n) => [n, i + 1] as const)));
+
+/** A month from its name in any of those languages, or "12月" / "12월" (Japanese, Chinese, Korean). */
 function monthNumber(name: string): number | undefined {
-  const n = name.toLowerCase().replace(/\.$/, '');
-  return MONTHS[n] ?? MONTHS[n.slice(0, 3)];
+  const n = name.normalize('NFC').toLowerCase().replace(/\.$/, '');
+  const cjk = /^(\d{1,2})\s*[月월]$/.exec(n);
+  if (cjk) return +cjk[1];
+  return MONTHS.get(n);
 }
 
 /** Hours on a 12-hour clock, when there's an AM or PM. */
@@ -295,8 +327,10 @@ export function parseDateTime(raw: string | undefined): Date | null {
     return localDate(+m[1], +m[2], +m[3], hour24(+m[4], m[7]), +m[5], m[6] ? +m[6] : 0);
   }
 
-  // Hevy: 15 Dec 2026, 18:02 (also 15 December 2026 18:02:11).
-  m = /^(\d{1,2})\s+([a-z]+\.?)\s+(\d{4})(?:[\s,]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([ap]\.?m\.?)?)?$/i.exec(s);
+  // Hevy: 15 Dec 2026, 18:02 (also 15 December 2026 18:02:11), in the
+  // app's language: "15. Dez. 2026, 18:02", "15 décembre 2026 à 18:02",
+  // "15 de dic. de 2026, 6:02 p. m.", "15 12月 2026, 18:02".
+  m = /^(\d{1,2})\.?\s+(?:de\s+)?(\p{L}+\.?|\d{1,2}\s*[月월])\s+(?:de\s+)?(\d{4})(?:[\s,]+(?:\p{L}{1,5}[.,]*\s+){0,2}(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([ap]\.?\s?m\.?)?)?$/iu.exec(s);
   if (m) {
     const mo = monthNumber(m[2]);
     if (!mo) return null;
@@ -323,7 +357,8 @@ export function parseDateTime(raw: string | undefined): Date | null {
 export function parseDuration(raw: string | undefined): number | null {
   const s = (raw ?? '').trim().toLowerCase();
   if (!s) return null;
-  if (/^\d+$/.test(s)) return Number(s);
+  // Strong 6 writes plain seconds, sometimes with a decimal ("3900.0").
+  if (/^\d+(\.\d+)?$/.test(s)) return Math.round(Number(s));
   let m = /^(\d+):(\d{2}):(\d{2})$/.exec(s);
   if (m) return +m[1] * 3600 + +m[2] * 60 + +m[3];
   m = /^(\d+):(\d{2})$/.exec(s);
@@ -464,6 +499,8 @@ function readRows(
 
   if (source === 'strong') {
     const c = {
+      // Strong 6's "Workout #", numbering each workout in the file.
+      number: find(cols, 'workout', 'workoutnumber', 'workoutno'),
       date: find(cols, 'date'),
       name: find(cols, 'workoutname'),
       duration: suffixedColumn(cols, ['workoutduration', 'duration']),
@@ -478,7 +515,9 @@ function readRows(
     return {
       unit: weight?.unit ?? null,
       rows: body.map((r) => ({
-        group: groupKey(parseDateTime(at(r, c.date)), at(r, c.name)),
+        // Two workouts started the same second with the same name are still
+        // two when the file numbers them.
+        group: `${(at(r, c.number) ?? '').trim()}\u0000${groupKey(parseDateTime(at(r, c.date)), at(r, c.name))}`,
         start: parseDateTime(at(r, c.date)),
         end: null,
         durationSeconds: durationCell(at(r, c.duration?.index), c.duration?.rest ?? ''),
@@ -575,6 +614,17 @@ function convertSet(set: RawSet, from: WeightUnit, to: WeightUnit): RawSet {
   };
 }
 
+/**
+ * The workouts with every weight in another unit, to 0.01. The screen uses
+ * this to send weights in the profile's unit, so Strong's 61.23492 kg (135
+ * lb to Strong) is saved for a pounds profile as 135, not rounded to 61.23
+ * kg first and then converted to 134.99.
+ */
+export function workoutsInUnit(workouts: readonly RawWorkout[], from: WeightUnit, to: WeightUnit): RawWorkout[] {
+  if (from === to) return [...workouts];
+  return workouts.map((w) => ({ ...w, sets: w.sets.map((s) => convertSet(s, from, to)) }));
+}
+
 /** Whether a set has a number that couldn't be read. */
 function hasBadNumber(set: RawSet): boolean {
   const nums = [set.weight, set.reps, set.seconds, set.distance, set.rpe, set.stored?.addedWeight, set.stored?.assistWeight];
@@ -604,11 +654,12 @@ export function parseWorkoutFile(text: string, now: Date = new Date()): ParsedFi
 
   const groups = new Map<string, Row[]>();
   for (const row of rows) {
+    // A rest between sets isn't a set, whatever else the row has.
+    if (row.restTimer) continue;
     if (!row.set.exerciseName) {
       addSkip(skipped, 'noExercise');
       continue;
     }
-    if (row.restTimer) continue;
     // Before 2000 is a phone with its clock reset, and the server refuses it.
     if (!row.start || row.start.getTime() < EARLIEST) {
       addSkip(skipped, 'badDate');
