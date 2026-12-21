@@ -39,7 +39,8 @@ export function liftBadge(lift: LiftResult): { label: string; color: string } | 
 export function StrengthScoreCard() {
   const router = useRouter();
   const { score } = useStrengthScore();
-  if (!score || score.lifts.length === 0) return null;
+  // Shown too when every lift was left out as a typo: this is the way to the list.
+  if (!score || (score.lifts.length === 0 && score.excluded.length === 0)) return null;
 
   const value = score.score;
   const badges = score.lifts

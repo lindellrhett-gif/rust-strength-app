@@ -17,6 +17,7 @@ import {
   formatMultiple,
   formatScore,
   levelThresholds,
+  liftFamilyOf,
   scoreLabel,
   wasLeftOut,
   type TableChoice,
@@ -32,8 +33,8 @@ const TABLE_OPTIONS: { key: TableChoice; label: string }[] = [
   { key: 'none', label: 'Leave out' },
 ];
 
-/** Typo sets listed at most; the count says how many more. */
-const EXCLUDED_SHOWN = 5;
+/** Typo sets listed at most per lift; the count says how many more. */
+const EXCLUDED_SHOWN = 3;
 
 /**
  * The Strength Score in full (src/domain/strengthScore.ts): the number, the
@@ -58,6 +59,13 @@ export default function Strength() {
   const { unit } = score;
   const value = score.score;
   const { excluded } = score;
+  // Per lift, the ones left with no best first: their sets are what to fix.
+  const excludedByLift = LIFT_FAMILIES.map((family) => ({
+    family,
+    sets: excluded.filter((s) => liftFamilyOf(s.exerciseName) === family),
+  }))
+    .filter((g) => g.sets.length > 0)
+    .sort((a, b) => Number(wasLeftOut(score, b.family)) - Number(wasLeftOut(score, a.family)));
   const canShare = score.bodyweight != null && score.lifts.length > 0;
 
   return (
@@ -163,21 +171,26 @@ export default function Strength() {
             title="Left out as likely typos"
             footer="A set far above everything else you’ve logged for a lift, or beyond any lift on record for your bodyweight, isn’t counted. Fix or delete it in its workout and it’s checked again."
           >
-            {excluded.slice(0, EXCLUDED_SHOWN).map((s) => (
-              <SettingRow
-                key={s.id}
-                label={`${s.exerciseName}, ${new Date(s.performedAt).toLocaleDateString(undefined, {
-                  month: 'short',
-                  day: 'numeric',
-                  year: 'numeric',
-                })}`}
-                value={`${trimWeight(s.weight)} × ${s.reps}`}
-                onPress={() => router.push(`/workout/${s.workoutId}`)}
-              />
-            ))}
-            {excluded.length > EXCLUDED_SHOWN ? (
-              <SettingRow label={`And ${excluded.length - EXCLUDED_SHOWN} more`} />
-            ) : null}
+            {excludedByLift.flatMap(({ family, sets }) => [
+              ...sets.slice(0, EXCLUDED_SHOWN).map((s) => (
+                <SettingRow
+                  key={s.id}
+                  label={`${s.exerciseName}, ${new Date(s.performedAt).toLocaleDateString(undefined, {
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric',
+                  })}`}
+                  value={`${trimWeight(s.weight)} × ${s.reps}`}
+                  onPress={() => router.push(`/workout/${s.workoutId}`)}
+                />
+              )),
+              sets.length > EXCLUDED_SHOWN ? (
+                <SettingRow
+                  key={`${family}-more`}
+                  label={`And ${sets.length - EXCLUDED_SHOWN} more ${FAMILY_LABEL[family].toLowerCase()} sets`}
+                />
+              ) : null,
+            ])}
           </SettingGroup>
         ) : null}
 
