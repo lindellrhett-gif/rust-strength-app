@@ -211,6 +211,8 @@ function AppStack() {
         />
         <Stack.Screen name="nutrition/goals" options={{ headerShown: true, title: 'Goals' }} />
         <Stack.Screen name="nutrition/weight" options={{ headerShown: true, title: 'Weight' }} />
+        <Stack.Screen name="body/index" options={{ headerShown: true, title: 'Body' }} />
+        <Stack.Screen name="body/photos" options={{ headerShown: true, title: 'Progress photos' }} />
         <Stack.Screen name="nutrition/reports" options={{ headerShown: true, title: 'Nutrition reports' }} />
         <Stack.Screen name="nutrition/settings" options={{ headerShown: true, title: 'Diary settings' }} />
         {/* The camera fills the screen; its own Close button leaves. */}

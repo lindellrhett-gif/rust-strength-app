@@ -13,7 +13,7 @@ import { radius, spacing } from '@/theme/typography';
 
 /**
  * Progress: three headline numbers, the calendar and the chosen day, the way
- * into every recent workout and the monthly recaps, your best lifts, then
+ * into every recent workout, the monthly recaps and body measurements, your best lifts, then
  * running and food. Every other number is under All stats. Calendar and Stats
  * were separate tabs before 1.2.
  */
@@ -56,6 +56,14 @@ export default function Progress() {
           accessibilityRole="button"
         >
           <Text style={styles.recentText}>Monthly recaps</Text>
+          <Text style={styles.chev}>›</Text>
+        </Pressable>
+        <Pressable
+          style={({ pressed }) => [styles.recent, pressed && styles.recentPressed]}
+          onPress={() => router.push('/body')}
+          accessibilityRole="button"
+        >
+          <Text style={styles.recentText}>Body measurements and photos</Text>
           <Text style={styles.chev}>›</Text>
         </Pressable>
 

@@ -46,7 +46,7 @@ export const PRO_FEATURE_LIST: readonly ProFeature[] = [
   {
     feature: 'photos',
     title: 'Workout photos',
-    detail: 'Add a photo to your workouts for your friends to see on the feed.',
+    detail: 'Add a photo to your workouts for your friends to see on the feed, and keep private progress photos only you can see.',
     available: true,
   },
 ];

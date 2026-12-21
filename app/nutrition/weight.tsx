@@ -190,6 +190,10 @@ function Weight() {
           <Text style={text.bodyMuted}>Log a weigh-in to start your trend. Weighing at the same time each day makes it steadier.</Text>
         )}
 
+        <Pressable onPress={() => router.push('/body')} hitSlop={8} accessibilityRole="button">
+          <Text style={styles.link}>Body measurements and progress photos</Text>
+        </Pressable>
+
         {list.length > 0 ? (
           <Card title="History">
             {list.slice(0, HISTORY_SHOWN).map((w, i) => {
