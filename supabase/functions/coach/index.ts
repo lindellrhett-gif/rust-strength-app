@@ -487,14 +487,20 @@ Deno.serve(async (req) => {
   }
   // A saved note: the one free note without Pro is used up (migration 0061),
   // even if its workout is deleted later. Before 0061 there's no column
-  // (42703), which needs no log line.
+  // (42703), which needs no log line. Tried up to three times: a stamp that
+  // never lands lets coach_reserve treat the note as abandoned after 10
+  // minutes, and someone without Pro would be offered a second free one.
   const delivered = async () => {
     if (request.kind !== 'workout_note') return;
-    const { error } = await admin
-      .from('coach_usage')
-      .update({ delivered_at: new Date().toISOString() })
-      .eq('id', usageId);
-    if (error && error.code !== '42703') console.error('coach: delivery not stamped', error.code, error.message);
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const { error } = await admin
+        .from('coach_usage')
+        .update({ delivered_at: new Date().toISOString() })
+        .eq('id', usageId);
+      if (!error || error.code === '42703') return;
+      console.error('coach: delivery not stamped', attempt, error.code, error.message);
+      if (attempt < 3) await new Promise((r) => setTimeout(r, 250 * attempt));
+    }
   };
   if (outcome === 'duplicate') {
     // Two at once: the other one was saved first, so show that.
