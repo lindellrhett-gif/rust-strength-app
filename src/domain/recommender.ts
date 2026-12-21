@@ -11,6 +11,7 @@
  * will need (machineId, rpe, e1rm per set) is already captured here.
  */
 
+import type { TargetReason } from './programs/plan';
 import { clamp, roundToIncrement, type RoundingBias } from './rounding';
 
 // --- Tunable constants -------------------------------------------------------
@@ -79,6 +80,8 @@ export interface Recommendation {
   rationale: string;
   /** How the suggestion was reached, for "Why this weight?". Only with a suggestion. */
   basis?: WeightBasis;
+  /** Set when a program set the weight (recommendWithProgram). */
+  program?: ProgramBasis;
 }
 
 /**
@@ -585,5 +588,84 @@ export function recommendDuration(input: DurationInput): DurationRecommendation 
     confidence: confidenceFor(recent.length),
     rationale: parts.join(' · '),
     basis: { sets: recent, last, capped },
+  };
+}
+
+// --- Program sessions ----------------------------------------------------------
+
+/**
+ * The weight a program set for this exercise today (src/domain/programs), with
+ * what the "Why" lines need to say where it came from.
+ */
+export interface ProgramTarget {
+  weight: number;
+  sets: number;
+  repLow: number;
+  repHigh: number;
+  programName: string;
+  /** "Week 2 · Workout B". */
+  heading: string;
+  /** What last set the program's weight (src/domain/programs/plan.ts TargetReason). */
+  reason: TargetReason;
+  /** How much that moved it. */
+  change: number;
+  /** Wave lifts: the training max and this week's share of it. */
+  trainingMax?: number;
+  pct?: number;
+}
+
+/** On a Recommendation the program made. */
+export interface ProgramBasis {
+  target: ProgramTarget;
+  /** A set today fell short of the reps, so the weight follows today's sets instead. */
+  easedOff: boolean;
+}
+
+/**
+ * The next set in a program session: the program's weight, rounded to the
+ * equipment's step. The usual recommendation is still worked out alongside
+ * (its estimate is shown for reference), and one thing overrides the
+ * program: when the last working set of this exercise today was at the
+ * program's weight and fell short of its reps, the next one follows today's
+ * sets instead, if that is lighter. A program never asks for more than it set.
+ */
+export function recommendWithProgram(
+  input: RecommendInput & {
+    program: ProgramTarget;
+    /** This exercise's working sets so far today, in the order done. */
+    sessionSets: LoggedSet[];
+  },
+): Recommendation & { program: ProgramBasis } {
+  const target = input.program;
+  const base = recommendNextWeight({ ...input, targetRepLow: target.repLow, targetRepHigh: target.repHigh });
+  let planned = roundToIncrement(target.weight, input.increment, 'nearest');
+  if (planned <= 0) planned = input.increment > 0 ? input.increment : 1;
+
+  const today = input.sessionSets.filter((s) => !s.isWarmup && s.weight > 0 && s.reps > 0);
+  const last = today[today.length - 1];
+  let suggestedWeight = planned;
+  let easedOff = false;
+  if (last && last.weight >= planned * 0.99 && last.reps < target.repLow) {
+    const fromToday = recommendNextWeight({
+      ...input,
+      history: today,
+      targetRepLow: target.repLow,
+      targetRepHigh: target.repHigh,
+      isFirstWorkingSet: false,
+    });
+    if (fromToday.suggestedWeight != null && fromToday.suggestedWeight < planned) {
+      suggestedWeight = fromToday.suggestedWeight;
+      easedOff = true;
+    }
+  }
+
+  return {
+    ...base,
+    suggestedWeight,
+    repRange: [target.repLow, target.repHigh],
+    rationale: easedOff
+      ? `${target.programName} · eased off after a set short of the reps`
+      : `Set by ${target.programName}`,
+    program: { target, easedOff },
   };
 }
