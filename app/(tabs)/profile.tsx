@@ -21,6 +21,7 @@ import { useTrainedDates } from '@/data/stats';
 import { useSetStepGoal, useStepGoal } from '@/data/stepGoal';
 import { useSetShareSteps } from '@/data/trophies';
 import { useExportWorkoutsCsv } from '@/data/workoutImport';
+import { healthSyncOn } from '@/domain/healthSync';
 import {
   consistency,
   refreshFeatured,
@@ -36,6 +37,8 @@ import { currentStreak } from '@/domain/stats';
 import { STEP_GOAL_MAX, STEP_GOAL_MIN, cleanStepGoal } from '@/domain/todayTiles';
 import { LEGAL } from '@/legal/config';
 import { todayLocal } from '@/lib/dates';
+import { healthStoreName } from '@/lib/health';
+import { useHealthSettings } from '@/lib/healthSettings';
 import { setLogbookMode, useLogbookMode } from '@/lib/logbookMode';
 import { useIsOnline } from '@/lib/network';
 import { subscriptionsOn } from '@/lib/purchases';
@@ -69,6 +72,7 @@ const HELP: Record<'bodyweight' | 'repRange' | 'stepGoal' | 'sharing' | 'logbook
     body: [
       'Import workouts: bring your history from Strong or Hevy, or a file exported from here. It goes into your history, charts and weight suggestions. Imported workouts aren’t posted to the feed and don’t count toward streaks, XP, trophies or the leaderboard.',
       'Export workouts: every set you’ve logged, as a CSV file for a spreadsheet or another app. It can be imported back here.',
+      'Apple Health or Health Connect: save your workouts and runs there, and bring in your body weight (and on Android, steps). Off until you turn it on.',
     ],
   },
   logbook: {
@@ -78,7 +82,7 @@ const HELP: Record<'bodyweight' | 'repRange' | 'stepGoal' | 'sharing' | 'logbook
 };
 
 export default function ProfileScreen() {
-  const { signOut } = useAuth();
+  const { signOut, userId } = useAuth();
   const router = useRouter();
   const onboarding = useOnboardingControls();
   const profile = useProfile();
@@ -93,6 +97,8 @@ export default function ProfileScreen() {
   const exportWorkouts = useExportWorkoutsCsv();
   const online = useIsOnline();
   const followed = useProgram();
+  const healthStore = healthStoreName();
+  const healthSettings = useHealthSettings(userId);
 
   const bodyweightField = useRef<TextInput>(null);
   const stepGoalField = useRef<TextInput>(null);
@@ -343,6 +349,13 @@ export default function ProfileScreen() {
               : Alert.alert('No connection', 'Importing needs a connection. Connect and try again.')
           }
         />
+        {healthStore ? (
+          <SettingRow
+            label={healthStore}
+            value={healthSettings && healthSyncOn(healthSettings) ? 'On' : 'Off'}
+            onPress={() => router.push('/health')}
+          />
+        ) : null}
         <SettingRow
           label="Export workouts (CSV)"
           value={exportWorkouts.isPending ? 'Preparing…' : undefined}

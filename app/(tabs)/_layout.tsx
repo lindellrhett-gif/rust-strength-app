@@ -8,6 +8,7 @@ import { ConsentScreen } from '@/components/ConsentScreen';
 import { ReminderScheduler } from '@/components/ReminderScheduler';
 import { RunRecovery } from '@/components/RunRecovery';
 import { StartupSkeleton } from '@/components/StartupSkeleton';
+import { useHealthSync } from '@/data/healthSync';
 import { useSaveTimeZone } from '@/data/profile';
 import { useSubscriptionIdentity } from '@/data/subscription';
 import { useDailyStepsSync } from '@/data/trophies';
@@ -30,6 +31,8 @@ export default function TabsLayout() {
   const logbook = useLogbookMode();
   // Shared daily steps stay up to date while sharing is on.
   useDailyStepsSync();
+  // Apple Health or Health Connect, while one of its switches is on (Profile).
+  useHealthSync();
   // RevenueCat follows the signed-in account (only once subscriptions are on).
   useSubscriptionIdentity();
   // Friends' streaks count sessions on this person's local days (migration 0051).

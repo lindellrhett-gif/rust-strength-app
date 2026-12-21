@@ -193,6 +193,7 @@ function AppStack() {
         <Stack.Screen name="recap" options={{ headerShown: true, title: 'Monthly recap' }} />
         <Stack.Screen name="strength" options={{ headerShown: true, title: 'Strength Score' }} />
         <Stack.Screen name="import" options={{ headerShown: true, title: 'Import workouts' }} />
+        <Stack.Screen name="health" options={{ headerShown: true, title: 'Health' }} />
         <Stack.Screen name="coach" options={{ headerShown: true, title: 'Coach' }} />
         <Stack.Screen name="trophies" options={{ headerShown: true, title: 'Trophies and badges' }} />
         <Stack.Screen name="leaderboard" options={{ headerShown: true, title: 'Leaderboard' }} />

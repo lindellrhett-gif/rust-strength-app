@@ -4,6 +4,13 @@
  * on its own and keeps the last seven days, so the app asks for a span of
  * time and gets a number back; nothing runs in the background to do it.
  *
+ * On Android the app reads no step sensor itself (ACTIVITY_RECOGNITION is
+ * blocked in app.json). Steps there come from Health Connect, which the
+ * phone's step counter, Google Fit, Samsung Health or a watch write to, once
+ * the person turns on "Count steps with Health Connect" (Profile > Health
+ * Connect) and allows it: today's steps and shared daily steps, not a run's
+ * (runStepsDuring). Without that, Android has no steps, as before.
+ *
  * Privacy: today's count is only ever shown on screen. The only step count
  * that leaves the phone is a run's total, saved with the run.
  *
@@ -17,6 +24,10 @@
 import { requireOptionalNativeModule } from 'expo';
 import type { Pedometer as PedometerApi } from 'expo-sensors';
 import { Platform } from 'react-native';
+
+import { healthConnectSteps, healthConnectStepsAllowed, requestHealthConnect } from './healthConnect';
+import { loadHealthSettings } from './healthSettings';
+import { supabase } from './supabase';
 
 export type StepAccess = 'granted' | 'denied' | 'undetermined' | 'unavailable';
 
@@ -43,7 +54,23 @@ async function available(): Promise<typeof PedometerApi | null> {
   }
 }
 
+/** Android: whether the signed-in account counts steps with Health Connect. */
+async function healthConnectStepsOn(): Promise<boolean> {
+  if (Platform.OS !== 'android') return false;
+  try {
+    const { data } = await supabase.auth.getSession();
+    const userId = data.session?.user.id;
+    return userId ? (await loadHealthSettings(userId)).readSteps : false;
+  } catch {
+    return false;
+  }
+}
+
 export async function getStepAccess(): Promise<StepAccess> {
+  if (Platform.OS === 'android') {
+    if (!(await healthConnectStepsOn())) return 'unavailable';
+    return (await healthConnectStepsAllowed()) ? 'granted' : 'denied';
+  }
   const p = await available();
   if (!p) return 'unavailable';
   try {
@@ -53,8 +80,12 @@ export async function getStepAccess(): Promise<StepAccess> {
   }
 }
 
-/** Shows the Motion & Fitness prompt if it hasn't been answered yet. */
+/** Shows the Motion & Fitness prompt if it hasn't been answered yet (Health Connect's on Android). */
 export async function requestStepAccess(): Promise<StepAccess> {
+  if (Platform.OS === 'android') {
+    if (!(await healthConnectStepsOn())) return 'unavailable';
+    return (await requestHealthConnect({ write: false, weight: false, steps: true })).steps ? 'granted' : 'denied';
+  }
   const p = await available();
   if (!p) return 'unavailable';
   try {
@@ -70,6 +101,7 @@ export async function requestStepAccess(): Promise<StepAccess> {
  */
 export async function stepsDuring(spans: readonly [number, number][]): Promise<number | null> {
   if (spans.length === 0) return 0;
+  if (Platform.OS === 'android') return (await healthConnectStepsOn()) ? healthConnectSteps(spans) : null;
   const p = Platform.OS === 'ios' ? loadPedometer() : null;
   if (!p) return null;
   try {
@@ -85,10 +117,20 @@ export async function stepsDuring(spans: readonly [number, number][]): Promise<n
   }
 }
 
-/** Like stepsDuring, but gives up after `ms` so a slow answer never holds up a save. */
+/**
+ * Steps during a run, live and at the finish. iPhone only: on Android they'd
+ * come from Health Connect, which other apps fill in batches, often minutes
+ * late, so a run's total read as it ends would be short, and it is saved
+ * with the run for good. Android runs have no steps, as before.
+ */
+export function runStepsDuring(spans: readonly [number, number][]): Promise<number | null> {
+  return Platform.OS === 'ios' ? stepsDuring(spans) : Promise.resolve(null);
+}
+
+/** Like runStepsDuring, but gives up after `ms` so a slow answer never holds up a save. */
 export function stepsDuringWithin(spans: readonly [number, number][], ms: number): Promise<number | null> {
   return Promise.race([
-    stepsDuring(spans),
+    runStepsDuring(spans),
     new Promise<null>((resolve) => setTimeout(() => resolve(null), ms)),
   ]);
 }

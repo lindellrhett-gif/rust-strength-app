@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { syncDailySteps } from '@/lib/dailySteps';
 import { qk } from '@/lib/queryClient';
@@ -53,10 +53,20 @@ export function useSetShareSteps() {
     mutationFn: async (on: boolean) => {
       if (on) {
         const access = await requestStepAccess();
-        // Steps are counted on iPhone only (src/lib/steps.ts), for now.
-        if (access === 'unavailable') throw new Error('Rust Strength can’t count steps on this phone yet.');
+        // Android counts steps through Health Connect, once it's turned on (src/lib/steps.ts).
+        if (access === 'unavailable') {
+          throw new Error(
+            Platform.OS === 'android'
+              ? 'Turn on Count steps with Health Connect under Profile > Health Connect first.'
+              : 'Rust Strength can’t count steps on this phone yet.',
+          );
+        }
         if (access !== 'granted') {
-          throw new Error('Allow Motion & Fitness for Rust Strength in Settings to share your steps.');
+          throw new Error(
+            Platform.OS === 'android'
+              ? 'Allow steps for Rust Strength in Health Connect to share your steps.'
+              : 'Allow Motion & Fitness for Rust Strength in Settings to share your steps.',
+          );
         }
       }
       const { error } = await supabase.rpc('rpc_set_share_steps', { p_on: on });
