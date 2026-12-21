@@ -35,10 +35,11 @@
  * recently.
  *
  * OUTLIERS: a typo like 2250 for 225 would otherwise be the best lift for
- * good. A best set has to be backed up by another set within OUTLIER_RATIO
- * below it, from a different workout when there is one, and its bodyweight
- * multiple has to be humanly possible (PLAUSIBLE_MAX). Sets that fail are
- * listed, so the person can fix them.
+ * good. A best set has to be backed up by sets within OUTLIER_RATIO below it
+ * (one from another workout, or two from its own), and its bodyweight
+ * multiple has to be humanly possible (PLAUSIBLE_MAX), which also catches a
+ * typo copied to every set of a session. Sets that fail are listed, so the
+ * person can fix them.
  */
 
 import { normalize } from './search';
@@ -266,11 +267,16 @@ export interface StrengthSet {
   e1rm: number;
   /** Weight added to a bodyweight exercise, when one was. */
   addedWeight?: number | null;
+  /** The exercise's load type and equipment (migration 0011), when known. */
+  loadType?: string | null;
+  equipment?: string | null;
   performedAt: string;
 }
 
 /** A best has to be within this factor of another set to count. */
 export const OUTLIER_RATIO = 1.5;
+/** Sets of its own workout that back a best up, when there are other workouts. */
+export const SAME_WORKOUT_BACKING = 2;
 
 export interface BestPick {
   best: StrengthSet | null;
@@ -278,7 +284,19 @@ export interface BestPick {
   excluded: StrengthSet[];
 }
 
+/**
+ * Whether an exercise of this name is really the lift: a custom "Squat" made
+ * as a bodyweight exercise is air squats, and one on a machine isn't a
+ * barbell's numbers. Pull-ups are bodyweight or assisted. Unknown passes.
+ */
+export function fitsFamily(family: LiftFamily, loadType?: string | null, equipment?: string | null): boolean {
+  if (family === 'pullup') return loadType == null || loadType === 'bodyweight' || loadType === 'assisted';
+  if (loadType != null && loadType !== 'weighted') return false;
+  return equipment == null || equipment === 'barbell';
+}
+
 function usable(set: StrengthSet, family: LiftFamily): boolean {
+  if (!fitsFamily(family, set.loadType, set.equipment)) return false;
   if (!(set.e1rm > 0) || !Number.isFinite(set.e1rm) || !(set.weight > 0) || !(set.reps > 0)) return false;
   // A bodyweight set logged before a bodyweight was set counts only the
   // weight added: not the load moved.
@@ -300,16 +318,19 @@ export function pickBest(sets: readonly StrengthSet[], family: LiftFamily, bodyw
       excluded.push(candidate);
       continue;
     }
-    // With other workouts to go on, a heavy set isn't backed up by its own
-    // session (a typo copied to every set); a first workout can only be
-    // checked against itself. With nothing below it to check against, the
-    // set stands: the higher ones have already failed.
+    // Backed up by a set close below it from another workout, or by
+    // SAME_WORKOUT_BACKING sets in its own (a big jump done for several sets
+    // is real; one stray set beside lighter ones isn't). In a first workout,
+    // one set is enough. With nothing below it at all, the set stands: the
+    // higher ones have already failed.
     const otherWorkouts = workouts.size > 1;
-    const lower = valid.filter(
-      (s) =>
-        s !== candidate && s.e1rm <= candidate.e1rm && (!otherWorkouts || s.workoutId !== candidate.workoutId),
-    );
-    const backed = lower.length === 0 || lower.some((s) => s.e1rm * OUTLIER_RATIO >= candidate.e1rm);
+    const lower = valid.filter((s) => s !== candidate && s.e1rm <= candidate.e1rm);
+    const near = lower.filter((s) => s.e1rm * OUTLIER_RATIO >= candidate.e1rm);
+    const nearOwn = near.filter((s) => s.workoutId === candidate.workoutId).length;
+    const backed =
+      lower.length === 0 ||
+      near.some((s) => s.workoutId !== candidate.workoutId) ||
+      nearOwn >= (otherWorkouts ? SAME_WORKOUT_BACKING : 1);
     if (backed) return { best: candidate, excluded };
     excluded.push(candidate);
   }

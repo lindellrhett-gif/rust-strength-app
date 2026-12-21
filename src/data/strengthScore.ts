@@ -46,6 +46,14 @@ function useStrengthSets(unit: 'lb' | 'kg') {
     queryKey: [...qk.strengthSets, unit, exercises.map((e) => e.id).join(',')],
     enabled: !!userId && exercises.length > 0,
     queryFn: async (): Promise<StrengthSet[]> => {
+      // Load type and equipment, so a custom "Squat" made as a bodyweight
+      // exercise isn't taken for the barbell lift.
+      const kinds = await supabase
+        .from('exercises')
+        .select('id, load_type, equipment')
+        .in('id', exercises.map((e) => e.id));
+      if (kinds.error) throw kinds.error;
+      const kindById = new Map((kinds.data ?? []).map((k) => [k.id, k]));
       const lists = await Promise.all(
         exercises.map(async (exercise) => {
           const { data, error } = await supabase
@@ -65,6 +73,8 @@ function useStrengthSets(unit: 'lb' | 'kg') {
             reps: s.reps,
             e1rm: s.e1rm,
             addedWeight: s.added_weight,
+            loadType: kindById.get(exercise.id)?.load_type ?? null,
+            equipment: kindById.get(exercise.id)?.equipment ?? null,
             performedAt: s.performed_at,
           }));
         }),
@@ -73,7 +83,9 @@ function useStrengthSets(unit: 'lb' | 'kg') {
     },
   });
   return {
-    sets: exercises.length === 0 ? [] : query.data,
+    // Unknown until the records list is in: an empty list then would read as
+    // "nothing logged".
+    sets: !prs.data ? undefined : exercises.length === 0 ? [] : query.data,
     isLoading: prs.isLoading || (exercises.length > 0 && query.isLoading),
     isError: prs.isError || query.isError,
     refetch: async () => {

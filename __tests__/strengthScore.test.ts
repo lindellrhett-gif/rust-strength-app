@@ -172,7 +172,7 @@ describe('pickBest', () => {
     expect(pick.excluded).toEqual([typo]);
   });
 
-  it('isn’t fooled by a typo copied to every set of one session', () => {
+  it('isn’t fooled by a typo copied to every set of one session, given a bodyweight', () => {
     const sets = [
       set('Bench', 2250, 'b'),
       set('Bench', 2250, 'b'),
@@ -180,9 +180,34 @@ describe('pickBest', () => {
       set('Bench', 225, 'a'),
       set('Bench', 220, 'c'),
     ];
-    const pick = pickBest(sets, 'bench', null);
+    const pick = pickBest(sets, 'bench', 180);
     expect(pick.best?.e1rm).toBe(225);
     expect(pick.excluded).toHaveLength(3);
+  });
+
+  it('keeps a real jump done for several sets of one session', () => {
+    // A beginner: 95 x 5 one week, 185 x 5 for five sets the next.
+    const heavy = Array.from({ length: 5 }, () => set('Squat', 216, 'w2'));
+    const pick = pickBest([set('Squat', 111, 'w1'), ...heavy], 'squat', 80);
+    expect(pick.best?.e1rm).toBe(216);
+    expect(pick.excluded).toEqual([]);
+  });
+
+  it('needs two of its own sets to back a big jump when there are other workouts', () => {
+    const stray = set('Squat', 300, 'w2');
+    const pick = pickBest([set('Squat', 150, 'w1'), stray, set('Squat', 160, 'w2')], 'squat', null);
+    expect(pick.best?.e1rm).toBe(160);
+    expect(pick.excluded).toEqual([stray]);
+  });
+
+  it('counts only the real lift: not a custom bodyweight squat or a machine', () => {
+    const air = set('Squat', 360, 'a', { loadType: 'bodyweight', equipment: 'bodyweight' });
+    const machine = set('Squat', 300, 'a', { loadType: 'weighted', equipment: 'machine' });
+    const barbell = set('Squat', 200, 'b', { loadType: 'weighted', equipment: 'barbell' });
+    expect(pickBest([air, machine, barbell], 'squat', null).best).toBe(barbell);
+    const assisted = set('Assisted Pull-Up', 60, 'a', { loadType: 'assisted', equipment: 'machine' });
+    expect(pickBest([assisted], 'pullup', null).best).toBe(assisted);
+    expect(pickBest([set('Pull-Up', 80, 'a', { loadType: 'weighted' })], 'pullup', null).best).toBeNull();
   });
 
   it('accepts a real jump within the ratio', () => {
@@ -409,6 +434,21 @@ describe('buildStrengthCard', () => {
     expect(hidden.footnote).toBe('');
     const shown = buildStrengthCard({ score, showLifts: true });
     expect(shown.lifts.map((l) => l.value)).toEqual(['315 lb', '225 lb', '405 lb']);
+  });
+
+  it('never prints a pull-up’s load, which is mostly bodyweight', () => {
+    const withPullups = [...sets, ...history('Pull-Up', 228)];
+    const tabled = computeStrengthScore({ sets: withPullups, unit: 'lb', bodyweight, table: 'men' });
+    const shown = buildStrengthCard({ score: tabled, showLifts: true });
+    expect(shown.lifts.find((l) => l.name === 'Pull-up')).toEqual({
+      name: 'Pull-up',
+      level: 'intermediate',
+      levelLabel: 'Intermediate',
+      value: null,
+    });
+    expect(JSON.stringify(shown)).not.toMatch(/228/);
+    const untabled = computeStrengthScore({ sets: withPullups, unit: 'lb', bodyweight, table: null });
+    expect(buildStrengthCard({ score: untabled, showLifts: true }).lifts.at(-1)?.value).toBe('1.27× BW');
   });
 
   it('has no hero until the total is in', () => {

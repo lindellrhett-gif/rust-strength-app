@@ -67,7 +67,12 @@ export default function Strength() {
           <RefreshControl tintColor={colors.textMuted} refreshing={pull.refreshing} onRefresh={pull.onRefresh} />
         }
       >
-        <View style={styles.hero} accessible accessibilityLabel={value ? `${formatScore(value)} ${scoreLabel(value)}` : undefined}>
+        {/* Grouped for VoiceOver only with a score: the blocker's button must stay reachable. */}
+        <View
+          style={styles.hero}
+          accessible={value != null}
+          accessibilityLabel={value ? `${formatScore(value)} ${scoreLabel(value)}` : undefined}
+        >
           {value ? (
             <>
               <Text style={styles.heroValue}>{formatScore(value)}</Text>

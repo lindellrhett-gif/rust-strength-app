@@ -500,7 +500,7 @@ export interface StrengthCardLift {
   /** Null without a DOTS table: there are no levels then. */
   level: StrengthLevel | null;
   levelLabel: string | null;
-  /** "315 lb" with lifts shown; else "1.75× BW" for a lift without a level; else null. */
+  /** "315 lb" with lifts shown (never for pull-ups); else "1.75× BW" for a lift without a level; else null. */
   value: string | null;
 }
 
@@ -533,11 +533,14 @@ export function buildStrengthCard(input: StrengthCardInput): StrengthCard {
     name: FAMILY_LABEL[l.family],
     level: l.level?.level ?? null,
     levelLabel: l.level ? LEVEL_LABEL[l.level.level] : null,
-    value: showLifts
-      ? `${Math.round(l.e1rm).toLocaleString('en-US')} ${unit}`
-      : !l.level && l.multiple != null
-        ? `${formatMultiple(l.multiple)} BW`
-        : null,
+    // A pull-up's load is the bodyweight plus anything added, so its weight
+    // would all but print the bodyweight: never shown.
+    value:
+      showLifts && l.family !== 'pullup'
+        ? `${Math.round(l.e1rm).toLocaleString('en-US')} ${unit}`
+        : !l.level && l.multiple != null
+          ? `${formatMultiple(l.multiple)} BW`
+          : null,
   }));
 
   const hasLevels = lifts.some((l) => l.level != null);
