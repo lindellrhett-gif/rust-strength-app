@@ -146,6 +146,9 @@ function AppStack() {
         <Stack.Screen name="exercise/[id]" options={{ headerShown: true, title: 'Progress' }} />
         <Stack.Screen name="templates/index" options={{ headerShown: true, title: 'Presets' }} />
         <Stack.Screen name="templates/[id]" options={{ headerShown: true, title: 'Preset' }} />
+        <Stack.Screen name="programs/index" options={{ headerShown: true, title: 'Programs' }} />
+        <Stack.Screen name="programs/[id]" options={{ headerShown: true, title: 'Program' }} />
+        <Stack.Screen name="programs/start" options={{ headerShown: true, title: 'Start program' }} />
         <Stack.Screen
           name="workout/review"
           options={{ headerShown: true, title: 'Review workout' }}
