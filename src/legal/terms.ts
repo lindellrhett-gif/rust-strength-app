@@ -115,7 +115,7 @@ The App's core features are free. ${LEGAL.appName} Pro is an optional upgrade th
 Where the App offers it, you can earn free months of ${LEGAL.appName} Pro by inviting friends.
 
 - **Who gets the reward.** Only the person who invited the friend. The invited friend gets nothing for joining.
-- **When a friend counts.** The friend must create a new account, enter your username when the App asks who invited them (within their first 7 days), become your friend in the App, and, within their first 14 days, finish 3 workouts with at least 3 working sets each, started on at least 2 different calendar days in Coordinated Universal Time (UTC). We check about once an hour. A friend who still hasn't counted at the first check after 21 days from entering your username can no longer count, so a step finished just before then may be too late. A friend counts only once, and only for one person.
+- **When a friend counts.** The friend must create a new account, enter your username when the App asks who invited them (within their first 7 days), become your friend in the App, and, within their first 14 days, finish 3 workouts in the App with at least 3 working sets each, started on at least 2 different calendar days in Coordinated Universal Time (UTC). Workouts imported from a file don't count. We check about once an hour. A friend who still hasn't counted at the first check after 21 days from entering your username can no longer count, so a step finished just before then may be too late. A friend counts only once, and only for one person.
 - **What you earn.** One free month (30 days) of Pro when your first friend counts, another at 4 friends, another at 9, and another for every 5 after that. You can earn at most 6 free months in any 365 days. A month usually arrives within a few hours, and starts after any free month already running.
 - **If you already pay.** If you pay for Pro through the App Store or Google Play, a month you earn is kept and starts when your paid plan ends; it does not pause or reduce your billing. Lifetime members don't earn months.
 - **No cash value.** Free months can't be exchanged for money or transferred to someone else, and they end if your account is deleted.
@@ -126,7 +126,7 @@ Where the App offers it, you can earn free months of ${LEGAL.appName} Pro by inv
 
 We may change, suspend or discontinue any part of the App at any time. We do not guarantee it will be available, uninterrupted, or error-free. We may impose limits on storage or usage.
 
-**Keep your own records of anything important to you.** Use the data export tool in the App to download a copy.
+**Keep your own records of anything important to you.** Use the data export tool in the App to download a copy, or export your workouts as a CSV file.
 
 ## 11. Ending your account
 

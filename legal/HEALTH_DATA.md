@@ -1,6 +1,6 @@
 # Consumer Health Data Privacy Policy
 
-**Last updated: December 14, 2026**
+**Last updated: December 21, 2026**
 
 This policy covers the health information Rust Strength handles: what it is, where it comes from, why we have it, who else receives it, and how to see it, delete it or stop it. It is written for Washington's My Health My Data Act and similar state laws, and it applies to everyone who uses the app. Our Privacy Policy covers everything else: https://bluestemsoftware.com/rust-strength/privacy.html
 
@@ -12,7 +12,7 @@ We treat all of the following as consumer health data. We collect each kind only
 
 | What | What it includes | What we use it for |
 |---|---|---|
-| Training | Exercises, weights, reps, timed holds, effort ratings (RPE), sets, workouts, presets, planned sessions and rest days; and, if you answer the questions the app asks when you start, your goal, why it matters to you, your experience and how many days a week you can train, each picked from a list | Your history, one-rep max estimates, next-weight suggestions, stats, streaks, trophies and the weekly body chart |
+| Training | Exercises, weights, reps, timed holds, effort ratings (RPE), sets, workouts, presets, planned sessions and rest days, including workouts you import from a file; and, if you answer the questions the app asks when you start, your goal, why it matters to you, your experience and how many days a week you can train, each picked from a list | Your history, one-rep max estimates, next-weight suggestions, stats, streaks, trophies, the weekly body chart and your monthly recaps. Imported workouts count for your history, records and suggestions, not for streaks, levels or trophies |
 | Activities | Activities you log, how long they lasted and, if you enter them, distance, steps and calories | Your history and stats, and, if you turn it on, adding exercise calories to your food diary |
 | Runs | While a run records: the route from your phone's precise location, distance, times, splits, steps, best efforts, estimated calories and your effort rating | Recording and showing your runs, routes and records |
 | Bodyweight | Your bodyweight and weigh-ins | Working out the load on bodyweight and assisted exercises, estimating the calories a run burns, and your weight trend |
@@ -27,6 +27,7 @@ We do not collect medical records, diagnoses, medications, reproductive or sexua
 ## 2. Where it comes from
 
 - **You,** when you log it or type it in.
+- **Files you import,** if you choose to: a CSV file exported from Strong, Hevy or Rust Strength, which the app reads on your phone. Only the workouts and sets you import are sent to us, not the file.
 - **Your phone's sensors,** only with your permission: Motion & Fitness for steps (iPhone only), and precise location while a run is recording.
 - **Food databases,** for the nutrition of the foods you choose to log: the USDA FoodData Central catalog we hold, and Open Food Facts for packaged foods.
 - **The app itself,** which works out the estimates and totals above from what you log.
@@ -35,10 +36,10 @@ We do not collect medical records, diagnoses, medications, reproductive or sexua
 
 | Who | What they receive | When |
 |---|---|---|
-| Other people who use the app, that you accept as friends | Summaries of your sessions (name, time, length, total weight, sets, reps, exercise names and how many records you set); your totals, streak, consistency, level, trophies and badges; your personal best for each exercise and the dates you trained; for runs, distance, time and pace, and a trimmed outline of the route only if you turn on the map; your daily step totals only if you turn on Share daily steps | Only after you choose a username and accept a friend. Session summaries only once you turn on sharing, which starts off for new accounts; the app asks when you accept your first friend. You can turn off the feed, step sharing and run maps in the app at any time |
+| Other people who use the app, that you accept as friends | Summaries of your sessions (name, time, length, total weight, sets, reps, exercise names and how many records you set); your totals, streak, consistency, level, trophies and badges; your personal best for each exercise and the dates you trained; for runs, distance, time and pace, and a trimmed outline of the route only if you turn on the map; your daily step totals only if you turn on Share daily steps. Workouts you import are left out of all of this | Only after you choose a username and accept a friend. Session summaries only once you turn on sharing, which starts off for new accounts; the app asks when you accept your first friend. You can turn off the feed, step sharing and run maps in the app at any time |
 | Supabase, our hosting and database provider, working on our behalf | All of the health data above, stored for us | Whenever you use the app |
 | Open Food Facts, a non-profit food database | The barcode or search words for a packaged food, sent from your phone, with your IP address. Not your account or your diary | When you scan, type or search for a packaged food |
-| Anthropic, the company whose AI writes the coach's answers, working on our behalf | A summary of your training: workouts and sets from the last 8 weeks, weekly totals, strength trends and your best estimated lift ever for each exercise in them (with its date, from any time), runs and other activities from the last 8 weeks, food diary averages and goals, weigh-ins and bodyweight, your answers to the app's starting questions (your goal, why it matters to you, your experience and days a week) if you let the coach read them, and whether you said you are 18 or older, with your message and your recent chat with the coach. Names you give workouts, exercises and activities are sent as you typed them. Not your step counts, your routes, your email address, your account name or username, or anyone else's data | With Rust Strength Pro, after you turn the coach on and consent: each time you ask it something, after a workout and at the start of a week. Without Pro, once: for the one free workout note, if you turn the coach on for it |
+| Anthropic, the company whose AI writes the coach's answers, working on our behalf | A summary of your training: workouts and sets from the last 8 weeks (imported ones included), weekly totals, strength trends and your best estimated lift ever for each exercise in them (with its date, from any time), runs and other activities from the last 8 weeks, food diary averages and goals, weigh-ins and bodyweight, your answers to the app's starting questions (your goal, why it matters to you, your experience and days a week) if you let the coach read them, and whether you said you are 18 or older, with your message and your recent chat with the coach. Names you give workouts, exercises and activities are sent as you typed them, and names from a file you imported as the file wrote them. Not your step counts, your routes, your email address, your account name or username, or anyone else's data | With Rust Strength Pro, after you turn the coach on and consent: each time you ask it something, after a workout and at the start of a week. Without Pro, once: for the one free workout note, if you turn the coach on for it |
 
 Nobody else is shown anything in your food diary, your bodyweight, your goal calculator inputs, the full route of any run or the sets inside a workout. RevenueCat (our subscription provider), Apple and Google receive no health data from us. We may disclose health data if the law requires it, or to prevent or respond to security incidents, fraud or harassment.
 
@@ -46,7 +47,7 @@ To contact them: Supabase at privacy@supabase.com, Open Food Facts at contact@op
 
 ## 4. Your rights, and how to use them
 
-- **See it.** Profile → Privacy & legal → Download my data gives you a copy of everything we hold about you, straight away. This policy lists everyone who receives health data. Ask us and we will confirm what we hold and who has received it.
+- **See it.** Profile → Privacy & legal → Download my data gives you a copy of everything we hold about you, straight away. Profile → Your data → Export workouts (CSV) gives you your workouts and sets as a spreadsheet file. This policy lists everyone who receives health data. Ask us and we will confirm what we hold and who has received it.
 - **Delete it.** Delete single entries in the app, or delete your account under Profile → Privacy & legal → Delete account, which deletes all of it immediately. Turning off Share daily steps deletes the totals already uploaded. Copies in our provider's backups and logs are overwritten on the provider's own schedule.
 - **Stop it.** You can withdraw your consent at any time: stop using a feature and delete what it holds, turn off the feed, step sharing or run maps, turn off the AI coach (which deletes its chat, notes and check-ins and stops anything more going to Anthropic), remove friends, or delete your account. You can also ask us.
 - **Ask us.** Email support@bluestemsoftware.com from your account's email address, so we can confirm the request is yours. We will answer within 45 days. If we need longer, up to 45 more days, we will tell you why within the first 45. Requests are free, up to twice a year.
