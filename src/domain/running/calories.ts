@@ -29,18 +29,28 @@ export interface CalorieInput {
   bodyweightKg: number | null;
 }
 
-export function estimateCalories(input: CalorieInput): number | null {
-  const { distanceM, movingSeconds, elevationGainM, bodyweightKg } = input;
-  if (bodyweightKg == null || !(bodyweightKg >= 20 && bodyweightKg <= 400)) return null;
-  if (!(movingSeconds > 0) || !(distanceM > 0)) return null;
+/** The oxygen at rest in the equations, in ml/kg/min: the part of the estimate burned anyway. */
+export const RESTING_VO2 = 3.5;
 
+/**
+ * Oxygen use in ml/kg/min for the run's average speed and grade, resting
+ * part included. Null when there is no distance or moving time.
+ */
+export function runVo2(distanceM: number, movingSeconds: number, elevationGainM: number): number | null {
+  if (!(movingSeconds > 0) || !(distanceM > 0)) return null;
   const mps = distanceM / movingSeconds;
   const speed = mps * 60;
   const grade = Math.min(MAX_GRADE, Math.max(0, (elevationGainM || 0) / distanceM));
-  const vo2 =
-    mps >= RUN_SPEED_MPS
-      ? 0.2 * speed + 0.9 * speed * grade + 3.5
-      : 0.1 * speed + 1.8 * speed * grade + 3.5;
+  return mps >= RUN_SPEED_MPS
+    ? 0.2 * speed + 0.9 * speed * grade + RESTING_VO2
+    : 0.1 * speed + 1.8 * speed * grade + RESTING_VO2;
+}
+
+export function estimateCalories(input: CalorieInput): number | null {
+  const { distanceM, movingSeconds, elevationGainM, bodyweightKg } = input;
+  if (bodyweightKg == null || !(bodyweightKg >= 20 && bodyweightKg <= 400)) return null;
+  const vo2 = runVo2(distanceM, movingSeconds, elevationGainM);
+  if (vo2 == null) return null;
   const kcalPerMinute = (vo2 * bodyweightKg * KCAL_PER_LITRE_O2) / 1000;
   return Math.round(kcalPerMinute * (movingSeconds / 60));
 }
