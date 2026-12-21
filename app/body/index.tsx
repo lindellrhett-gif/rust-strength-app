@@ -45,8 +45,8 @@ export default function BodyScreen() {
   const today = todayLocal();
   const profile = useProfile();
   const measurements = useMeasurements();
-  const { save } = useSaveMeasurements();
-  const { remove } = useDeleteMeasurement();
+  const { save, error: saveError } = useSaveMeasurements();
+  const { remove, error: deleteError } = useDeleteMeasurement();
   const access = useAccess();
   const photosOffered = usePhotosOfferedHere();
   const hasPhotos = useHasProgressPhotos(!photosOffered);
@@ -149,6 +149,12 @@ export default function BodyScreen() {
             })}
           </View>
           {problem ? <Text style={styles.error}>{problem}</Text> : null}
+          {!problem && (saveError || deleteError) ? (
+            <Text style={styles.error}>
+              {saveError ? 'Couldn’t save your last measurements.' : 'Couldn’t delete that measurement.'}{' '}
+              {(saveError ?? deleteError)?.message || 'Please try again.'}
+            </Text>
+          ) : null}
           <Button label="Save" onPress={submit} disabled={!entered} />
           <Text style={text.caption}>
             Fill in only what you measured. The grey numbers are your latest; a new one for the same day replaces it. Only you can

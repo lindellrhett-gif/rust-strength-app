@@ -39,7 +39,7 @@ import { mk, ms, qk } from '@/lib/queryClient';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
 
-import { deleteMeasurementRow, saveMeasurementRow } from './mutationDefaults';
+import { deleteMeasurementRow, saveMeasurementRows } from './mutationDefaults';
 import { syncServerPro } from './subscription';
 import { uploadRefused, type PickedPhoto } from './workoutPhotos';
 
@@ -68,14 +68,14 @@ export function useMeasurements() {
 const sameEntry = (a: Measurement, measuredOn: string, kind: MeasurementKind) =>
   a.measuredOn === measuredOn && a.kind === kind;
 
-/** Save the day's values, each replacing any earlier one of its kind that day. */
+/** Save the day's values together, each replacing any earlier one of its kind that day. */
 export function useSaveMeasurements() {
   const { userId } = useAuth();
   const client = useQueryClient();
   const mutation = useMutation({
     mutationKey: mk.saveMeasurement,
     scope: ms.body,
-    mutationFn: saveMeasurementRow,
+    mutationFn: saveMeasurementRows,
     onSettled: () => client.invalidateQueries({ queryKey: qk.measurements }),
   });
 
@@ -88,7 +88,8 @@ export function useSaveMeasurements() {
           ...values.map((v) => ({ measuredOn, kind: v.kind, value: v.value })),
           ...current.filter((m) => !values.some((v) => sameEntry(m, measuredOn, v.kind))),
         ].sort((a, b) => b.measuredOn.localeCompare(a.measuredOn)));
-      for (const v of values) mutation.mutate({ user_id: userId, measured_on: measuredOn, kind: v.kind, value: v.value });
+      // One write for the day, so a refetch after it can't drop values still on their way.
+      mutation.mutate(values.map((v) => ({ user_id: userId, measured_on: measuredOn, kind: v.kind, value: v.value })));
     },
     [userId, client, mutation],
   );

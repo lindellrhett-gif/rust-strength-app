@@ -280,9 +280,13 @@ export interface MeasurementInput {
   value: number;
 }
 
-/** One value of each kind a day: a second one that day replaces the first. */
-async function sendSaveMeasurementRow(row: MeasurementInput): Promise<void> {
-  const { error } = await supabase.from('body_measurements').upsert(row, { onConflict: 'user_id,measured_on,kind' });
+/**
+ * A day's measurements, in one write: one value of each kind a day, a
+ * second one that day replacing the first.
+ */
+async function sendSaveMeasurementRows(rows: MeasurementInput[]): Promise<void> {
+  if (rows.length === 0) return;
+  const { error } = await supabase.from('body_measurements').upsert(rows, { onConflict: 'user_id,measured_on,kind' });
   if (error) throw error;
 }
 
@@ -333,7 +337,7 @@ export const deleteWaterRow = forThisAccount(sendDeleteWaterRow);
 export const saveWeighInRow = forThisAccount(sendSaveWeighInRow);
 export const deleteWeighInRow = forThisAccount(sendDeleteWeighInRow);
 export const saveDiaryDayRow = forThisAccount(sendSaveDiaryDayRow);
-export const saveMeasurementRow = forThisAccount(sendSaveMeasurementRow);
+export const saveMeasurementRows = forThisAccount(sendSaveMeasurementRows);
 export const deleteMeasurementRow = forThisAccount(sendDeleteMeasurementRow);
 
 /**
@@ -355,7 +359,7 @@ export function registerMutationDefaults(client: QueryClient): void {
   client.setMutationDefaults(mk.saveWeighIn, { mutationFn: saveWeighInRow, scope: ms.diary });
   client.setMutationDefaults(mk.deleteWeighIn, { mutationFn: deleteWeighInRow, scope: ms.diary });
   client.setMutationDefaults(mk.saveDiaryDay, { mutationFn: saveDiaryDayRow, scope: ms.diary });
-  client.setMutationDefaults(mk.saveMeasurement, { mutationFn: saveMeasurementRow, scope: ms.body });
+  client.setMutationDefaults(mk.saveMeasurement, { mutationFn: saveMeasurementRows, scope: ms.body });
   client.setMutationDefaults(mk.deleteMeasurement, { mutationFn: deleteMeasurementRow, scope: ms.body });
   client.setMutationDefaults(mk.updateProfile, {
     mutationFn: updateProfileRow,
