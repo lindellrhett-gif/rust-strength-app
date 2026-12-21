@@ -32,7 +32,7 @@ const STRONG6_LB = [
   strong6(1, '2026-12-01 18:02:11', 'Push; heavy', '3900', 'Pull Up (Assisted)', '1', '-18.14369', '8', '', '', '', '', 'Felt good;\nshoulder ok'),
   strong6(1, '2026-12-01 18:02:11', 'Push; heavy', '3900', 'Plank', '1', '', '', '', '', '60.0', '', 'Felt good;\nshoulder ok'),
   strong6(1, '2026-12-01 18:02:11', 'Push; heavy', '3900', 'Running', '1', '', '', '', '5000.0', '1500.0', '', 'Felt good;\nshoulder ok'),
-  // Two workouts with the same start and name: the numbers keep them apart.
+  // Two numbers with the same start and name, which the server takes as one.
   strong6(2, '2026-12-03 07:30:00', 'Legs', '2700.0', 'Squat (Barbell)', '1', '102.0582', '5', '8'),
   strong6(3, '2026-12-03 07:30:00', 'Legs', '600', 'Leg Press', '1', '181.4369', '10'),
 ].join('\r\n');
@@ -66,19 +66,32 @@ describe('Strong 6 (semicolons, Weight (kg), Rest Timer rows)', () => {
     expect(parsed.skipped).toEqual({ cardio: 1 });
   });
 
-  it('keeps two workouts the file numbers apart, even with the same start and name', () => {
+  it('reads the length in seconds, and takes two workouts with the same start and name as one, as the server does', () => {
     expect(parsed.workouts.map((w) => [w.name, w.sets.length, Date.parse(w.endedAt) - Date.parse(w.startedAt)])).toEqual([
       ['Push; heavy', 7, 3900_000],
-      ['Legs', 1, 2700_000],
-      ['Legs', 1, 600_000],
+      ['Legs', 2, 2700_000],
     ]);
+  });
+
+  it('reads "1.0" as a set number, and a row with an unknown label as a set only when it has one', () => {
+    const rows = [
+      q(STRONG6_HEADER),
+      strong6(1, '2026-11-20 17:00:00', 'Legs', '4200', 'Squat (Barbell)', '1.0', '100', '5'),
+      strong6(1, '2026-11-20 17:00:00', 'Legs', '4200', 'Squat (Barbell)', 'Pausentimer', '', '', '', '', '120.0'),
+      strong6(1, '2026-11-20 17:00:00', 'Legs', '4200', 'Squat (Barbell)', 'X', '100', '3'),
+    ];
+    const p = parseWorkoutFile(rows.join('\n'), NOW);
+    expect(p.workouts[0].sets.map(brief)).toEqual([
+      ['Squat (Barbell)', 100, 5, null, false, null],
+      ['Squat (Barbell)', 100, 3, null, false, null],
+    ]);
+    expect(p.skipped).toEqual({});
   });
 
   it('gives a pounds user back the pounds Strong was set to', () => {
     const lb = workoutsInUnit(parsed.workouts, 'kg', 'lb');
     expect(lb[0].sets.map((s) => s.weight)).toEqual([45, 135, 135, 90, null, -40, null]);
-    expect(lb[1].sets[0].weight).toBe(225);
-    expect(lb[2].sets[0].weight).toBe(400);
+    expect(lb[1].sets.map((s) => s.weight)).toEqual([225, 400]);
     // The parsed file itself is left as it was.
     expect(parsed.workouts[0].sets[1].weight).toBe(61.23492);
   });
@@ -239,6 +252,7 @@ describe('Hevy dates in other languages', () => {
     ['6 maj 2026 18:00', [2026, 5, 6, 18, 0]],
     ['6 des. 2026, 18:00', [2026, 12, 6, 18, 0]],
     ['6 Febr. 2026, 18:00', [2026, 2, 6, 18, 0]],
+    ['15. dec. 2026 kl. 18.02', [2026, 12, 15, 18, 2]],
   ])('reads %s', (text, [y, mo, d, h, mi]) => {
     expect(parseDateTime(text)?.toISOString()).toBe(local(y, mo, d, h, mi));
   });

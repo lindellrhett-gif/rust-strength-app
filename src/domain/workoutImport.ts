@@ -332,8 +332,9 @@ export function parseDateTime(raw: string | undefined): Date | null {
 
   // Hevy: 15 Dec 2026, 18:02 (also 15 December 2026 18:02:11), in the
   // app's language: "15. Dez. 2026, 18:02", "15 décembre 2026 à 18:02",
-  // "15 de dic. de 2026, 6:02 p. m.", "15 12月 2026, 18:02".
-  m = /^(\d{1,2})\.?\s+(?:de\s+)?(\p{L}+\.?|\d{1,2}\s*[月월])\s+(?:de\s+)?(\d{4})(?:[\s,]+(?:\p{L}{1,5}[.,]*\s+){0,2}(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([ap]\.?\s?m\.?)?)?$/iu.exec(s);
+  // "15 de dic. de 2026, 6:02 p. m.", "15. dec. 2026 kl. 18.02",
+  // "15 12月 2026, 18:02".
+  m = /^(\d{1,2})\.?\s+(?:de\s+)?(\p{L}+\.?|\d{1,2}\s*[月월])\s+(?:de\s+)?(\d{4})(?:[\s,]+(?:\p{L}{1,5}[.,]*\s+){0,2}(\d{1,2})[:.](\d{2})(?::(\d{2}))?\s*([ap]\.?\s?m\.?)?)?$/iu.exec(s);
   if (m) {
     const mo = monthNumber(m[2]);
     if (!mo) return null;
@@ -451,6 +452,20 @@ function unitWord(raw: string | undefined): WeightUnit | null {
   return null;
 }
 
+/**
+ * Whether a Strong row is a rest between sets rather than a set. Set Order is
+ * a number ("1", or "1.0" as Strong 6 writes its other numbers), or W, D or
+ * F for warm-up, drop and failure sets. "Rest Timer" is a rest. Any other
+ * word is one too when the row has no weight or reps, as a rest timer's has
+ * only its seconds; with them it is read as a set.
+ */
+function isRestRow(setOrder: string | undefined, weight: number | null, reps: number | null): boolean {
+  const order = (setOrder ?? '').trim();
+  if (/^(\d+(\.0+)?|[wdf]\d*)?$/i.test(order)) return false;
+  if (/rest|timer/i.test(order)) return true;
+  return !((weight ?? 0) !== 0 || (reps ?? 0) > 0);
+}
+
 function readRows(
   source: ImportSource,
   header: readonly string[],
@@ -502,8 +517,6 @@ function readRows(
 
   if (source === 'strong') {
     const c = {
-      // Strong 6's "Workout #", numbering each workout in the file.
-      number: find(cols, 'workout', 'workoutnumber', 'workoutno'),
       date: find(cols, 'date'),
       name: find(cols, 'workoutname'),
       duration: suffixedColumn(cols, ['workoutduration', 'duration']),
@@ -518,9 +531,9 @@ function readRows(
     return {
       unit: weight?.unit ?? null,
       rows: body.map((r) => ({
-        // Two workouts started the same second with the same name are still
-        // two when the file numbers them.
-        group: `${(at(r, c.number) ?? '').trim()}\u0000${groupKey(parseDateTime(at(r, c.date)), at(r, c.name))}`,
+        // Not by Strong 6's Workout #: the server knows a workout by its start
+        // and name alone, so two numbers with both the same are one workout.
+        group: groupKey(parseDateTime(at(r, c.date)), at(r, c.name)),
         start: parseDateTime(at(r, c.date)),
         end: null,
         durationSeconds: durationCell(at(r, c.duration?.index), c.duration?.rest ?? ''),
@@ -529,9 +542,7 @@ function readRows(
         exerciseNote: clip(at(r, c.notes), 500),
         unit: unitWord(at(r, c.weightUnit)),
         order: null,
-        // Set Order is a number, or W, D or F for warm-up, drop and failure
-        // sets. Anything else ("Rest Timer", "Note") isn't a set.
-        restTimer: !/^(\d+|[wdf]\d*)?$/i.test((at(r, c.setOrder) ?? '').trim()),
+        restTimer: isRestRow(at(r, c.setOrder), num(at(r, weight?.index)), num(at(r, reps))),
         set: {
           exerciseName: exerciseName(at(r, c.exercise)),
           weight: num(at(r, weight?.index)),
