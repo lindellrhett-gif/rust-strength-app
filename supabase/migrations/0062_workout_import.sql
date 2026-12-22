@@ -1120,42 +1120,43 @@ $$;
 revoke all on function private.referral_qualifies(uuid, uuid) from public, anon, authenticated;
 
 -- ---------------------------------------------------------------------------
--- 10. Download my data: as in 0058, with the import calls. Workouts and sets
---     already go out whole (to_jsonb), new columns included. Deleting the
---     account removes the calls with it (on delete cascade).
+-- 10. Download my data: whatever it holds today, plus the import calls.
+--    The export before this migration is kept as
+--    private.export_before_imports and added to, as 0056 did. Workouts and
+--    sets already go out whole (to_jsonb), new columns included. Deleting
+--    the account removes the calls with it (on delete cascade).
+--    The new wrapper is made only on the run that keeps the old export, so
+--    running this file again, or after a later migration has wrapped it in
+--    turn, leaves the chain as it is and drops no section.
 -- ---------------------------------------------------------------------------
-create or replace function rpc_export_my_data()
-returns jsonb
-language plpgsql
-security definer
-set search_path = public
-stable
-as $$
-declare
-  uid uuid := auth.uid();
+do $$
 begin
-  if uid is null then
-    raise exception 'not signed in';
+  if to_regprocedure('private.export_before_imports()') is null then
+    alter function public.rpc_export_my_data() rename to export_before_imports;
+    alter function public.export_before_imports() set schema private;
+    create function public.rpc_export_my_data()
+    returns jsonb
+    language plpgsql
+    security definer
+    set search_path = public
+    stable
+    as $fn$
+    declare
+      uid uuid := auth.uid();
+    begin
+      if uid is null then
+        raise exception 'not signed in';
+      end if;
+      return private.export_before_imports() || jsonb_build_object(
+        -- Each import call. The workouts it added are under workouts, with
+        -- their import_source and import_key.
+        'workout_imports', (select coalesce(jsonb_agg(to_jsonb(c) - 'user_id' order by c.called_at), '[]'::jsonb)
+                            from workout_import_calls c where c.user_id = uid)
+      );
+    end $fn$;
   end if;
-  return private.export_before_referrals() || jsonb_build_object(
-    'referrals', jsonb_build_object(
-      -- Who you said invited you.
-      'invited_by', (select jsonb_build_object('username', p.username, 'named_at', rf.created_at,
-                                               'counted_at', rf.qualified_at)
-                     from referrals rf left join profiles p on p.user_id = rf.referrer_id
-                     where rf.invitee_id = uid),
-      -- Friends who named you: counts only, as the app shows.
-      'invited', (select jsonb_build_object('counted', count(*))
-                  from referrals rf where rf.referrer_id = uid and rf.qualified_at is not null),
-      'rewards', (select coalesce(jsonb_agg(to_jsonb(rw) - 'user_id' - 'claimed_at' - 'attempts' - 'retry_at' order by rw.rung), '[]'::jsonb)
-                  from referral_rewards rw where rw.user_id = uid)
-    ),
-    -- Each import call (0062). The workouts it added are under workouts,
-    -- with their import_source and import_key.
-    'workout_imports', (select coalesce(jsonb_agg(to_jsonb(c) - 'user_id' order by c.called_at), '[]'::jsonb)
-                        from workout_import_calls c where c.user_id = uid)
-  );
 end $$;
+revoke all on function private.export_before_imports() from public, anon, authenticated;
 
 revoke all on function rpc_export_my_data() from public, anon;
 grant execute on function rpc_export_my_data() to authenticated;

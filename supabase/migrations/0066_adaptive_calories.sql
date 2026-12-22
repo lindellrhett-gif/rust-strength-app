@@ -174,41 +174,42 @@ revoke all on function rpc_answer_calorie_checkin(jsonb, jsonb) from public, ano
 grant execute on function rpc_answer_calorie_checkin(jsonb, jsonb) to authenticated;
 
 -- ---------------------------------------------------------------------------
--- 4. Download my data
+-- 4. Download my data. The new wrapper is made only on the run that keeps
+--    the old export, so running this file again, or after a later
+--    migration has wrapped it in turn, leaves the chain as it is.
 -- ---------------------------------------------------------------------------
 do $$
 begin
   if to_regprocedure('private.export_before_checkins()') is null then
     alter function public.rpc_export_my_data() rename to export_before_checkins;
     alter function public.export_before_checkins() set schema private;
+    create function public.rpc_export_my_data()
+    returns jsonb
+    language plpgsql
+    security definer
+    set search_path = public
+    stable
+    as $fn$
+    declare
+      uid uuid := auth.uid();
+      before jsonb;
+    begin
+      if uid is null then
+        raise exception 'not signed in';
+      end if;
+      before := private.export_before_checkins();
+      return jsonb_set(
+        before,
+        '{nutrition}',
+        coalesce(before -> 'nutrition', '{}'::jsonb) || jsonb_build_object(
+          'calorie_checkins', (select coalesce(jsonb_agg(to_jsonb(c) - 'user_id' order by c.checkin_on), '[]'::jsonb)
+                               from calorie_checkins c where c.user_id = uid)
+        )
+      );
+    end $fn$;
   end if;
 end $$;
 revoke all on function private.export_before_checkins() from public, anon, authenticated;
-
-create or replace function rpc_export_my_data()
-returns jsonb
-language plpgsql
-security definer
-set search_path = public
-stable
-as $$
-declare
-  uid uuid := auth.uid();
-  before jsonb;
-begin
-  if uid is null then
-    raise exception 'not signed in';
-  end if;
-  before := private.export_before_checkins();
-  return jsonb_set(
-    before,
-    '{nutrition}',
-    coalesce(before -> 'nutrition', '{}'::jsonb) || jsonb_build_object(
-      'calorie_checkins', (select coalesce(jsonb_agg(to_jsonb(c) - 'user_id' order by c.checkin_on), '[]'::jsonb)
-                           from calorie_checkins c where c.user_id = uid)
-    )
-  );
-end $$;
 
 revoke all on function rpc_export_my_data() from public, anon;
 grant execute on function rpc_export_my_data() to authenticated;

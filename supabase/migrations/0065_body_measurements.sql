@@ -314,39 +314,41 @@ grant execute on function rpc_progress_photo_cleanup_batch(int, text[]) to servi
 --    before this migration is kept as private.export_before_body, so this
 --    adds to it without copying it. A later migration that rewrites
 --    rpc_export_my_data must keep these sections.
+--    The new wrapper is made only on the run that keeps the old export, so
+--    running this file again, or after a later migration has wrapped it in
+--    turn, leaves the chain as it is and drops no section.
 -- ---------------------------------------------------------------------------
 do $$
 begin
   if to_regprocedure('private.export_before_body()') is null then
     alter function public.rpc_export_my_data() rename to export_before_body;
     alter function public.export_before_body() set schema private;
+    create function public.rpc_export_my_data()
+    returns jsonb
+    language plpgsql
+    security definer
+    set search_path = public
+    stable
+    as $fn$
+    declare
+      uid uuid := auth.uid();
+    begin
+      if uid is null then
+        raise exception 'not signed in';
+      end if;
+      return private.export_before_body() || jsonb_build_object(
+        -- Centimetres, or a percentage for body_fat.
+        'body_measurements', (select coalesce(jsonb_agg(to_jsonb(m) - 'user_id' order by m.measured_on, m.kind), '[]'::jsonb)
+                              from body_measurements m where m.user_id = uid),
+        -- Which photo you took on which day. The pictures themselves are in
+        -- the app, under Progress > Body.
+        'progress_photos', (select coalesce(jsonb_agg(to_jsonb(pp) - 'user_id' order by pp.taken_on, pp.pose), '[]'::jsonb)
+                            from progress_photos pp where pp.user_id = uid)
+      );
+    end $fn$;
   end if;
 end $$;
 revoke all on function private.export_before_body() from public, anon, authenticated;
-
-create or replace function rpc_export_my_data()
-returns jsonb
-language plpgsql
-security definer
-set search_path = public
-stable
-as $$
-declare
-  uid uuid := auth.uid();
-begin
-  if uid is null then
-    raise exception 'not signed in';
-  end if;
-  return private.export_before_body() || jsonb_build_object(
-    -- Centimetres, or a percentage for body_fat.
-    'body_measurements', (select coalesce(jsonb_agg(to_jsonb(m) - 'user_id' order by m.measured_on, m.kind), '[]'::jsonb)
-                          from body_measurements m where m.user_id = uid),
-    -- Which photo you took on which day. The pictures themselves are in the
-    -- app, under Progress > Body.
-    'progress_photos', (select coalesce(jsonb_agg(to_jsonb(pp) - 'user_id' order by pp.taken_on, pp.pose), '[]'::jsonb)
-                        from progress_photos pp where pp.user_id = uid)
-  );
-end $$;
 
 revoke all on function rpc_export_my_data() from public, anon;
 grant execute on function rpc_export_my_data() to authenticated;
