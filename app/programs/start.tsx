@@ -8,7 +8,9 @@ import { keyboardAware } from '@/components/keyboard';
 import { WeekdayPicker } from '@/components/programs/ProgramParts';
 import { useProfile } from '@/data/profile';
 import { useExercises } from '@/data/exercises';
+import { useDeletePlannedSessions, usePlannedSessions } from '@/data/planned';
 import { useProgram, useProgramHistory, useSaveProgram } from '@/data/programs';
+import { presetPlansFrom } from '@/domain/planning';
 import { programById, programExercises } from '@/domain/programs/library';
 import {
   cleanTrainingDays,
@@ -39,6 +41,8 @@ export default function StartProgram() {
   const program = programById(id);
   const history = useProgramHistory(program);
   const exercises = useExercises();
+  const planned = usePlannedSessions();
+  const removePlans = useDeletePlannedSessions();
   const unit = profile.data?.unit ?? 'lb';
 
   // The days answered in the first-run questions, where the program runs on that many.
@@ -70,16 +74,40 @@ export default function StartProgram() {
   const noHistory = !history.data && !loadingHistory;
 
   const start = () => {
+    const today = todayLocal();
     const state = startProgram({
       program,
       trainingDays: cleanTrainingDays(days),
-      today: todayLocal(),
+      today,
       unit,
       suggested,
       weights,
     });
     save(state);
-    router.dismissTo('/programs');
+    // A preset planned on a day (the first week from the first-run
+    // questions, say) loads ahead of the program on that day, and the
+    // program waits (src/domain/planning.ts todayStart). Offer to clear them.
+    const inTheWay = presetPlansFrom(planned.data ?? [], today);
+    if (inTheWay.length === 0) {
+      router.dismissTo('/programs');
+      return;
+    }
+    const n = inTheWay.length;
+    Alert.alert(
+      `Take ${n === 1 ? 'your planned preset' : `your ${n} planned presets`} off the calendar?`,
+      `On ${n === 1 ? 'its day' : 'their days'}, Start workout loads the preset instead of ${program.name}, and the program waits a day. The presets themselves stay.`,
+      [
+        { text: 'Keep', style: 'cancel', onPress: () => router.dismissTo('/programs') },
+        {
+          text: 'Take off',
+          onPress: () => {
+            removePlans.mutate(inTheWay.map((p) => p.id));
+            router.dismissTo('/programs');
+          },
+        },
+      ],
+      { cancelable: false },
+    );
   };
 
   const confirm = () => {

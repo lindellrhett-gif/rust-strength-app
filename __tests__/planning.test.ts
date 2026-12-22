@@ -1,4 +1,4 @@
-import { canPlanOn, presetPlanForToday, todayStart } from '../src/domain/planning';
+import { canPlanOn, presetPlanForToday, presetPlansFrom, todayStart } from '../src/domain/planning';
 
 describe('which days can be planned', () => {
   const today = '2026-10-10';
@@ -46,5 +46,29 @@ describe('a preset planned for today, or the program', () => {
 
   it('otherwise an empty workout', () => {
     expect(todayStart(null, false)).toEqual({ kind: 'empty' });
+  });
+});
+
+describe('presets that would hold a new program back', () => {
+  const today = '2026-12-14';
+  const plans = [
+    { id: 'past', scheduled_for: '2026-12-13', template_id: 't0', title: 'Legs' },
+    { id: 'today', scheduled_for: today, template_id: 't1', title: 'Push day' },
+    { id: 'note', scheduled_for: '2026-12-15', template_id: null, title: 'Cardio' },
+    { id: 'later', scheduled_for: '2026-12-20', template_id: 't2', title: 'Pull day' },
+  ];
+
+  it('are the presets planned from today on', () => {
+    expect(presetPlansFrom(plans, today).map((p) => p.id)).toEqual(['today', 'later']);
+  });
+
+  it('leave out past days and plans with no preset, which never load ahead of a program', () => {
+    expect(presetPlansFrom(plans, '2026-12-21')).toEqual([]);
+    expect(presetPlansFrom([plans[2]], today)).toEqual([]);
+  });
+
+  it('once taken off, a due program session is what Start loads', () => {
+    const left = plans.filter((p) => !presetPlansFrom(plans, today).includes(p));
+    expect(todayStart(presetPlanForToday(left, today, false), true)).toEqual({ kind: 'program' });
   });
 });
