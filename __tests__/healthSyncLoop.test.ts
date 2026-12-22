@@ -15,7 +15,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   },
 }));
 jest.mock('react-native', () => ({ AppState: { addEventListener: () => ({ remove() {} }) } }));
-jest.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({}) }));
+jest.mock('@tanstack/react-query', () => ({ ...jest.requireActual('@tanstack/react-query'), useQueryClient: () => ({}) }));
 jest.mock('@/providers/AuthProvider', () => ({ useAuth: () => ({ userId: 'u1' }) }));
 jest.mock('@/lib/queryClient', () => ({ qk: { weighIns: ['weigh-ins'], profile: ['profile'] } }));
 jest.mock('@/data/subscription', () => ({ useAccess: () => ({ subscriptionsOn: false, pro: false }) }));
@@ -56,7 +56,9 @@ const mockHealth = {
 jest.mock('@/lib/health', () => mockHealth);
 
 /* eslint-disable @typescript-eslint/no-require-imports -- after the mocks above */
-const { syncHealth, syncHealthAfterChange } = require('@/data/healthSync') as typeof import('@/data/healthSync');
+const { sessionChangeWatcher, syncHealth, syncHealthAfterChange } =
+  require('@/data/healthSync') as typeof import('@/data/healthSync');
+const { QueryClient } = require('@tanstack/react-query') as typeof import('@tanstack/react-query');
 const settingsLib = require('@/lib/healthSettings') as typeof import('@/lib/healthSettings');
 const { changeHealthSetting, DEFAULT_HEALTH_SETTINGS } = require('@/domain/healthSync') as typeof import('@/domain/healthSync');
 /* eslint-enable @typescript-eslint/no-require-imports */
@@ -308,4 +310,51 @@ it('runs a fresh pass after one already under way, which read the lists too earl
   expect(syncHealth('u1')).toBe(first);
   expect((await first).wrote).toBe(0);
   expect((await second).wrote).toBe(1);
+});
+
+describe('which cache changes start a pass', () => {
+  function watch() {
+    const client = new QueryClient();
+    client.setQueryData(['workouts'], [{ id: 'w1' }]);
+    const changed = sessionChangeWatcher(client.getQueryCache());
+    const fired: string[] = [];
+    client.getQueryCache().subscribe((event) => {
+      if (changed(event)) fired.push(JSON.stringify(event.query.queryKey));
+    });
+    return { client, fired };
+  }
+
+  it('a workout or activity list that changed', () => {
+    const { client, fired } = watch();
+    client.setQueryData(['workouts'], [{ id: 'w1' }, { id: 'w2' }]);
+    client.setQueryData(['activities'], [{ id: 'a1' }]);
+    client.setQueryData(['activities'], [{ id: 'a1' }, { id: 'a2' }]);
+    expect(fired).toEqual(['["workouts"]', '["activities"]']);
+  });
+
+  it('not a first load, such as the adaptive check-in reading its month of activities', async () => {
+    const { client, fired } = watch();
+    await client.fetchQuery({ queryKey: ['activities', 'between', '2026-11-22', '2026-12-20'], queryFn: async () => [{ id: 'a1' }] });
+    expect(fired).toEqual([]);
+  });
+
+  it('not a refetch that brought back the same rows', async () => {
+    const { client, fired } = watch();
+    const rows = () => [{ id: 'a1', calories: 300 }];
+    const key = ['activities', 'between', '2026-11-22', '2026-12-20'];
+    await client.fetchQuery({ queryKey: key, queryFn: async () => rows() });
+    await client.fetchQuery({ queryKey: key, queryFn: async () => rows(), staleTime: 0 });
+    await client.fetchQuery({ queryKey: ['workouts'], queryFn: async () => [{ id: 'w1' }], staleTime: 0 });
+    expect(fired).toEqual([]);
+    // An activity logged in the month is a change.
+    await client.fetchQuery({ queryKey: key, queryFn: async () => [...rows(), { id: 'a2', calories: 100 }], staleTime: 0 });
+    expect(fired).toEqual([JSON.stringify(key)]);
+  });
+
+  it('nothing outside workouts and activities', () => {
+    const { client, fired } = watch();
+    client.setQueryData(['weigh-ins'], [1]);
+    client.setQueryData(['weigh-ins'], [1, 2]);
+    expect(fired).toEqual([]);
+  });
 });

@@ -9,7 +9,7 @@
  * with what this phone wrote. Any failure leaves things for the next pass:
  * the ledger only records what the health store accepted.
  */
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryCache, type QueryCacheNotifyEvent } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 
@@ -243,6 +243,31 @@ export function syncHealthAfterChange(userId: string, opts: HealthSyncOptions): 
 }
 
 /**
+ * Watches the query cache for a change to workouts or activities: data
+ * under 'workouts' or 'activities' that isn't what that query held before.
+ * A first load (a screen opening, such as the adaptive check-in reading a
+ * month of activities) and a refetch that brought back the same rows (React
+ * Query keeps the same object then) aren't changes, so they start no pass.
+ */
+export function sessionChangeWatcher(cache: QueryCache): (event: QueryCacheNotifyEvent) => boolean {
+  const watched = (key: readonly unknown[]) => key[0] === 'workouts' || key[0] === 'activities';
+  const seen = new Map<string, unknown>();
+  for (const q of cache.getAll()) if (watched(q.queryKey)) seen.set(q.queryHash, q.state.data);
+  return (event) => {
+    const { queryHash, queryKey, state } = event.query;
+    if (!watched(queryKey)) return false;
+    if (event.type === 'removed') {
+      seen.delete(queryHash);
+      return false;
+    }
+    if (event.type !== 'added' && event.type !== 'updated') return false;
+    const before = seen.get(queryHash);
+    seen.set(queryHash, state.data);
+    return event.type === 'updated' && event.action.type === 'success' && before !== undefined && before !== state.data;
+  };
+}
+
+/**
  * Keeps Health up to date while the app is open and a switch is on: at
  * launch, when the app comes back, and a moment after workouts or runs
  * change (their lists refresh after every save, edit and delete).
@@ -293,10 +318,9 @@ export function useHealthSync(): void {
     const appState = AppState.addEventListener('change', (s) => {
       if (s === 'active' && Date.now() - lastRun.current >= MIN_GAP_MS) run();
     });
+    const changed = sessionChangeWatcher(client.getQueryCache());
     const cache = client.getQueryCache().subscribe((event) => {
-      if (event.type !== 'updated' || event.action.type !== 'success') return;
-      const head = event.query.queryKey[0];
-      if (head === 'workouts' || head === 'activities') soon();
+      if (changed(event)) soon();
     });
     return () => {
       alive = false;
