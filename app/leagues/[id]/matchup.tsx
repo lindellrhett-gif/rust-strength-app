@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components';
 import { useOnScreen, useRefetchOnReturn } from '@/components/leagues/draft/onScreen';
 import { oneParam, useMinuteClock } from '@/components/leagues/leagueScreen';
-import { LeagueSkeleton, LoadProblem } from '@/components/leagues/LoadState';
+import { LeagueRefused, LeagueSkeleton, LoadProblem } from '@/components/leagues/LoadState';
 import { CheerList } from '@/components/leagues/matchup/CheerList';
 import { cheersLeftText, CheerSheet } from '@/components/leagues/matchup/CheerSheet';
 import { matchupNote } from '@/components/leagues/matchup/explain';
@@ -18,6 +18,7 @@ import { MatchupCard } from '@/components/leagues/MatchupCard';
 import { SectionHeader } from '@/components/SettingRow';
 import { leagueError, useLeague, useLeagueAction, useLeagueWeek } from '@/data/leagues';
 import { useProfile } from '@/data/profile';
+import { refused } from '@/domain/leagues/refusal';
 import { matchupSides, memberById, myMatchup, teamName, weekTitle } from '@/domain/leagues/standings';
 import type { League, LeagueWeek, Matchup, TeamWeek } from '@/domain/leagues/types';
 import { runUnitFor } from '@/domain/running/units';
@@ -47,6 +48,9 @@ export default function MatchupScreen() {
   // Points move while people train, so coming back to it asks again.
   useRefetchOnReturn(useOnScreen(), () => void refresh());
 
+  // Out of the league, or it's gone. If only the week was refused, there's still the league to go back to.
+  const out = refused(league.error);
+
   const matchup =
     league.data && week != null
       ? home
@@ -63,7 +67,13 @@ export default function MatchupScreen() {
           <RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.primary} />
         }
       >
-        {league.data && week != null ? (
+        {out || refused(scores.error) ? (
+          <LeagueRefused
+            title="Couldn't open this matchup"
+            error={out ? league.error : scores.error}
+            leagueId={out ? undefined : id}
+          />
+        ) : league.data && week != null ? (
           matchup ? (
             <MatchupView
               league={league.data}

@@ -28,18 +28,22 @@ import { PoolView } from '@/components/leagues/draft/PoolView';
 import { QueueView } from '@/components/leagues/draft/QueueView';
 import { TurnBar } from '@/components/leagues/draft/TurnBar';
 import { useDraftQueue } from '@/components/leagues/draft/useDraftQueue';
-import { saying } from '@/components/leagues/leagueScreen';
-import { LeagueSkeleton, LoadProblem } from '@/components/leagues/LoadState';
+import { saying, useMinuteClock } from '@/components/leagues/leagueScreen';
+import { LeagueRefused, LeagueSkeleton, LoadProblem } from '@/components/leagues/LoadState';
 import { ViewTabs } from '@/components/leagues/ViewTabs';
 import { leagueError, useDraftAction, useLeagueDraft, useLeaguePool } from '@/data/leagues';
 import { itemSubtitle } from '@/domain/leagues/draft';
+import { refused } from '@/domain/leagues/refusal';
+import { asOfText } from '@/domain/leagues/status';
 import type { LeagueDraft, PoolItem, RosterItem } from '@/domain/leagues/types';
-import { formatTime } from '@/lib/dates';
 import { useIsOnline } from '@/lib/network';
+import { isFromLastTime } from '@/lib/queryClient';
 import { colors } from '@/theme/colors';
 import { spacing, text } from '@/theme/typography';
 
 type RoomView = 'pool' | 'queue' | 'board';
+/** Why what's shown may be out of date. */
+type Trouble = 'offline' | 'failed';
 
 const KEEP_AWAKE_TAG = 'league-draft';
 /** Text this much bigger than usual leaves no room to keep the pick strip above the list. */
@@ -54,19 +58,24 @@ export default function DraftScreen() {
   const refresh = () => void query.refetch({ cancelRefetch: false });
   useRefetchOnReturn(onScreen, refresh);
   const online = useIsOnline();
-  const draft = query.data;
+  // Removed from the league, or it was deleted: the draft saved here has nothing left to press.
+  const out = refused(query.error);
+  const draft = out ? undefined : query.data;
+  const trouble = !online ? 'offline' : query.isError ? 'failed' : null;
 
   const toLeague = () => router.dismissTo({ pathname: '/leagues/[id]', params: { id } });
   return (
     <SafeAreaView style={styles.safe} edges={['left', 'right', 'bottom']}>
-      {draft?.status === 'drafting' ? (
+      {draft?.status === 'drafting' && !isFromLastTime(query.dataUpdatedAt) ? (
         <Room
           draft={draft}
           fetchedAt={query.dataUpdatedAt}
           onScreen={onScreen}
-          trouble={!online ? 'offline' : query.isError ? 'failed' : null}
+          trouble={trouble}
           refresh={refresh}
         />
+      ) : draft?.status === 'drafting' ? (
+        <LastSeen draft={draft} fetchedAt={query.dataUpdatedAt} trouble={trouble} refresh={refresh} />
       ) : (
         <>
           {/* The commissioner's menu would stay in the header after the last pick. */}
@@ -87,6 +96,8 @@ export default function DraftScreen() {
                   </Text>
                   <Button label="Back to the league" variant="secondary" onPress={toLeague} />
                 </>
+              ) : out ? (
+                <LeagueRefused title="Couldn't open the draft" error={query.error} />
               ) : query.isError || query.fetchStatus === 'paused' ? (
                 <LoadProblem
                   title="Couldn't open the draft"
@@ -105,6 +116,54 @@ export default function DraftScreen() {
   );
 }
 
+/** Says that what's on screen is from earlier, and when. */
+function OutOfDate({ trouble, fetchedAt, refresh }: { trouble: Trouble; fetchedAt: number; refresh: () => void }) {
+  const from = asOfText(fetchedAt, new Date(useMinuteClock()));
+  return (
+    <Notice
+      icon="cloud-offline-outline"
+      words={
+        trouble === 'offline'
+          ? `You're offline. This is the draft as of ${from}. Picking needs a connection.`
+          : `Couldn't refresh. This is the draft as of ${from}.`
+      }
+      action={trouble === 'failed' ? 'Try again' : undefined}
+      onAction={refresh}
+    />
+  );
+}
+
+/**
+ * The draft as it was the last time the app was open, until the server has
+ * answered. It may be days old, so it shows only the picks already made, and
+ * leaves out whose turn it was and everything there is to press.
+ */
+function LastSeen({
+  draft,
+  fetchedAt,
+  trouble,
+  refresh,
+}: {
+  draft: LeagueDraft;
+  fetchedAt: number;
+  trouble: Trouble | null;
+  refresh: () => void;
+}) {
+  const picksMade = useMemo(() => ({ ...draft, current_pick: null }), [draft]);
+  return (
+    <ScrollView style={styles.fill} contentContainerStyle={styles.board}>
+      <View style={styles.top}>
+        {trouble ? (
+          <OutOfDate trouble={trouble} fetchedAt={fetchedAt} refresh={refresh} />
+        ) : (
+          <Notice icon="information-circle-outline" words="Checking whose pick it is." />
+        )}
+      </View>
+      <BoardView draft={picksMade} />
+    </ScrollView>
+  );
+}
+
 function Room({
   draft,
   fetchedAt,
@@ -115,8 +174,7 @@ function Room({
   draft: LeagueDraft;
   fetchedAt: number;
   onScreen: boolean;
-  /** What's shown may be out of date, and why. */
-  trouble: 'offline' | 'failed' | null;
+  trouble: Trouble | null;
   refresh: () => void;
 }) {
   const { fontScale } = useWindowDimensions();
@@ -207,7 +265,9 @@ function Room({
       saying(paused ? "The draft didn't pause" : "The draft didn't resume"),
     );
   const pickForThem = () => {
-    if (!onClock) return;
+    // This pick and no other: if they make it while the question is up, the server leaves their next one alone.
+    const at = draft.current_pick;
+    if (!onClock || at == null) return;
     Alert.alert(
       `Pick for ${onClock.team_name}?`,
       "The server drafts for them now, from their queue first. This can't be undone.",
@@ -216,7 +276,10 @@ function Room({
         {
           text: 'Pick for them',
           onPress: () =>
-            control.mutate({ type: 'pick-for', memberId: onClock.member_id }, saying("That pick didn't go through")),
+            control.mutate(
+              { type: 'pick-for', memberId: onClock.member_id, pick: at },
+              saying("That pick didn't go through"),
+            ),
         },
       ],
       { cancelable: true },
@@ -287,18 +350,7 @@ function Room({
           onResume={() => setPaused(false)}
           onNudge={nudge}
         />
-        {trouble ? (
-          <Notice
-            icon="cloud-offline-outline"
-            words={
-              trouble === 'offline'
-                ? `You're offline. This is the draft as of ${formatTime(fetchedAt)}. Picking needs a connection.`
-                : `Couldn't refresh. This is the draft as of ${formatTime(fetchedAt)}.`
-            }
-            action={trouble === 'failed' ? 'Try again' : undefined}
-            onAction={refresh}
-          />
-        ) : null}
+        {trouble ? <OutOfDate trouble={trouble} fetchedAt={fetchedAt} refresh={refresh} /> : null}
         {autoPick ? (
           <Notice
             icon="information-circle-outline"

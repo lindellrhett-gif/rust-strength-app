@@ -2,16 +2,20 @@ import { readFileSync } from 'node:fs';
 
 import { ACTIVITY_KINDS } from '@/domain/activities';
 import {
+  clockStopsOvernight,
   clockText,
   deadlineMsLeft,
   draftBoard,
   draftPollMs,
   itemIcon,
   itemSubtitle,
+  laterDraft,
   pickOwner,
   pickRound,
   picksUntilMe,
   searchPool,
+  serverTime,
+  waitText,
 } from '@/domain/leagues/draft';
 import type { DraftTeam, LeagueDraft, PoolItem } from '@/domain/leagues/types';
 
@@ -154,6 +158,38 @@ describe('picksUntilMe', () => {
   it('still counts while the draft is paused', () => {
     expect(picksUntilMe(draft({ my_member_id: 'm2', paused: true, deadline: null }))).toBe(1);
   });
+
+  it('reads as how many picks, not minutes', () => {
+    expect(waitText(5)).toBe('5 picks until yours');
+    expect(waitText(2)).toBe('2 picks until yours');
+    expect(waitText(1)).toBe("You're next");
+    expect(waitText(null)).toBe('You have all your picks');
+  });
+});
+
+describe('laterDraft', () => {
+  const at = (server_now: string, current_pick = 1) => draft({ server_now, current_pick });
+
+  it('keeps the newer one, whichever arrived last', () => {
+    const before = at('2027-01-01T00:00:01.250000+00:00', 1);
+    const after = at('2027-01-01T00:00:01.900000+00:00', 2);
+    expect(laterDraft(before, after)).toBe(after);
+    expect(laterDraft(after, before)).toBe(after);
+  });
+
+  it('takes the answer to what you just did when neither is newer, or nothing is shown', () => {
+    const shown = at('2027-01-01T00:00:01Z', 1);
+    const answer = at('2027-01-01T00:00:01Z', 2);
+    expect(laterDraft(shown, answer)).toBe(answer);
+    expect(laterDraft(undefined, answer)).toBe(answer);
+  });
+});
+
+describe('clockStopsOvernight', () => {
+  it('is the 8-hour clock and not the 60-second one', () => {
+    expect(clockStopsOvernight(28_800)).toBe(true);
+    expect(clockStopsOvernight(60)).toBe(false);
+  });
 });
 
 describe('clockText', () => {
@@ -174,6 +210,18 @@ describe('clockText', () => {
     expect(clockText(0)).toBe('Time is up');
     expect(clockText(-5000)).toBe('Time is up');
     expect(clockText(NaN)).toBe('Time is up');
+  });
+});
+
+describe('serverTime', () => {
+  it('is the server’s clock plus the time since it answered, however wrong the phone’s is', () => {
+    const serverNow = '2027-01-01T12:00:00Z';
+    for (const off of [0, -9 * HOUR, 3 * HOUR]) {
+      const fetchedAt = Date.parse(serverNow) + off;
+      expect(serverTime(serverNow, fetchedAt, fetchedAt + 5 * MINUTE)).toBe(Date.parse(serverNow) + 5 * MINUTE);
+      // A minute tick from just before the answer came in.
+      expect(serverTime(serverNow, fetchedAt, fetchedAt - 500)).toBe(Date.parse(serverNow));
+    }
   });
 });
 

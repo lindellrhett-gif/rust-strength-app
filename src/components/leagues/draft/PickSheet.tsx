@@ -1,8 +1,9 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { BottomSheet } from './BottomSheet';
-import { DraftClock } from './DraftClock';
+import { DraftClock, PickBy } from './DraftClock';
 import { Button } from '@/components/Button';
+import { clockStopsOvernight } from '@/domain/leagues/draft';
 import type { LeagueDraft, RosterItem } from '@/domain/leagues/types';
 import { colors } from '@/theme/colors';
 import { spacing, text } from '@/theme/typography';
@@ -74,7 +75,15 @@ export function PickSheet({
       ) : (
         <Text style={text.bodyMuted}>{"Nobody else in this league can have it while it's on your team."}</Text>
       )}
-      {!stop && draft.deadline ? (
+      {stop || !draft.deadline ? null : clockStopsOvernight(draft.pick_seconds) ? (
+        <PickBy
+          deadline={draft.deadline}
+          serverNow={draft.server_now}
+          fetchedAt={fetchedAt}
+          mine
+          style={text.heading}
+        />
+      ) : (
         <View style={styles.clock}>
           <Text style={text.bodyMuted}>Time left</Text>
           <DraftClock
@@ -84,7 +93,7 @@ export function PickSheet({
             style={text.heading}
           />
         </View>
-      ) : null}
+      )}
     </BottomSheet>
   );
 }

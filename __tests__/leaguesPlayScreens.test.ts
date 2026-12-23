@@ -1,8 +1,9 @@
 /**
  * The draft room, the lineup and the matchup, rendered in the states that
- * matter: your turn arriving, a pick that someone beat you to, offline, the
- * draft ending under you, a lineup that can't be saved yet or is locked, and
- * a matchup against somebody, nobody or the league average.
+ * matter: your turn arriving, a pick that someone beat you to, offline, a
+ * draft kept from days ago, the draft ending or the league going under you, a
+ * lineup that can't be saved yet, locks while it's open or is locked, and a
+ * matchup against somebody, nobody or the league average.
  */
 import { createElement } from 'react';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
@@ -18,6 +19,7 @@ import type {
   LeagueWeek,
   PoolItem,
 } from '@/domain/leagues/types';
+import { formatTime } from '@/lib/dates';
 
 type Buttons = { text: string; onPress?: () => void }[];
 type Settle = { onSuccess?: () => void; onError?: (e: unknown) => void };
@@ -41,8 +43,15 @@ let mockHeader: { headerRight?: () => unknown } = {};
 let mockDraft: ReturnType<typeof mockAnswer>;
 let mockPool: PoolItem[] = [];
 let mockLeague: League;
+let mockLeagueError: unknown = null;
 let mockWeek: LeagueWeek | undefined;
+let mockWeekError: unknown = null;
 let mockLineup: LeagueLineup;
+let mockLineupError: unknown = null;
+let mockSaving = false;
+/** When the app was opened: anything fetched before then came off the phone. */
+let mockLaunchedAt = 0;
+let mockLogbook = false;
 const mockDraftAct = jest.fn();
 const mockDraftActAsync = jest.fn();
 const mockRefetch = jest.fn(async () => undefined);
@@ -50,7 +59,10 @@ const mockLeagueAct = jest.fn();
 const mockSave = jest.fn();
 const mockPollFocus = jest.fn();
 
-function mockAnswer<T>(data: T, over: { isError?: boolean; error?: unknown; fetchStatus?: string } = {}) {
+function mockAnswer<T>(
+  data: T,
+  over: { isError?: boolean; error?: unknown; fetchStatus?: string; dataUpdatedAt?: number } = {},
+) {
   return {
     data,
     dataUpdatedAt: NOW,
@@ -143,19 +155,22 @@ jest.mock('@/data/leagues', () => ({
     mutateAsync: mockDraftActAsync,
     reset: jest.fn(),
   }),
-  useLeague: () => mockAnswer(mockLeague),
+  useLeague: () => mockAnswer(mockLeague, { error: mockLeagueError, isError: !!mockLeagueError }),
   useLeagueAction: () => ({ isError: false, isPending: false, mutate: mockLeagueAct, reset: jest.fn() }),
   useLeagueDraft: (_id: string, focused: boolean) => {
     mockPollFocus(focused);
     return mockDraft;
   },
-  useLeagueLineup: () => mockAnswer(mockLineup),
+  useLeagueLineup: () => mockAnswer(mockLineup, { error: mockLineupError, isError: !!mockLineupError }),
   useLeaguePool: () => mockAnswer(mockPool),
-  useLeagueWeek: (_id: string, week: number | null) => mockAnswer(week == null ? undefined : mockWeek),
-  useSaveLineup: () => ({ isPending: false, mutate: mockSave }),
+  useLeagueWeek: (_id: string, week: number | null) =>
+    mockAnswer(week == null ? undefined : mockWeek, { error: mockWeekError, isError: !!mockWeekError }),
+  useSaveLineup: () => ({ isPending: mockSaving, mutate: mockSave }),
 }));
 jest.mock('@/data/profile', () => ({ useProfile: () => ({ data: { unit: 'kg' } }) }));
+jest.mock('@/lib/logbookMode', () => ({ useLogbookMode: () => mockLogbook }));
 jest.mock('@/lib/network', () => ({ useIsOnline: () => mockOnline }));
+jest.mock('@/lib/queryClient', () => ({ isFromLastTime: (at: number) => at < mockLaunchedAt }));
 
 /* eslint-disable @typescript-eslint/no-require-imports -- after the mocks above */
 const DraftScreen = (require('../app/leagues/[id]/draft') as typeof import('../app/leagues/[id]/draft')).default;
@@ -166,6 +181,8 @@ const MatchupScreen = (require('../app/leagues/[id]/matchup') as typeof import('
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const NOW = new Date('2027-01-06T12:00:00Z').getTime();
+const REMOVED = { code: 'P0001', message: "You're not in this league anymore." };
+const clock = (at: string | number | Date) => formatTime(at);
 
 let open: ReactTestRenderer | null = null;
 
@@ -392,6 +409,12 @@ beforeEach(() => {
   mockGuard = { on: false, tried: () => undefined };
   mockHeader = {};
   mockOnline = true;
+  mockSaving = false;
+  mockLogbook = false;
+  mockLaunchedAt = 0;
+  mockLeagueError = null;
+  mockWeekError = null;
+  mockLineupError = null;
   mockDraft = mockAnswer(draft());
   mockPool = pool;
   mockLeague = league();
@@ -411,9 +434,29 @@ describe('the draft room', () => {
     const text = words(tree);
     expect(text).toContain('Squat Goals is picking');
     expect(text).toContain('Round 1, pick 2 of 6');
-    expect(text).toContain('3h 30m');
+    expect(text).toContain(`They have until ${clock('2027-01-06T15:30:00Z')} today`);
     expect(text).toContain('The clock stops from 11\u00a0PM to 7\u00a0AM, their time.');
     expect(has(tree, 'Draft Barbell Row')).toBe(false);
+  });
+
+  test('the slow clock is a time and not a countdown, which would run through a night that doesn’t count', () => {
+    // On the clock at 9 PM: two hours before the night, and six after it.
+    const from = new Date(2027, 0, 6, 21, 0);
+    const until = new Date(2027, 0, 7, 13, 0);
+    mockDraft = mockAnswer(
+      draft({ ...myTurn, server_now: from.toISOString(), deadline: until.toISOString() }),
+    );
+    const tree = render(DraftScreen);
+    expect(words(tree)).toContain(`Your pick | Pick by ${clock(until)} tomorrow`);
+    expect(words(tree)).not.toMatch(/\dh/);
+    press(tree, 'Draft Barbell Row');
+    const inSheet = tree.root.findAll((n) => (n.type as unknown) === 'Modal')[0];
+    expect(textOf(inSheet)).toContain(`Pick by ${clock(until)} tomorrow`);
+    // The server has picked by then, so it's asked once.
+    for (let hour = 0; hour < 16; hour += 1) act(() => jest.advanceTimersByTime(3_600_000));
+    act(() => jest.advanceTimersByTime(60_000));
+    expect(mockRefetch).toHaveBeenCalledTimes(1);
+    expect(words(tree)).toContain('Time is up');
   });
 
   test('the clock counts down by itself, from the server’s time and not the phone’s', () => {
@@ -531,7 +574,19 @@ describe('the draft room', () => {
     // Asked again before it picks for someone.
     expect(mockDraftAct).not.toHaveBeenCalled();
     act(() => lastAlert().buttons.at(-1)!.onPress!());
-    expect(mockDraftAct).toHaveBeenCalledWith({ type: 'pick-for', memberId: 'ana' }, expect.anything());
+    expect(mockDraftAct).toHaveBeenCalledWith({ type: 'pick-for', memberId: 'ana', pick: 2 }, expect.anything());
+  });
+
+  test('picking for someone names the pick the question was about, even once they’ve made it', () => {
+    mockDraft = mockAnswer(draft({ is_commissioner: true }));
+    const tree = render(DraftScreen);
+    act(() => (mockHeader.headerRight!() as { props: { onPress: () => void } }).props.onPress());
+    act(() => lastAlert().buttons[1].onPress!());
+    // They pick while the question is up, and the next one is theirs too.
+    mockDraft = mockAnswer(draft({ is_commissioner: true, current_pick: 3 }));
+    again(tree, DraftScreen);
+    act(() => lastAlert().buttons.at(-1)!.onPress!());
+    expect(mockDraftAct).toHaveBeenCalledWith({ type: 'pick-for', memberId: 'ana', pick: 2 }, expect.anything());
   });
 
   test('a paused draft says so, and only the commissioner can resume it', () => {
@@ -561,6 +616,46 @@ describe('the draft room', () => {
     const text = words(render(DraftScreen));
     expect(text).toContain("You're offline. This is the draft as of");
     expect(text).toContain('Squat Goals is picking');
+  });
+
+  test('offline since yesterday says the day too', () => {
+    mockOnline = false;
+    const seen = new Date(2027, 0, 5, 15, 12).getTime();
+    mockDraft = mockAnswer(draft(), { dataUpdatedAt: seen });
+    expect(words(render(DraftScreen))).toContain(`This is the draft as of ${clock(seen)} yesterday.`);
+  });
+
+  test('a draft kept from the last time the app was open offers nothing to press until the server answers', () => {
+    mockLaunchedAt = NOW;
+    mockDraft = mockAnswer(draft({ ...myTurn, is_commissioner: true }), { dataUpdatedAt: NOW - 3 * 86_400_000 });
+    const tree = render(DraftScreen);
+    expect(words(tree)).toContain('Checking whose pick it is.');
+    expect(words(tree)).not.toContain('Your pick');
+    expect(words(tree)).not.toContain('On the clock');
+    // The picks made by then still stand.
+    expect(words(tree)).toContain('Bench Press');
+    expect(has(tree, /^Draft /)).toBe(false);
+    expect(mockHeader.headerRight).toBeUndefined();
+
+    mockDraft = mockAnswer(draft(myTurn));
+    again(tree, DraftScreen);
+    expect(words(tree)).toContain('Your pick');
+    expect(has(tree, 'Draft Barbell Row')).toBe(true);
+    // It was already yours, so there's no turn to announce.
+    expect(mockVibrate).not.toHaveBeenCalled();
+  });
+
+  test('removed from the league, or it was deleted: says so, and leads out', () => {
+    const tree = render(DraftScreen);
+    expect(words(tree)).toContain('Squat Goals is picking');
+    mockDraft = mockAnswer(draft(), { isError: true, error: REMOVED });
+    again(tree, DraftScreen);
+    expect(words(tree)).toContain("You're not in this league anymore.");
+    expect(words(tree)).not.toContain('is picking');
+    expect(has(tree, 'Try again')).toBe(false);
+    expect(mockHeader.headerRight).toBeUndefined();
+    press(tree, 'Back to Friends');
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/(tabs)/friends');
   });
 
   test('the end: your team, and the first lineup in place of the draft', () => {
@@ -633,6 +728,49 @@ describe('the lineup', () => {
     expect(control(tree, 'Run').props.accessibilityState).toEqual({ checked: true, disabled: false });
   });
 
+  test('a goal left alone still saves once your usual has moved, at the level it was set at', () => {
+    // Set when the usual was 40 sets. A workout that arrived late has taken it to 60, so 40 is under this week's least.
+    mockLineup = lineup({
+      source: 'set',
+      goals: [
+        { kind: 'workouts', target: 4, level: 'steady', usual: 4 },
+        { kind: 'sets', target: 44, level: 'push', usual: 40 },
+        { kind: 'muscles', target: 6, level: 'steady', usual: 6 },
+        { kind: 'rest', target: 1, level: 'steady', usual: 1 },
+      ],
+      options: lineup().options.map((o) =>
+        o.kind === 'sets' ? option('sets', { usual: 60, min: 54, max: 90, steady: 60, push: 66, stretch: 75 }) : o,
+      ),
+    });
+    const tree = render(LineupScreen);
+    expect(words(tree)).toContain('Push · up to 23 points');
+    expect(words(tree)).not.toContain('too low');
+    press(tree, 'Run');
+    expect(words(tree)).toContain('Most you can score: 113');
+    expect(save(tree).props).toMatchObject({ label: 'Save lineup', disabled: false });
+    // The sheet agrees with the card, until the target is moved: then it's this week's limits.
+    press(tree, /^Goal 2: Working sets/);
+    expect(words(tree)).toContain('Your usual: 40 sets a week');
+    expect(control(tree, 'Target').props.accessibilityValue.text).toBe('Do 44 working sets. Push · up to 23 points');
+    press(tree, 'More');
+    expect(control(tree, 'Target').props.accessibilityValue.text).toBe('Do 54 working sets. Steady · up to 20 points');
+    expect(words(tree)).toContain('Your usual: 60 sets a week');
+  });
+
+  test('a starter that has left your team isn’t counted or sent', () => {
+    mockLineup = lineup({ source: 'set', starters: ['ex:gone', 'ex:bench', 'ex:row'] });
+    const tree = render(LineupScreen);
+    expect(words(tree)).toContain('You can choose 1 more starter.');
+    // The server still has it, so there's something to save.
+    expect(save(tree).props).toMatchObject({ label: 'Keep this lineup', disabled: false });
+    press(tree, 'Run');
+    // Swapped away on another phone while this was being changed.
+    mockLineup = lineup({ source: 'set', starters: ['ex:bench', 'act:run'], roster: lineup().roster.slice(0, 1) });
+    again(tree, LineupScreen);
+    act(() => save(tree).props.onPress());
+    expect(mockSave.mock.calls[0][0].starters).toEqual(['ex:bench']);
+  });
+
   test('missing goals: Save is off and says why', () => {
     mockLineup = lineup({ goals: lineup().goals.slice(0, 3) });
     const tree = render(LineupScreen);
@@ -666,6 +804,82 @@ describe('the lineup', () => {
     expect(mockGuard.on).toBe(true);
   });
 
+  test('back while it’s saving waits for the answer, and never says the changes are lost', () => {
+    const tree = render(LineupScreen);
+    press(tree, 'Run');
+    act(() => save(tree).props.onPress());
+    mockSaving = true;
+    again(tree, LineupScreen);
+    expect(mockGuard.on).toBe(true);
+    act(() => mockGuard.tried({ data: { action: 'pop' } }));
+    expect(mockAlert).not.toHaveBeenCalled();
+    expect(mockDispatch).not.toHaveBeenCalled();
+    act(() => (mockSave.mock.calls[0][1] as Settle).onSuccess!());
+    expect(mockGuard.on).toBe(false);
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+
+  test('left open past the lock: it locks on time by the server’s clock, says so and asks the server', () => {
+    // The phone is five hours behind the server, and the lock is 90 seconds off.
+    mockLineup = lineup({ server_now: '2027-01-06T17:00:00Z', locks_at: '2027-01-06T17:01:30Z' });
+    const tree = render(LineupScreen);
+    press(tree, 'Run');
+    act(() => jest.advanceTimersByTime(89_000));
+    expect(save(tree).props.label).toBe('Save lineup');
+    expect(mockRefetch).not.toHaveBeenCalled();
+
+    act(() => jest.advanceTimersByTime(1000));
+    expect(words(tree)).toContain("This lineup has locked, and your last changes weren't saved.");
+    expect(has(tree, /^Goal 1/)).toBe(false);
+    expect(has(tree, 'Save lineup')).toBe(false);
+    // Nothing left to lose by going back.
+    expect(mockGuard.on).toBe(false);
+    // The lineup and the league, once.
+    expect(mockRefetch).toHaveBeenCalledTimes(2);
+
+    mockLineup = lineup({ locked: true, server_now: '2027-01-06T17:01:31Z', locks_at: '2027-01-06T17:01:30Z' });
+    again(tree, LineupScreen);
+    expect(words(tree)).toContain('41.3 | points so far');
+    expect(words(tree)).toContain('has locked');
+    expect(mockRefetch).toHaveBeenCalledTimes(2);
+  });
+
+  test('locked: next week’s can be set, up to the last week', () => {
+    mockLineup = lineup({ locked: true, source: 'set' });
+    const tree = render(LineupScreen);
+    press(tree, "Set next week's lineup");
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/leagues/[id]/lineup', params: { id: 'l1', week: '2' } });
+    act(() => tree.unmount());
+
+    mockLeague = league({ current_week: 7 });
+    mockLineup = lineup({ week: 7, locked: true, source: 'set' });
+    expect(has(render(LineupScreen), "Set next week's lineup")).toBe(false);
+    act(() => open?.unmount());
+
+    // One from weeks ago isn't followed by one that can be set.
+    mockLeague = league({ current_week: 3 });
+    mockLineup = lineup({ week: 1, locked: true, source: 'set' });
+    expect(has(render(LineupScreen), "Set next week's lineup")).toBe(false);
+  });
+
+  test('refused: out of the league leads out, and a week that can’t be set yet leads back to it', () => {
+    mockLeagueError = REMOVED;
+    mockLogbook = true;
+    const tree = render(LineupScreen);
+    expect(words(tree)).toContain("You're not in this league anymore.");
+    expect(has(tree, /^Goal 1/)).toBe(false);
+    // The Friends tab is hidden, so not there.
+    press(tree, 'Back to Profile');
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/(tabs)/profile');
+
+    mockLeagueError = null;
+    mockLineupError = { code: 'P0001', message: 'You can set that lineup once the week before it starts.' };
+    again(tree, LineupScreen);
+    expect(words(tree)).toContain('You can set that lineup once the week before it starts.');
+    press(tree, 'Back to the league');
+    expect(mockRouter.dismissTo).toHaveBeenLastCalledWith({ pathname: '/leagues/[id]', params: { id: 'l1' } });
+  });
+
   test('locked: how it’s going, and nothing to change', () => {
     mockLineup = lineup({ locked: true, source: 'set' });
     const tree = render(LineupScreen);
@@ -675,7 +889,11 @@ describe('the lineup', () => {
     expect(text).toContain('3 of 4 days');
     expect(text).toContain('2.5 of 5 km');
     expect(has(tree, /^Goal 1/)).toBe(false);
-    expect(tree.root.findAll((n) => (n.type as unknown) === 'Button')).toHaveLength(0);
+    // It was locked when it opened, so there's no news about that.
+    expect(text).not.toContain('has locked');
+    expect(tree.root.findAll((n) => (n.type as unknown) === 'Button').map((n) => n.props.label)).toEqual([
+      "Set next week's lineup",
+    ]);
   });
 
   test('a week off says so', () => {
@@ -724,6 +942,15 @@ describe('the matchup', () => {
     mockLeague = league({ members: [member('me', 'Bar None'), member('ana', 'Squat Goals', { username: null, user_id: null })] });
     again(tree, MatchupScreen);
     expect(has(tree, /^Send Squat Goals a cheer/)).toBe(false);
+  });
+
+  test('out of the league: says so in place of what was saved, and leads out', () => {
+    mockLeagueError = REMOVED;
+    const tree = render(MatchupScreen);
+    expect(words(tree)).toContain("You're not in this league anymore.");
+    expect(words(tree)).not.toContain("You're ahead by");
+    press(tree, 'Back to Friends');
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/(tabs)/friends');
   });
 
   test('against the league average', () => {

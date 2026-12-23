@@ -15,10 +15,11 @@ import { Card } from '@/components/Card';
 import { SectionHeader } from '@/components/SettingRow';
 import { useLeagueLineup, useLeagueWeek } from '@/data/leagues';
 import { cheerText } from '@/domain/leagues/cheers';
+import { serverTime } from '@/domain/leagues/draft';
 import { weekAwards } from '@/domain/leagues/recap';
 import { isPlayoff, matchupsIn, myMatchup, teamName, weekTitle } from '@/domain/leagues/standings';
-import { lockText, startText } from '@/domain/leagues/status';
-import type { League } from '@/domain/leagues/types';
+import { lockText, nextLineupWeek, startText } from '@/domain/leagues/status';
+import type { League, LeagueLineup } from '@/domain/leagues/types';
 import { formatTime } from '@/lib/dates';
 import { colors } from '@/theme/colors';
 import { spacing, text } from '@/theme/typography';
@@ -89,7 +90,7 @@ function ThisWeek({ league, nowMs }: { league: League; nowMs: number }) {
         ) : null}
       </View>
 
-      <LineupCard league={league} week={week} now={now} off={off} />
+      <LineupCard league={league} week={week} nowMs={nowMs} off={off} />
 
       {others.length > 0 ? (
         <View style={styles.section}>
@@ -125,9 +126,22 @@ function settlesLine(title: string, finalAt: string): string {
   return `${title} can still change until ${day} at ${formatTime(at)}, while late workouts come in.`;
 }
 
-function LineupCard({ league, week, now, off }: { league: League; week: number; now: Date; off: boolean }) {
+/** Where a lineup came from, when it wasn't you who set it. */
+const NOT_YOURS_YET: Record<LeagueLineup['source'], string | null> = {
+  set: null,
+  carried: "This is last week's, carried over. Change anything you like.",
+  auto: 'We picked this one from your history. Change anything you like.',
+};
+
+function LineupCard({ league, week, nowMs, off }: { league: League; week: number; nowMs: number; off: boolean }) {
   const router = useRouter();
   const lineup = useLeagueLineup(league.id, off ? null : week);
+  const open = (which: number) =>
+    router.push({ pathname: '/leagues/[id]/lineup', params: { id: league.id, week: which } });
+  const next = nextLineupWeek(league, week);
+  const setNext = next ? (
+    <Button label="Set next week's lineup" variant="secondary" onPress={() => open(next)} />
+  ) : null;
   if (off) {
     return (
       <Card>
@@ -136,22 +150,25 @@ function LineupCard({ league, week, now, off }: { league: League; week: number; 
           No points and no result for you this week. Your opponent plays the league average.
         </Text>
         {league.week_off.can_undo ? <Text style={text.caption}>Changed your mind? Undo it under Teams.</Text> : null}
+        {setNext}
       </Card>
     );
   }
   const data = lineup.data;
-  const locked = data ? data.locked : false;
-  const unseen = data != null && !locked && data.source === 'auto';
+  const now = data ? new Date(serverTime(data.server_now, lineup.dataUpdatedAt, nowMs)) : new Date(nowMs);
+  const locked = data ? data.locked || now >= new Date(data.locks_at) : false;
+  const unseen = data && !locked ? NOT_YOURS_YET[data.source] : null;
   return (
     <Card style={unseen ? styles.waiting : null}>
       <Text style={text.heading}>{unseen ? 'Check your lineup' : 'Your lineup'}</Text>
-      {unseen ? <Text style={text.body}>We picked this one from your history. Change anything you like.</Text> : null}
+      {unseen ? <Text style={text.body}>{unseen}</Text> : null}
       {data ? <Text style={text.bodyMuted}>{locked ? 'Locked for this week' : lockText(data.locks_at, now)}</Text> : null}
       <Button
         label={locked ? 'See your lineup' : 'Set your lineup'}
         variant={unseen || !data ? 'primary' : 'secondary'}
-        onPress={() => router.push({ pathname: '/leagues/[id]/lineup', params: { id: league.id, week } })}
+        onPress={() => open(week)}
       />
+      {locked ? setNext : null}
     </Card>
   );
 }

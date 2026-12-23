@@ -1332,7 +1332,7 @@ export type Database = {
       rpc_league_set_queue: { Args: { p_league_id: string; p_items: string[] }; Returns: Json };
       rpc_league_set_autopilot: { Args: { p_league_id: string; p_on: boolean }; Returns: Json };
       rpc_league_pause_draft: { Args: { p_league_id: string; p_paused: boolean }; Returns: Json };
-      rpc_league_force_pick: { Args: { p_league_id: string; p_member_id: string }; Returns: Json };
+      rpc_league_force_pick: { Args: { p_league_id: string; p_member_id: string; p_pick: number }; Returns: Json };
       rpc_save_league_lineup: {
         Args: { p_league_id: string; p_week: number; p_goals: Json; p_starters: string[] };
         Returns: Json;

@@ -18,7 +18,7 @@ LEAGUES.md.
    the migration ran: turn it on, then run
 
    ```sql
-   select cron.schedule('leagues-tick', '*/5 * * * *', 'select private.leagues_tick()');
+   select cron.schedule('leagues-tick', '*/5 * * * *', 'call private.leagues_tick()');
    ```
 
 2. **Set up the demo league** (below), at least a week before you submit.

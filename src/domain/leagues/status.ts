@@ -1,12 +1,12 @@
 /**
  * One line on where a league stands, for the Friends tab and the Leagues
- * list, and what the lock and start dates say.
+ * list, and what the lock, pick and start times say.
  */
 import { formatTime, toLocalDateString } from '@/lib/dates';
 
 import { daysBetween } from '../stats';
 import { isPlayoff, matchKindTitle, pointsText, roundPoints } from './standings';
-import { LEAGUE_MIN_TEAMS, type LeagueListItem, type MyLeagues } from './types';
+import { LEAGUE_MIN_TEAMS, type League, type LeagueListItem, type MyLeagues } from './types';
 
 export interface LeagueLine {
   text: string;
@@ -74,6 +74,44 @@ export function lockText(locksAt: string, now: Date): string {
   const days = daysBetween(toLocalDateString(now), toLocalDateString(shown));
   const day = days <= 0 ? 'today' : days < 7 ? dayName(shown) : dayAndDate(shown);
   return `Locks ${day} at ${formatTime(shown)}`;
+}
+
+/**
+ * The week whose lineup can be set once `week`'s can't change any more, or
+ * null. The server takes this week's and the next one's, and no further ahead.
+ */
+export function nextLineupWeek(
+  league: Pick<League, 'status' | 'current_week' | 'total_weeks'>,
+  week: number,
+): number | null {
+  return league.status === 'active' && week === league.current_week && week < league.total_weeks ? week + 1 : null;
+}
+
+const NEAR_DAYS: Record<number, string> = { [-1]: 'yesterday', 0: 'today', 1: 'tomorrow' };
+
+/** "2:00 PM today", "2:00 PM tomorrow", "2:00 PM Thursday", "2:00 PM on December 20". */
+function timeAndDay(at: Date, now: Date): string {
+  const days = daysBetween(toLocalDateString(now), toLocalDateString(at));
+  const day =
+    NEAR_DAYS[days] ??
+    (Math.abs(days) < 7 ? dayName(at) : `on ${at.toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}`);
+  return `${formatTime(at)} ${day}`;
+}
+
+/**
+ * The slow pick clock, as the time it runs out: "Pick by 2:00 PM tomorrow". It
+ * stops overnight, so a countdown would say 14 hours when there are 6 to use.
+ */
+export function pickByText(deadline: string, now: Date, mine: boolean): string {
+  const at = new Date(deadline);
+  if (at.getTime() <= now.getTime()) return 'Time is up';
+  return `${mine ? 'Pick by' : 'They have until'} ${timeAndDay(at, now)}`;
+}
+
+/** When something on screen is from: only the time for today, and the day too for anything older. */
+export function asOfText(fetchedAt: number, now: Date): string {
+  const at = new Date(fetchedAt);
+  return toLocalDateString(at) === toLocalDateString(now) ? formatTime(at) : timeAndDay(at, now);
 }
 
 /** "Week 1 starts Monday, January 4". Week 1 always starts on a Monday. */

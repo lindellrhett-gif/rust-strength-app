@@ -10,9 +10,11 @@ import { DraftingView } from '@/components/leagues/hub/DraftingView';
 import { FinishedView } from '@/components/leagues/hub/FinishedView';
 import { FormingView } from '@/components/leagues/hub/FormingView';
 import { SeasonView } from '@/components/leagues/hub/SeasonView';
-import { refused, useMinuteClock, useRefetchOnFocus } from '@/components/leagues/leagueScreen';
-import { LeagueSkeleton, LoadProblem } from '@/components/leagues/LoadState';
-import { leagueError, useLeague } from '@/data/leagues';
+import { useOnScreen } from '@/components/leagues/draft/onScreen';
+import { useLeaveWhenGone, useMinuteClock, useRefetchOnFocus } from '@/components/leagues/leagueScreen';
+import { NoLeague } from '@/components/leagues/LoadState';
+import { useLeague } from '@/data/leagues';
+import { refused } from '@/domain/leagues/refusal';
 import type { League } from '@/domain/leagues/types';
 import { usePullToRefresh } from '@/lib/pullRefresh';
 import { qk } from '@/lib/queryClient';
@@ -24,7 +26,8 @@ export default function LeagueHub() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const client = useQueryClient();
-  const league = useLeague(id);
+  const onScreen = useOnScreen();
+  const league = useLeague(id, onScreen);
   const nowMs = useMinuteClock();
   useRefetchOnFocus(qk.league(id));
   // Whatever part of it is on screen: the league, its week, the lineup or the draft.
@@ -34,6 +37,8 @@ export default function LeagueHub() {
   const refetchLeague = useCallback(() => void refetch(), [refetch]);
   // Removed by whoever runs it, or left on another phone: what's saved here isn't theirs to see any more.
   const data = refused(league.error) ? undefined : league.data;
+  // Left or deleted from the settings, and already back here when the server answered.
+  useLeaveWhenGone(league.data, onScreen);
 
   return (
     <SafeAreaView style={styles.safe} edges={['left', 'right', 'bottom']}>
@@ -62,15 +67,8 @@ export default function LeagueHub() {
       >
         {data ? (
           <HubBody league={data} nowMs={nowMs} onDraftOver={refetchLeague} />
-        ) : league.isLoading ? (
-          <LeagueSkeleton />
         ) : (
-          <LoadProblem
-            title="Couldn't open this league"
-            message={leagueError(league.error)}
-            retrying={league.isFetching}
-            onRetry={refetchLeague}
-          />
+          <NoLeague league={league} />
         )}
       </ScrollView>
     </SafeAreaView>

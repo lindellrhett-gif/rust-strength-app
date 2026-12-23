@@ -7,13 +7,13 @@ import { MemberRow } from '../MemberRow';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { useLeagueDraft } from '@/data/leagues';
-import { clockText, deadlineMsLeft, picksUntilMe } from '@/domain/leagues/draft';
+import { clockStopsOvernight, picksUntilMe, serverTime, waitText } from '@/domain/leagues/draft';
+import { refused } from '@/domain/leagues/refusal';
+import { pickByText } from '@/domain/leagues/status';
 import type { League, LeagueDraft } from '@/domain/leagues/types';
+import { isFromLastTime } from '@/lib/queryClient';
 import { colors } from '@/theme/colors';
 import { text } from '@/theme/typography';
-
-/** With the slow clock a minute here or there says nothing, and the draft room counts the fast one. */
-const SHOW_CLOCK_FROM_SECONDS = 3600;
 
 function turn(draft: LeagueDraft): { title: string; mine: boolean } {
   if (draft.paused) return { title: 'The draft is paused', mine: false };
@@ -24,15 +24,18 @@ function turn(draft: LeagueDraft): { title: string; mine: boolean } {
     : { title: `${upNow.team_name} is picking`, mine: false };
 }
 
-function detail(draft: LeagueDraft, fetchedAt: number, nowMs: number): string | null {
+/** When the slow clock runs out. The draft room counts the fast one down. */
+function clockLine(draft: LeagueDraft, fetchedAt: number, nowMs: number): string | null {
+  if (!draft.deadline || !clockStopsOvernight(draft.pick_seconds)) return null;
+  const now = new Date(serverTime(draft.server_now, fetchedAt, nowMs));
+  return pickByText(draft.deadline, now, draft.on_clock === draft.my_member_id);
+}
+
+function placeLine(draft: LeagueDraft): string | null {
   if (draft.current_pick == null) return null;
-  const parts = [`Pick ${draft.current_pick} of ${draft.total_picks}`];
   const wait = picksUntilMe(draft);
-  if (wait != null && wait > 0) parts.push(`you pick in ${wait}`);
-  if (!draft.paused && draft.pick_seconds >= SHOW_CLOCK_FROM_SECONDS && draft.deadline) {
-    parts.push(`${clockText(deadlineMsLeft(draft.deadline, draft.server_now, fetchedAt, nowMs))} on the clock`);
-  }
-  return parts.join(' · ');
+  const place = `Pick ${draft.current_pick} of ${draft.total_picks}`;
+  return wait === 0 ? place : `${place} · ${waitText(wait)}`;
 }
 
 /** While the draft runs: whose turn it is and the way into the draft room. */
@@ -43,18 +46,21 @@ export function DraftingView({
 }: {
   league: League;
   nowMs: number;
-  /** The last pick has been made, so the league has moved on to its season. */
+  /** The last pick has been made, or you're out of the league: either way, it isn't drafting for you any more. */
   onDraftOver: () => void;
 }) {
   const router = useRouter();
   const draft = useLeagueDraft(league.id, useOnScreen());
-  const over = draft.data != null && draft.data.status !== 'drafting';
+  const over = refused(draft.error) || (draft.data != null && draft.data.status !== 'drafting');
   useEffect(() => {
     if (over) onDraftOver();
   }, [over, onDraftOver]);
 
-  const now = draft.data && !over ? turn(draft.data) : null;
-  const more = draft.data && !over ? detail(draft.data, draft.dataUpdatedAt, nowMs) : null;
+  // Whose pick it was when the app was last open says nothing about now.
+  const live = draft.data && !over && !isFromLastTime(draft.dataUpdatedAt) ? draft.data : null;
+  const now = live && turn(live);
+  const by = live && clockLine(live, draft.dataUpdatedAt, nowMs);
+  const place = live && placeLine(live);
 
   return (
     <>
@@ -62,7 +68,8 @@ export function DraftingView({
         <Text style={text.title} accessibilityLiveRegion="polite">
           {now?.title ?? 'The draft is under way'}
         </Text>
-        {more ? <Text style={text.bodyMuted}>{more}</Text> : null}
+        {by ? <Text style={styles.by}>{by}</Text> : null}
+        {place ? <Text style={text.bodyMuted}>{place}</Text> : null}
         <Button label="Go to the draft room" size="lg" onPress={() => router.push(`/leagues/${league.id}/draft`)} />
       </Card>
 
@@ -81,4 +88,5 @@ export function DraftingView({
 
 const styles = StyleSheet.create({
   mine: { borderColor: colors.warning },
+  by: { ...text.body, fontWeight: '700' },
 });

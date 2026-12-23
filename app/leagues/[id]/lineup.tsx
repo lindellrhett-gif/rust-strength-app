@@ -7,19 +7,20 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components';
 import { Notice } from '@/components/leagues/draft/Notice';
 import { useOnScreen, useRefetchOnReturn } from '@/components/leagues/draft/onScreen';
-import { oneParam, useMinuteClock } from '@/components/leagues/leagueScreen';
+import { oneParam, useServerTime, useTimeUp } from '@/components/leagues/leagueScreen';
 import { GoalSheet } from '@/components/leagues/lineup/GoalSheet';
 import { GoalSlot } from '@/components/leagues/lineup/GoalSlot';
 import { LockedLineup } from '@/components/leagues/lineup/LockedLineup';
 import { StarterPicker } from '@/components/leagues/lineup/StarterPicker';
-import { LeagueSkeleton, LoadProblem } from '@/components/leagues/LoadState';
+import { LeagueRefused, LeagueSkeleton, LoadProblem } from '@/components/leagues/LoadState';
 import { weekDates } from '@/components/leagues/matchup/weekDates';
 import { SectionHeader } from '@/components/SettingRow';
 import { leagueError, useLeague, useLeagueLineup, useLeagueWeek, useSaveLineup } from '@/data/leagues';
 import { useProfile } from '@/data/profile';
-import { levelOf, lineupMax, lineupProblem } from '@/domain/leagues/goals';
+import { goalLevel, lineupMax, lineupProblem } from '@/domain/leagues/goals';
+import { refused } from '@/domain/leagues/refusal';
 import { pointsText, weekTitle } from '@/domain/leagues/standings';
-import { lockText } from '@/domain/leagues/status';
+import { lockText, nextLineupWeek } from '@/domain/leagues/status';
 import {
   LINEUP_GOALS,
   LINEUP_STARTERS,
@@ -45,15 +46,32 @@ export default function LineupScreen() {
   const lineup = useLeagueLineup(id, week);
   const onScreen = useOnScreen();
   // It can lock, or a workout can count, while the app is away.
-  useRefetchOnReturn(onScreen, () => void lineup.refetch({ cancelRefetch: false }));
+  useRefetchOnReturn(onScreen, () => {
+    void lineup.refetch({ cancelRefetch: false });
+    void league.refetch({ cancelRefetch: false });
+  });
 
+  const out = refused(league.error);
+  if (out || refused(lineup.error)) {
+    return (
+      <SafeAreaView style={styles.safe} edges={['left', 'right', 'bottom']}>
+        <ScrollView contentContainerStyle={styles.content}>
+          <LeagueRefused
+            title="Couldn't open this lineup"
+            error={out ? league.error : lineup.error}
+            leagueId={out ? undefined : id}
+          />
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
   if (lineup.data) {
     return (
       <Lineup
         key={lineup.data.week}
         lineup={lineup.data}
         fetchedAt={lineup.dataUpdatedAt}
-        league={league.data}
+        league={league.data ?? undefined}
         refresh={() => Promise.all([lineup.refetch(), league.refetch()])}
       />
     );
@@ -83,6 +101,11 @@ interface Edit {
   starters: DraftItem[];
 }
 
+/** Without the ones no longer on the team: they can't be seen in the list, or saved. */
+function onTeam(starters: DraftItem[], lineup: LeagueLineup): DraftItem[] {
+  return starters.filter((item) => lineup.roster.some((r) => r.item === item));
+}
+
 /** The lineup as the server has it, with its empty places. */
 function savedEdit(lineup: LeagueLineup): Edit {
   return {
@@ -90,7 +113,7 @@ function savedEdit(lineup: LeagueLineup): Edit {
       const goal = lineup.goals[i];
       return goal ? { kind: goal.kind, target: goal.target } : null;
     }),
-    starters: lineup.starters,
+    starters: onTeam(lineup.starters, lineup),
   };
 }
 
@@ -120,23 +143,30 @@ function Lineup({
   const online = useIsOnline();
   const unit = runUnitFor(useProfile().data?.unit ?? 'lb');
   const save = useSaveLineup(lineup.league_id, lineup.week);
-  const editable = !lineup.locked && !lineup.week_off;
-  const scores = useLeagueWeek(lineup.league_id, lineup.locked && !lineup.week_off ? lineup.week : null);
-  const pull = usePullToRefresh(refresh, () => (lineup.locked ? scores.refetch() : Promise.resolve()));
-  // The server's time, whatever the phone's clock says.
-  const now = Math.max(useMinuteClock(), fetchedAt) - fetchedAt + new Date(lineup.server_now).getTime();
+  const now = useServerTime(lineup.server_now, fetchedAt, lineup.locks_at);
+  // It can lock while it's open. The server is asked then, and this stands until it answers.
+  const locked = lineup.locked || now >= new Date(lineup.locks_at).getTime();
+  useTimeUp(locked && !lineup.locked, lineup.locks_at, () => void refresh());
+  const editable = !locked && !lineup.week_off;
+  const scores = useLeagueWeek(lineup.league_id, locked && !lineup.week_off ? lineup.week : null);
+  const pull = usePullToRefresh(refresh, () => (locked ? scores.refetch() : Promise.resolve()));
 
   const [edit, setEdit] = useState<Edit | null>(null);
   const [slot, setSlot] = useState(0);
   const [choosing, setChoosing] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [done, setDone] = useState(false);
+  const [openedInTime] = useState(editable);
 
   const saved = savedEdit(lineup);
-  const shown = edit ?? saved;
-  const dirty = editable && !done && edit != null && fingerprint(edit) !== fingerprint(saved);
+  // The team can change under a lineup that's being edited: a swap from another phone.
+  const shown = edit ? { ...edit, starters: onTeam(edit.starters, lineup) } : saved;
+  const changed = !done && fingerprint(shown) !== fingerprint(saved);
+  const dirty = editable && changed;
 
-  usePreventRemove(dirty, ({ data }) =>
+  usePreventRemove(dirty || (save.isPending && !done), ({ data }) => {
+    // The save is on its way, so nothing is lost: it closes the screen when it lands, and says so if it doesn't.
+    if (save.isPending) return;
     Alert.alert(
       'Leave without saving?',
       "Your changes to this lineup won't be kept.",
@@ -145,8 +175,8 @@ function Lineup({
         { text: 'Leave', style: 'destructive', onPress: () => navigation.dispatch(data.action) },
       ],
       { cancelable: true },
-    ),
-  );
+    );
+  });
   // After the render that lets the screen go, or the guard above would still stop it.
   useEffect(() => {
     if (!done) return;
@@ -155,11 +185,8 @@ function Lineup({
   }, [done, router, lineup.league_id]);
 
   const goals = shown.goals.filter((g) => g != null);
-  const withLevel = (goal: LineupGoal) => ({
-    ...goal,
-    level: levelOf(goal.kind, goal.target, lineup.options.find((o) => o.kind === goal.kind)?.usual ?? 0),
-  });
-  const problem = lineupProblem(goals, lineup.options);
+  const withLevel = (goal: LineupGoal) => ({ ...goal, level: goalLevel(goal, lineup.options, lineup.goals) });
+  const problem = lineupProblem(goals, lineup.options, lineup.goals);
   const most = lineupMax(goals.map(withLevel), shown.starters.length);
 
   const openSlot = (index: number) => {
@@ -186,6 +213,7 @@ function Lineup({
   const title = league ? weekTitle(league, lineup.week) : `Week ${lineup.week}`;
   const source = !editable || dirty ? null : SOURCE_LINE[lineup.source];
   const mine = scores.data?.teams.find((t) => t.member_id === league?.my_member_id);
+  const next = league && !editable ? nextLineupWeek(league, lineup.week) : null;
 
   let body: ReactNode;
   if (lineup.week_off) {
@@ -199,7 +227,7 @@ function Lineup({
         </Text>
       </View>
     );
-  } else if (lineup.locked) {
+  } else if (locked) {
     body = <LockedLineup lineup={lineup} score={mine} final={scores.data?.final ?? false} unit={unit} />;
   } else {
     body = (
@@ -235,7 +263,8 @@ function Lineup({
     );
   }
 
-  const unchanged = !dirty && lineup.source === 'set';
+  // Not while the server still has a starter that has left the team: saving takes it out.
+  const unchanged = !dirty && lineup.source === 'set' && saved.starters.length === lineup.starters.length;
   const more = LINEUP_STARTERS - shown.starters.length;
   return (
     <SafeAreaView style={styles.safe} edges={['left', 'right', 'bottom']}>
@@ -251,10 +280,20 @@ function Lineup({
             {weekDates(lineup.start, lineup.end)}
           </Text>
           {lineup.week_off ? null : (
-            <Text style={text.bodyMuted}>{lineup.locked ? 'Locked' : lockText(lineup.locks_at, new Date(now))}</Text>
+            <Text style={text.bodyMuted}>{locked ? 'Locked' : lockText(lineup.locks_at, new Date(now))}</Text>
           )}
           {source ? <Text style={text.bodyMuted}>{source}</Text> : null}
         </View>
+        {openedInTime && locked && !save.isPending ? (
+          <Notice
+            icon="information-circle-outline"
+            words={
+              changed
+                ? "This lineup has locked, and your last changes weren't saved."
+                : 'This lineup has locked, so it stays as it is.'
+            }
+          />
+        ) : null}
         {online ? null : (
           <Notice
             icon="cloud-offline-outline"
@@ -262,6 +301,18 @@ function Lineup({
           />
         )}
         {body}
+        {next ? (
+          <Button
+            label="Set next week's lineup"
+            variant="secondary"
+            onPress={() =>
+              router.push({
+                pathname: '/leagues/[id]/lineup',
+                params: { id: lineup.league_id, week: String(next) },
+              })
+            }
+          />
+        ) : null}
       </ScrollView>
 
       {editable ? (
@@ -290,6 +341,7 @@ function Lineup({
         choosing={choosing}
         others={shown.goals.flatMap((g, i) => (g && i !== slot ? [g.kind] : []))}
         options={lineup.options}
+        saved={lineup.goals}
         unit={unit}
         onChoosing={setChoosing}
         onChange={(goal) => setEdit({ ...shown, goals: shown.goals.map((g, i) => (i === slot ? goal : g)) })}

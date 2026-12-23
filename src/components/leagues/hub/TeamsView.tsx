@@ -53,7 +53,7 @@ export function TeamsView({ league }: { league: League }) {
 
       <WeekOff league={league} />
 
-      <Card title={`Teams · ${league.members.filter((m) => m.status === 'active').length}`}>
+      <Card title={`Other teams · ${others.length}`}>
         <View>
           {others.map((m) => {
             const friend = m.user_id != null && friends.has(m.user_id) ? m.user_id : null;

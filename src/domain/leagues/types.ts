@@ -283,6 +283,7 @@ export interface LeagueLineup {
   week_off: boolean;
   /** 'set' by you, 'carried' over from last week, or 'auto' from your history. */
   source: 'set' | 'carried' | 'auto';
+  /** With the level and usual each was set against, which stay while the goal does. */
   goals: (LineupGoal & { level: GoalLevel; usual: number })[];
   starters: DraftItem[];
   options: GoalOption[];

@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Card, Field } from '@/components';
 import { keyboardAware } from '@/components/keyboard';
 import { ConsentCheck } from '@/components/leagues/ConsentCheck';
-import { goBackOrFriends, oneParam, openLeague, saying } from '@/components/leagues/leagueScreen';
+import { oneParam, saying, useLeagueNav } from '@/components/leagues/leagueScreen';
 import { LeagueSkeleton, LoadProblem } from '@/components/leagues/LoadState';
 import { ReportMember } from '@/components/leagues/ReportMember';
 import { seasonLine } from '@/components/leagues/seasonChoices';
@@ -131,6 +131,7 @@ function Page({ children }: { children: React.ReactNode }) {
 
 function JoinForm({ preview, source }: { preview: LeaguePreview; source: { leagueId?: string; code?: string } }) {
   const router = useRouter();
+  const { goBack, openLeague } = useLeagueNav();
   const profile = useProfile();
   const join = useJoinLeague();
   // Null until it's been typed in, so the suggestion can arrive with the profile.
@@ -150,7 +151,7 @@ function JoinForm({ preview, source }: { preview: LeaguePreview; source: { leagu
     if (!agreed || teamProblem) return;
     join.mutate(
       { ...source, teamName: teamName.trim() },
-      { onSuccess: (id) => openLeague(router, id), ...saying('Couldn’t join') },
+      { onSuccess: openLeague, ...saying('Couldn’t join') },
     );
   };
 
@@ -178,18 +179,18 @@ function JoinForm({ preview, source }: { preview: LeaguePreview; source: { leagu
         ) : null}
       </SettingGroup>
       {reporting && runBy ? (
-        <ReportMember leagueId={preview.id} who={runBy} onDone={() => setReporting(false)} />
+        <ReportMember who={runBy} onBlocked={goBack} onDone={() => setReporting(false)} />
       ) : null}
 
       {preview.already_in ? (
         <View style={styles.form}>
           <Text style={text.body}>You&apos;re already in this league.</Text>
-          <Button label="Open the league" size="lg" onPress={() => openLeague(router, preview.id)} />
+          <Button label="Open the league" size="lg" onPress={() => openLeague(preview.id)} />
         </View>
       ) : preview.full ? (
         <View style={styles.form}>
           <Text style={text.body}>{`This league is full: ${LEAGUE_MAX_TEAMS} teams have joined.`}</Text>
-          <Button label="Back" variant="secondary" onPress={() => goBackOrFriends(router)} />
+          <Button label="Back" variant="secondary" onPress={goBack} />
         </View>
       ) : (
         <View style={styles.form}>
@@ -204,7 +205,7 @@ function JoinForm({ preview, source }: { preview: LeaguePreview; source: { leagu
           />
           <ConsentCheck checked={agreed} onToggle={() => setAgreed((on) => !on)} />
           <Button label="Join league" size="lg" onPress={submit} disabled={!agreed} loading={join.isPending} />
-          <Button label="Not now" variant="ghost" onPress={() => goBackOrFriends(router)} />
+          <Button label="Not now" variant="ghost" onPress={goBack} />
         </View>
       )}
     </>

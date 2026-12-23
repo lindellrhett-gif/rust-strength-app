@@ -194,8 +194,34 @@ export function stepTarget(
   return Math.min(option.max, Math.max(option.min, Math.round(next * step)));
 }
 
-/** Why these goals can't be saved, or null when they can. */
-export function lineupProblem(goals: LineupGoal[], options: GoalOption[]): string | null {
+/** A goal in the lineup the server holds, with the usual it was set against. */
+export type SavedGoal = LineupGoal & { level: GoalLevel; usual: number };
+
+/**
+ * The saved goal this one still is, if it hasn't been changed. The server
+ * keeps such a goal exactly as it was, level and usual too, even when a
+ * workout that arrived late has moved the usual and the limits since.
+ */
+export function keptGoal(goal: LineupGoal, saved: readonly SavedGoal[]): SavedGoal | undefined {
+  return saved.find((g) => g.kind === goal.kind && g.target === goal.target);
+}
+
+/** How hard a goal in the lineup is: as it was saved while it's unchanged, and against today's usual once it has moved. */
+export function goalLevel(goal: LineupGoal, options: GoalOption[], saved: readonly SavedGoal[]): GoalLevel {
+  const usual = options.find((o) => o.kind === goal.kind)?.usual ?? 0;
+  return keptGoal(goal, saved)?.level ?? levelOf(goal.kind, goal.target, usual);
+}
+
+/**
+ * Why these goals can't be saved, or null when they can. `saved` is the lineup
+ * as the server has it: a goal still the same as there isn't held to this
+ * week's limits, so changing only a starter always saves.
+ */
+export function lineupProblem(
+  goals: LineupGoal[],
+  options: GoalOption[],
+  saved: readonly SavedGoal[] = [],
+): string | null {
   if (goals.length !== LINEUP_GOALS) return `Pick ${LINEUP_GOALS} goals`;
   if (new Set(goals.map((g) => g.kind)).size !== goals.length) return `Pick ${LINEUP_GOALS} different goals`;
   for (const goal of goals) {
@@ -206,6 +232,7 @@ export function lineupProblem(goals: LineupGoal[], options: GoalOption[]): strin
         ? 'Share your daily steps to use a steps goal, or pick another'
         : `${title} can't be a goal this week, so pick another`;
     }
+    if (keptGoal(goal, saved)) continue;
     // Written so that a target that isn't a number fails too.
     if (!(goal.target >= option.min)) return `The target for ${title.toLowerCase()} is too low this week`;
     if (!(goal.target <= option.max)) return `The target for ${title.toLowerCase()} is too high this week`;

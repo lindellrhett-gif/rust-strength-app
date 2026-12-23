@@ -3,11 +3,13 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import {
   formatGoalAmount,
+  goalLevel,
   goalTargetLine,
-  levelOf,
+  keptGoal,
   levelTitle,
   maxGoalPoints,
   stepTarget,
+  type SavedGoal,
 } from '@/domain/leagues/goals';
 import type { GoalLevel, GoalOption } from '@/domain/leagues/types';
 import type { RunDistanceUnit } from '@/domain/running/units';
@@ -17,7 +19,7 @@ import { radius, spacing, text } from '@/theme/typography';
 const LEVELS: readonly GoalLevel[] = ['steady', 'push', 'stretch'];
 
 /** "Your usual: 3 days a week". Steps read as a day's average too, which is how people know them. */
-export function usualLine(option: GoalOption, unit: RunDistanceUnit): string {
+export function usualLine(option: Pick<GoalOption, 'kind' | 'usual'>, unit: RunDistanceUnit): string {
   return option.kind === 'steps'
     ? `Your usual week: ${goalTargetLine('steps', option.usual, unit)}`
     : `Your usual: ${formatGoalAmount(option.kind, option.usual, unit)} a week`;
@@ -27,15 +29,20 @@ export function usualLine(option: GoalOption, unit: RunDistanceUnit): string {
 export function TargetPicker({
   option,
   target,
+  saved,
   unit,
   onChange,
 }: {
   option: GoalOption;
   target: number;
+  /** The goals in the lineup as the server has it: a target left as it is there keeps its level and usual. */
+  saved: SavedGoal[];
   unit: RunDistanceUnit;
   onChange: (target: number) => void;
 }) {
-  const level = levelOf(option.kind, target, option.usual);
+  const { kind } = option;
+  const levelAt = (amount: number) => goalLevel({ kind, target: amount }, [option], saved);
+  const level = levelAt(target);
   // Resting more than usual isn't harder, so rest only has the one level.
   const levels = option.kind === 'rest' ? LEVELS.slice(0, 1) : LEVELS;
   // Whole days round, so a ready-made amount can land in the next level up. The one tapped still shows as chosen.
@@ -46,14 +53,14 @@ export function TargetPicker({
 
   return (
     <>
-      <Text style={text.body}>{usualLine(option, unit)}</Text>
+      <Text style={text.body}>{usualLine(keptGoal({ kind, target }, saved) ?? option, unit)}</Text>
 
       <View style={styles.levels} accessibilityRole="radiogroup" accessibilityLabel="How much">
         {levels.map((l) => {
           const preset = option[l];
           const on = l === chosen;
           const amount = preset == null ? 'More than this week allows' : goalTargetLine(option.kind, preset, unit);
-          const points = `up to ${maxGoalPoints(preset == null ? l : levelOf(option.kind, preset, option.usual))}`;
+          const points = `up to ${maxGoalPoints(preset == null ? l : levelAt(preset))}`;
           return (
             <Pressable
               key={l}

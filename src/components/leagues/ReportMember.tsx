@@ -16,7 +16,16 @@ export interface Person {
  * report at a time. Blocking is offered here too: someone in
  * the league who isn't a friend has no profile to block them from.
  */
-export function ReportMember({ leagueId, who, onDone }: { leagueId: string; who: Person; onDone: () => void }) {
+export function ReportMember({
+  who,
+  onBlocked,
+  onDone,
+}: {
+  who: Person;
+  /** When there's nothing left to stay for: an invite from someone you've blocked goes with them. */
+  onBlocked?: () => void;
+  onDone: () => void;
+}) {
   const client = useQueryClient();
   const report = useReportUser();
   const block = useBlockUser();
@@ -26,7 +35,11 @@ export function ReportMember({ leagueId, who, onDone }: { leagueId: string; who:
 
   const blockThem = () =>
     block.mutate(who.userId, {
-      onSuccess: () => void client.invalidateQueries({ queryKey: qk.league(leagueId) }),
+      onSuccess: () => {
+        // Their name goes from every league you share, and their invites from the list.
+        void client.invalidateQueries({ queryKey: qk.leagues });
+        onBlocked?.();
+      },
       onError: failed('Could not block'),
       onSettled: onDone,
     });

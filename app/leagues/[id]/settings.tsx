@@ -6,15 +6,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Card } from '@/components';
 import { ChoicePill } from '@/components/ChoicePill';
-import { LeagueSkeleton, LoadProblem } from '@/components/leagues/LoadState';
+import { useOnScreen } from '@/components/leagues/draft/onScreen';
+import { saying, useLeaveWhenGone } from '@/components/leagues/leagueScreen';
+import { NoLeague } from '@/components/leagues/LoadState';
 import { MemberRow } from '@/components/leagues/MemberRow';
-import { refused, saying } from '@/components/leagues/leagueScreen';
 import { ReportMember, type Person } from '@/components/leagues/ReportMember';
 import { CLOCK_CHOICES, ROUND_CHOICES, WEEK_CHOICES } from '@/components/leagues/seasonChoices';
 import { SettingGroup, SettingRow } from '@/components/SettingRow';
 import { useTextPrompt } from '@/components/TextPrompt';
-import { leagueError, useExitLeague, useLeague, useLeagueAction, type LeagueAction } from '@/data/leagues';
+import { useExitLeague, useLeague, useLeagueAction, type LeagueAction } from '@/data/leagues';
 import { leagueNameProblem, NAME_MAX, pickClockHelp, teamNameProblem } from '@/domain/leagues/names';
+import { refused } from '@/domain/leagues/refusal';
 import type { League, LeagueMember } from '@/domain/leagues/types';
 import { colors } from '@/theme/colors';
 import { spacing, text } from '@/theme/typography';
@@ -22,23 +24,18 @@ import { spacing, text } from '@/theme/typography';
 /** Names, how the season is set up, the people in it, and the ways out. */
 export default function LeagueSettingsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const league = useLeague(id);
+  const onScreen = useOnScreen();
+  const league = useLeague(id, onScreen);
   const data = refused(league.error) ? undefined : league.data;
+  useLeaveWhenGone(league.data, onScreen);
 
   return (
     <SafeAreaView style={styles.safe} edges={['left', 'right', 'bottom']}>
       <ScrollView contentContainerStyle={styles.content}>
         {data ? (
           <Settings league={data} />
-        ) : league.isLoading ? (
-          <LeagueSkeleton />
         ) : (
-          <LoadProblem
-            title="Couldn't open this league"
-            message={leagueError(league.error)}
-            retrying={league.isFetching}
-            onRetry={() => void league.refetch()}
-          />
+          <NoLeague league={league} />
         )}
       </ScrollView>
     </SafeAreaView>
@@ -56,6 +53,7 @@ function Settings({ league }: { league: League }) {
   const running = league.is_commissioner;
   const over = league.status === 'finished' || league.status === 'cancelled';
   const change = (next: LeagueAction) => action.mutate(next, saying('Couldn’t save that'));
+  const saving = action.isPending && action.variables.type === 'update' ? action.variables : null;
 
   const rename = (what: {
     title: string;
@@ -111,7 +109,13 @@ function Settings({ league }: { league: League }) {
         />
       </SettingGroup>
 
-      <SeasonSettings league={league} editable={running && forming} onChange={change} />
+      <SeasonSettings
+        league={league}
+        editable={running && forming}
+        saving={saving}
+        busy={action.isPending}
+        onChange={change}
+      />
 
       <People league={league} onReport={setReporting} onChange={change} />
 
@@ -141,7 +145,7 @@ function Settings({ league }: { league: League }) {
       <WaysOut league={league} />
 
       {prompt}
-      {reporting ? <ReportMember leagueId={league.id} who={reporting} onDone={() => setReporting(null)} /> : null}
+      {reporting ? <ReportMember who={reporting} onDone={() => setReporting(null)} /> : null}
     </>
   );
 }
@@ -150,30 +154,36 @@ function Settings({ league }: { league: League }) {
 function SeasonSettings({
   league,
   editable,
+  saving,
+  busy,
   onChange,
 }: {
   league: League;
   editable: boolean;
+  /** The change on its way to the server, shown as chosen until it answers. */
+  saving: Extract<LeagueAction, { type: 'update' }> | null;
+  busy: boolean;
   onChange: (action: LeagueAction) => void;
 }) {
+  const clock = saving?.pickSeconds ?? league.pick_seconds;
   const rows = [
     {
       label: 'Regular season',
-      value: league.season_weeks,
+      value: saving?.seasonWeeks ?? league.season_weeks,
       choices: WEEK_CHOICES,
       save: (seasonWeeks: number) => onChange({ type: 'update', seasonWeeks }),
     },
     {
       label: 'Exercises each',
-      value: league.draft_rounds,
+      value: saving?.draftRounds ?? league.draft_rounds,
       choices: ROUND_CHOICES,
       save: (draftRounds: number) => onChange({ type: 'update', draftRounds }),
     },
     {
       label: 'Draft clock',
-      value: league.pick_seconds,
+      value: clock,
       choices: CLOCK_CHOICES,
-      help: { title: 'Draft clock', body: pickClockHelp(league.pick_seconds) },
+      help: { title: 'Draft clock', body: pickClockHelp(clock) },
       save: (pickSeconds: number) => onChange({ type: 'update', pickSeconds }),
     },
   ];
@@ -196,6 +206,7 @@ function SeasonSettings({
                 onChange={(next) => {
                   if (Number(next) !== row.value) row.save(Number(next));
                 }}
+                disabled={busy}
               />
             ) : null}
           </SettingRow>
@@ -220,7 +231,8 @@ function People({
   const askRemove = (m: LeagueMember) =>
     Alert.alert(
       `Remove ${m.team_name}?`,
-      'They can join again with the code until the draft starts.',
+      // Taking someone out also changes the league's code, for everyone.
+      'They can’t come back with the old code. Anyone else you gave it to needs the new one.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -284,20 +296,14 @@ function People({
 
 /** Leaving, for anyone at any time, and deleting, for whoever runs a league that hasn't begun. */
 function WaysOut({ league }: { league: League }) {
-  const router = useRouter();
-  const exit = useExitLeague(league.id);
+  const exit = useExitLeague(league.id, (how, error) =>
+    saying(how === 'leave' ? 'Couldn’t leave' : 'Couldn’t delete the league').onError(error),
+  );
   const teams = league.members.filter((m) => m.status === 'active');
   const canDelete = league.is_commissioner && (league.status === 'forming' || league.status === 'drafting');
   // The only one in it: leaving and deleting are the same thing. A season that
   // is over can still be left, which is how its goals and scores are deleted.
   const canLeave = !(canDelete && teams.length <= 1);
-
-  const go = (how: 'leave' | 'delete') =>
-    exit.mutate(how, {
-      // Past the league's own screens in one step: they have nothing left to show.
-      onSuccess: () => router.dismissTo('/(tabs)/friends'),
-      ...saying(how === 'leave' ? 'Couldn’t leave' : 'Couldn’t delete the league'),
-    });
 
   const leaveMeans = () => {
     if (league.status === 'forming') return 'Your team is removed. You can join again until the draft starts.';
@@ -315,7 +321,7 @@ function WaysOut({ league }: { league: League }) {
       leaveMeans(),
       [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Leave', style: 'destructive', onPress: () => go('leave') },
+        { text: 'Leave', style: 'destructive', onPress: () => exit.mutate('leave') },
       ],
       { cancelable: true },
     );
@@ -325,7 +331,7 @@ function WaysOut({ league }: { league: League }) {
       'It goes away for everyone in it, with every team and pick. This can’t be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: () => go('delete') },
+        { text: 'Delete', style: 'destructive', onPress: () => exit.mutate('delete') },
       ],
       { cancelable: true },
     );

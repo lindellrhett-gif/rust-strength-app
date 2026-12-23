@@ -70,6 +70,26 @@ export function picksUntilMe(draft: LeagueDraft): number | null {
   return null;
 }
 
+/** How long until your turn, from picksUntilMe. */
+export function waitText(until: number | null): string {
+  if (until == null) return 'You have all your picks';
+  return until === 1 ? "You're next" : `${until} picks until yours`;
+}
+
+/**
+ * Which of two answers about a draft to show. A poll and a pick can be on
+ * their way at once and arrive in either order, and the older one would take
+ * the pick back off the screen.
+ */
+export function laterDraft(shown: LeagueDraft | undefined, answer: LeagueDraft): LeagueDraft {
+  return shown && Date.parse(shown.server_now) > Date.parse(answer.server_now) ? shown : answer;
+}
+
+/** The slow clock stops from 11 PM to 7 AM (see "The draft" in store/LEAGUES.md), from an hour a pick up. */
+export function clockStopsOvernight(pickSeconds: number): boolean {
+  return pickSeconds >= 3600;
+}
+
 /** "7h 12m", "12m", then "0:42" for the last minute, then "Time is up". */
 export function clockText(msLeft: number): string {
   if (!(msLeft > 0)) return 'Time is up';
@@ -80,10 +100,18 @@ export function clockText(msLeft: number): string {
 
 type Instant = string | number | Date;
 
+const ms = (t: Instant) => new Date(t).getTime();
+
 /**
- * Time left on the clock, never below zero. The phone's own clock can be
- * hours out, so it's only used to measure how long ago the server answered;
- * how long was left at that moment comes from the server's two times.
+ * What time it is for the server, in ms. The phone's own clock can be hours
+ * out, so it's only used to measure how long ago the server answered.
+ */
+export function serverTime(serverNow: Instant, fetchedAt: Instant, now: Instant): number {
+  return ms(serverNow) + Math.max(0, ms(now) - ms(fetchedAt));
+}
+
+/**
+ * Time left on the clock, never below zero, by the server's time.
  * Null without a deadline: the draft is paused or over.
  */
 export function deadlineMsLeft(deadline: Instant, serverNow: Instant, fetchedAt: Instant, now: Instant): number;
@@ -100,9 +128,7 @@ export function deadlineMsLeft(
   now: Instant,
 ): number | null {
   if (deadline == null) return null;
-  const ms = (t: Instant) => new Date(t).getTime();
-  const sinceAnswer = Math.max(0, ms(now) - ms(fetchedAt));
-  return Math.max(0, ms(deadline) - ms(serverNow) - sinceAnswer);
+  return Math.max(0, ms(deadline) - serverTime(serverNow, fetchedAt, now));
 }
 
 /** The nearest icon the app's icon font has. Kinds without one share the default. */

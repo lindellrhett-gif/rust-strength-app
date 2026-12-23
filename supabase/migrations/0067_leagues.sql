@@ -30,6 +30,9 @@
 --    lineups, picks and breakdowns at once. Their team stays in the schedule
 --    as "Former member" with its final points, so nobody else's season breaks.
 --
+-- 6. rpc_delete_my_account (0008) and rpc_admin_user_text are declared again
+--    here to cover leagues, and the export gets a section.
+--
 -- Additive, and safe to re-run. An app that doesn't know about leagues is not
 -- affected.
 
@@ -129,8 +132,11 @@ create table if not exists league_lineups (
   -- [{kind, target, usual, level}], with the usual and level as they were
   -- when it was saved: training during the week doesn't move the goalposts.
   goals     jsonb not null,
-  starters  text[] not null default '{}',
+  starters  text[] not null default '{}' check (coalesce(array_ndims(starters), 1) = 1),
   source    text not null check (source in ('set', 'carried', 'auto')),
+  -- Where the person was: the week's days, and when it locks, stay put even if
+  -- they change time zone during it.
+  time_zone text not null default 'UTC',
   saved_at  timestamptz not null default now(),
   primary key (member_id, week)
 );
@@ -229,10 +235,27 @@ create or replace function private.league_week_start(l leagues, p_week int)
 returns date language sql immutable set search_path = pg_catalog
 as $$ select l.start_date + (p_week - 1) * 7 $$;
 
--- A lineup locks as Monday ends, where the person is.
-create or replace function private.league_locks_at(l leagues, p_week int, p_user uuid)
+-- The zone a week is counted in for someone: the one their lineup was made in,
+-- so moving the phone's clock can't reopen a locked week.
+create or replace function private.league_week_tz(m league_members, p_week int)
+returns text language sql stable set search_path = public, pg_catalog
+as $$
+  select coalesce((select li.time_zone from league_lineups li where li.member_id = m.id and li.week = p_week),
+                  private.league_tz(m.user_id))
+$$;
+
+-- When a week begins for someone: where the last one ended, so that nothing
+-- done while changing time zones counts twice, or not at all.
+create or replace function private.league_week_began(l leagues, m league_members, p_week int)
 returns timestamptz language sql stable set search_path = public, pg_catalog
-as $$ select (private.league_week_start(l, p_week) + 1)::timestamp at time zone private.league_tz(p_user) $$;
+as $$
+  select private.league_week_start(l, p_week)::timestamp at time zone private.league_week_tz(m, greatest(p_week - 1, 1))
+$$;
+
+-- A lineup locks as Monday ends, where the person is.
+create or replace function private.league_locks_at(l leagues, m league_members, p_week int)
+returns timestamptz language sql stable set search_path = public, pg_catalog
+as $$ select (private.league_week_start(l, p_week) + 1)::timestamp at time zone private.league_week_tz(m, p_week) $$;
 
 -- Tuesday noon UTC: the week is over everywhere by Monday noon, and a workout
 -- logged with no signal gets another day to arrive.
@@ -295,8 +318,9 @@ end $$;
 
 -- A league or team name, tidied and checked. Everyone in the league reads it,
 -- so it can't pose as the app or carry the worst words. It's a small filter
--- on purpose; Report and the moderator's list (rpc_admin_user_text) cover the
--- rest.
+-- on purpose, and it leaves alone words that are ordinary in another language
+-- or a phrase ("en retard", "Maine Coons"); Report and the moderator's list
+-- (rpc_admin_user_text) cover the rest.
 create or replace function private.league_name(p_name text, p_what text)
 returns text language plpgsql immutable set search_path = pg_catalog
 as $$
@@ -304,8 +328,10 @@ declare
   n     text;
   plain text;
 begin
-  -- Control characters, and the invisible ones that hide or reverse text.
-  n := regexp_replace(coalesce(p_name, ''), '[\u0001-\u001f\u007f-\u009f\u200b\u200c\u200e\u200f\u2028-\u202e\u2060-\u2069\ufeff]', ' ', 'g');
+  -- Control characters, and the ones that are invisible or turn text around.
+  n := regexp_replace(coalesce(p_name, ''),
+         '[\u0001-\u001f\u007f-\u009f\u034f\u115f\u1160\u180e\u200b\u200c\u200e\u200f\u2028-\u202e\u2060-\u206f\u2800\u3164\ufeff\uffa0]', ' ', 'g');
+  n := replace(n, U&'\00AD', '');
   n := btrim(regexp_replace(n, '\s+', ' ', 'g'));
   if char_length(n) < 2 or char_length(n) > 30 then
     raise exception '% names are 2 to 30 characters.', p_what;
@@ -313,12 +339,27 @@ begin
   if n !~ '[[:alnum:]]' then
     raise exception 'Use at least one letter or number in the % name.', lower(p_what);
   end if;
-  plain := translate(lower(n), '013457@$!|', 'oieastasii');
-  if plain ~ '(rust.?strength|bluestem)' or plain ~ '\m(admin|administrator|moderator|official|support)\M' then
+
+  -- To compare: no accents, digits and look-alike letters read as the letters
+  -- they stand for, single spaces between words, and letters that were spaced
+  -- out ("k k k") put back together.
+  plain := regexp_replace(lower(normalize(n, NFKD)), '[\u0300-\u036f]', '', 'g');
+  plain := translate(plain,
+    '013457@$!|' || U&'\0430\0435\043E\0440\0441\0443\0445\0456\0455\0501\03BF\03B1' || U&'\0410\0415\041E\0420\0421\0423\0425\0406\0405\0500\039F\0391',
+    'oieastasii' || 'aeopcyxisdoa' || 'aeopcyxisdoa');
+  plain := btrim(regexp_replace(plain, '[^a-z]+', ' ', 'g'));
+  plain := regexp_replace(plain, '(\m[a-z]) (?=[a-z]\M)', '\1', 'g');
+
+  if plain ~ '\m(rust ?strength|bluestem|admins?|administrators?|moderators?)\M'
+     or plain ~ '\m(rust|app) (official|support|staff|team|mods?|help)\M'
+     or plain ~ '\m(official|support|staff) (rust|app|support|staff)\M'
+     or plain in ('support', 'official', 'staff', 'mod', 'mods')
+  then
     raise exception 'That name could be mistaken for Rust Strength itself. Pick another one.';
   end if;
-  if plain ~ '\m(fags?|faggots?|coons?|spics?|kikes?|chinks?|gooks?|wetbacks?|trann(y|ies)|retards?|rap(e|es|ed|ist|ists|ing)|cunts?|nazis?|hitler|kkk|pedos?|paedos?|heil)\M'
-     or regexp_replace(plain, '[^a-z]', '', 'g') ~ '(n[i]+gg(er|a)|faggot|childporn|killyourself|heilhitler|siegheil)'
+  if plain ~ '\m(fags?|spics|gooks?|wetbacks?|trann(y|ies)|retarded|kikes|rapists?|raping|nazis?|hitler|kkk|paedos?|pa?edophiles?|child porn)\M'
+     or plain ~ '\mspic\M(?! and span)' or plain ~ '\mchinks?\M(?! in )' or plain ~ '(?<!maine )\mcoons?\M'
+     or plain ~ '(?<!s)(nigg(er|a)|cunt)' or plain ~ '(faggot|sieg ?heil|heil hitler|kill (yo)?ur ?self)'
   then
     raise exception 'Pick another name. Everyone in the league will see it.';
   end if;
@@ -350,7 +391,7 @@ end $$;
 -- How many sessions someone did each draftable thing in since a time.
 create or replace function private.league_sessions(p_user uuid, p_since timestamptz)
 returns table (item text, sessions int)
-language sql stable set search_path = public, pg_catalog
+language sql stable rows 50 set search_path = public, pg_catalog
 as $$
   select 'ex:' || s.exercise_id, count(distinct s.workout_id)::int
     from workouts w
@@ -369,18 +410,26 @@ $$;
 -- 5. Goals: what was done, what's usual, what a target can be
 -- ---------------------------------------------------------------------------
 
--- What someone did between two of their own calendar days. Imported workouts
--- (0062) count toward the usual but never toward points.
-create or replace function private.league_actuals(p_user uuid, p_from date, p_to date, p_imported boolean)
+-- A number someone's app sent, kept to what a person could do: the columns
+-- take any amount, and one typo of a distance would otherwise overflow the sums
+-- for the whole league. Anything past the cap, or not a number, counts as 0.
+create or replace function private.league_sane(p_value double precision, p_most double precision)
+returns numeric language sql immutable set search_path = pg_catalog
+as $$ select case when p_value >= 0 and p_value <= p_most then p_value::numeric else 0 end $$;
+
+-- What someone did between two of their own calendar days, or from p_began if
+-- the first day started elsewhere. Imported workouts (0062) count toward the
+-- usual but never toward points.
+create or replace function private.league_actuals(p_user uuid, p_from date, p_to date, p_tz text, p_began timestamptz,
+                                                  p_imported boolean)
 returns table (workouts numeric, sets numeric, muscles numeric, cardio numeric, distance numeric, steps numeric,
                rest numeric, logged boolean)
-language sql stable set search_path = public, pg_catalog
+language sql stable rows 1 set search_path = public, pg_catalog
 as $$
   with span as (
-    select z.tz, z.today,
-           p_from::timestamp at time zone z.tz as t0,
-           (p_to + 1)::timestamp at time zone z.tz as t1
-      from (select private.league_tz(p_user) as tz, private.league_today(p_user) as today) z
+    select p_tz as tz, (private.league_now() at time zone p_tz)::date as today,
+           coalesce(p_began, p_from::timestamp at time zone p_tz) as t0,
+           (p_to + 1)::timestamp at time zone p_tz as t1
   ),
   lifted as (
     select wo.id, (wo.started_at at time zone span.tz)::date as d
@@ -396,7 +445,8 @@ as $$
   ),
   moved as (
     select (ac.performed_at at time zone span.tz)::date as d, ac.duration_seconds as secs,
-           case when ac.kind = 'run' then run_metres(ac) else 0 end as metres
+           case when ac.kind = 'run' and coalesce(ac.distance, 0) <= 1000000
+                then private.league_sane(run_metres(ac), 1000000) else 0 end as metres
       from span
       join activities ac on ac.user_id = p_user and ac.performed_at >= span.t0 and ac.performed_at < span.t1
   ),
@@ -425,7 +475,7 @@ $$;
 -- step of a target.
 create or replace function private.league_goal_kinds()
 returns table (kind text, pref int, fresh numeric, least_usual numeric, lowest numeric, highest numeric, step numeric)
-language sql immutable set search_path = pg_catalog
+language sql immutable rows 7 set search_path = pg_catalog
 as $$
   values ('workouts', 1, 2::numeric, 1::numeric, 1::numeric, 6::numeric, 1::numeric),
          ('sets',     2, 20,     12,     5,      150,    1),
@@ -443,12 +493,14 @@ $$;
 -- "your usual: 4 days". seen: they've done this kind in those weeks.
 create or replace function private.league_usual(p_user uuid, p_monday date, p_start jsonb)
 returns table (kind text, usual numeric, seen boolean)
-language sql stable set search_path = public, pg_catalog
+language sql stable rows 7 set search_path = public, pg_catalog
 as $$
-  with weeks as (
+  with zone as materialized (select private.league_tz(p_user) as tz),
+  weeks as (
     select a.*
       from generate_series(1, 6) n
-      cross join lateral private.league_actuals(p_user, p_monday - n * 7, p_monday - n * 7 + 6, true) a
+      cross join zone z
+      cross join lateral private.league_actuals(p_user, p_monday - n * 7, p_monday - n * 7 + 6, z.tz, null, true) a
   ),
   averages as (
     select 'workouts' as kind, avg(w.workouts) filter (where w.logged) as v from weeks w
@@ -482,7 +534,7 @@ $$;
 -- inside the kind's own limits, and always with room for one step up.
 create or replace function private.league_option(p_kind text, p_usual numeric)
 returns table (lo numeric, hi numeric, steady numeric, push numeric, stretch numeric)
-language sql immutable set search_path = pg_catalog
+language sql immutable rows 1 set search_path = pg_catalog
 as $$
   with k as (select * from private.league_goal_kinds() g where g.kind = p_kind),
   a as (
@@ -525,7 +577,7 @@ as $$ select coalesce((select p.share_steps from profiles p where p.user_id = p_
 
 create or replace function private.league_roster(p_member uuid)
 returns table (item text, name text, ord int)
-language sql stable set search_path = public, pg_catalog
+language sql stable rows 6 set search_path = public, pg_catalog
 as $$
   select pk.item, private.league_item_name(pk.item),
          row_number() over (order by pk.pick_number nulls last, pk.created_at, pk.item)::int
@@ -581,7 +633,9 @@ begin
                             'source', case when before.member_id is null then 'auto' else 'carried' end);
 end $$;
 
--- Gives everyone whose week has begun a lineup, if they haven't set one.
+-- Gives everyone whose week has begun a lineup, if they haven't set one. If
+-- something in one person's history can't be worked out, they get the starting
+-- numbers instead: one person's data must never hold up the whole league.
 create or replace function private.league_ensure_lineups(l leagues, p_week int)
 returns void language plpgsql set search_path = public, pg_catalog
 as $$
@@ -594,11 +648,19 @@ begin
      where mm.league_id = l.id and mm.status = 'active' and mm.user_id is not null
        and private.league_today(mm.user_id) >= private.league_week_start(l, p_week)
        and not exists (select 1 from league_lineups li where li.member_id = mm.id and li.week = p_week)
+     order by mm.id
   loop
-    x := private.league_propose_lineup(l, m, p_week);
-    insert into league_lineups (member_id, week, goals, starters, source, saved_at)
+    begin
+      x := private.league_propose_lineup(l, m, p_week);
+    exception when others then
+      raise warning 'league member % got a plain lineup: %', m.id, sqlerrm;
+      x := (select jsonb_build_object('source', 'auto', 'starters', '[]'::jsonb, 'goals', jsonb_agg(
+                     jsonb_build_object('kind', k.kind, 'target', k.fresh, 'usual', k.fresh, 'level', 'steady') order by k.pref))
+              from private.league_goal_kinds() k where k.kind in ('workouts', 'sets', 'muscles', 'rest'));
+    end;
+    insert into league_lineups (member_id, week, goals, starters, source, time_zone, saved_at)
     values (m.id, p_week, x -> 'goals', array(select jsonb_array_elements_text(x -> 'starters')), x ->> 'source',
-            private.league_now())
+            private.league_tz(m.user_id), private.league_now())
     on conflict do nothing;
   end loop;
 end $$;
@@ -613,31 +675,28 @@ end $$;
 -- bodyweight or assisted set is judged with a stand-in body weight, so that
 -- gaining weight is never a record. A first time isn't a record. Imported
 -- workouts count as history, never as the new record.
-create or replace function private.league_beat_record(p_user uuid, p_exercise uuid, p_from date, p_to date)
+create or replace function private.league_beat_record(p_user uuid, p_exercise uuid, p_from timestamptz, p_to timestamptz)
 returns boolean language sql stable set search_path = public, pg_catalog
 as $$
-  with span as (
-    select p_from::timestamp at time zone z.tz as t0, (p_to + 1)::timestamp at time zone z.tz as t1
-      from (select private.league_tz(p_user) as tz) z
-  ),
-  ex as (select e.load_type::text as load_type from exercises e where e.id = p_exercise),
-  body as (select case p.unit when 'kg' then 75.0 else 165.0 end as w from profiles p where p.user_id = p_user),
-  done as (
-    select wo.started_at >= span.t0 and wo.import_source is null as new,
-           case when ex.load_type = 'timed' then coalesce(st.duration_seconds, 0)::numeric
-                when ex.load_type in ('bodyweight', 'assisted') or st.is_bodyweight
-                  then greatest(0, body.w + coalesce(st.added_weight, 0) - coalesce(st.assist_weight, 0))::numeric
-                else st.weight::numeric end as load,
-           case when ex.load_type = 'timed' then 0::numeric
-                when ex.load_type in ('bodyweight', 'assisted') or st.is_bodyweight
-                  then (greatest(0, body.w + coalesce(st.added_weight, 0) - coalesce(st.assist_weight, 0))
-                        * (1 + least(st.reps, 100) / 30.0))::numeric
-                else st.e1rm::numeric end as best
-      from span
-      cross join ex
+  with ex as (select e.load_type::text as load_type from exercises e where e.id = p_exercise),
+  body as (select case p.unit when 'kg' then 75 else 165 end as w from profiles p where p.user_id = p_user),
+  sets_done as (
+    select wo.started_at >= p_from and wo.import_source is null as new,
+           ex.load_type,
+           ex.load_type in ('bodyweight', 'assisted') or st.is_bodyweight as own_weight,
+           greatest(0, body.w + private.league_sane(st.added_weight, 5000) - private.league_sane(st.assist_weight, 5000)) as moved,
+           least(st.reps, 100) as reps, coalesce(st.duration_seconds, 0) as seconds,
+           private.league_sane(st.weight, 5000) as weight, private.league_sane(st.e1rm, 10000) as e1rm
+      from ex
       cross join body
       join sets st on st.user_id = p_user and st.exercise_id = p_exercise and not st.is_warmup
-      join workouts wo on wo.id = st.workout_id and wo.ended_at is not null and wo.started_at < span.t1
+      join workouts wo on wo.id = st.workout_id and wo.ended_at is not null and wo.started_at < p_to
+  ),
+  done as (
+    select x.new,
+           case when x.load_type = 'timed' then x.seconds when x.own_weight then x.moved else x.weight end as load,
+           case when x.load_type = 'timed' then 0 when x.own_weight then x.moved * (1 + x.reps / 30.0) else x.e1rm end as best
+      from sets_done x
   )
   select coalesce(
     (select max(d.load) filter (where d.new) > max(d.load) filter (where not d.new)
@@ -646,13 +705,15 @@ as $$
 $$;
 
 -- One team's week: {points, goals, starters}, with the numbers behind them.
-create or replace function private.league_score(l leagues, m league_members, p_week int)
+create or replace function private.league_work_out_score(l leagues, m league_members, p_week int)
 returns jsonb language plpgsql stable set search_path = public, pg_catalog
 as $$
 declare
   li      league_lineups;
   d0      date := private.league_week_start(l, p_week);
-  d1      date := private.league_week_start(l, p_week) + 6;
+  tz      text := private.league_week_tz(m, p_week);
+  t0      timestamptz := private.league_week_began(l, m, p_week);
+  t1      timestamptz := (private.league_week_start(l, p_week) + 7)::timestamp at time zone private.league_week_tz(m, p_week);
   done    jsonb;
   goals   jsonb := '[]'::jsonb;
   starts  jsonb := '[]'::jsonb;
@@ -664,13 +725,12 @@ declare
   bonus   numeric;
   pts     numeric;
   extra   boolean;
-  tz      text;
 begin
   select * into li from league_lineups x where x.member_id = m.id and x.week = p_week;
   if li.member_id is null or m.user_id is null then
     return jsonb_build_object('points', 0, 'goals', goals, 'starters', starts);
   end if;
-  select to_jsonb(a) into done from private.league_actuals(m.user_id, d0, d1, false) a;
+  select to_jsonb(a) into done from private.league_actuals(m.user_id, d0, d0 + 6, tz, t0, false) a;
 
   for g in select value from jsonb_array_elements(li.goals) loop
     target := (g ->> 'target')::numeric;
@@ -686,24 +746,22 @@ begin
       'target', target, 'usual', (g ->> 'usual')::numeric, 'actual', actual);
   end loop;
 
-  tz := private.league_tz(m.user_id);
   foreach item in array li.starters loop
     if item like 'ex:%' then
       select count(*) into actual
         from workouts wo
         join sets st on st.workout_id = wo.id and st.user_id = wo.user_id and not st.is_warmup
        where wo.user_id = m.user_id and wo.ended_at is not null and wo.import_source is null
-         and wo.started_at >= d0::timestamp at time zone tz and wo.started_at < (d1 + 1)::timestamp at time zone tz
+         and wo.started_at >= t0 and wo.started_at < t1
          and st.exercise_id = substr(item, 4)::uuid;
-      extra := actual > 0 and private.league_beat_record(m.user_id, substr(item, 4)::uuid, d0, d1);
+      extra := actual > 0 and private.league_beat_record(m.user_id, substr(item, 4)::uuid, t0, t1);
       pts := 2 * least(actual, 3) + case when extra then 4 else 0 end;
     else
       select coalesce(floor(sum(x.secs) / 60.0), 0), count(*) filter (where x.secs >= 600) >= 2 into actual, extra
         from (select sum(ac.duration_seconds) as secs
                 from activities ac
                where ac.user_id = m.user_id and ac.kind::text = substr(item, 5)
-                 and ac.performed_at >= d0::timestamp at time zone tz
-                 and ac.performed_at < (d1 + 1)::timestamp at time zone tz
+                 and ac.performed_at >= t0 and ac.performed_at < t1
                group by (ac.performed_at at time zone tz)::date) x;
       pts := 3 * least(floor(actual / 10), 2) + case when extra then 4 else 0 end;
     end if;
@@ -712,6 +770,18 @@ begin
                                            'points', pts, 'bonus', extra, 'actual', actual);
   end loop;
   return jsonb_build_object('points', total, 'goals', goals, 'starters', starts);
+end $$;
+
+-- The same, and no points rather than an error when something in one person's
+-- training can't be worked out: the others' week goes on.
+create or replace function private.league_score(l leagues, m league_members, p_week int)
+returns jsonb language plpgsql stable set search_path = public, pg_catalog
+as $$
+begin
+  return private.league_work_out_score(l, m, p_week);
+exception when others then
+  raise warning 'league member % could not be scored: %', m.id, sqlerrm;
+  return '{"points": 0, "goals": [], "starters": []}'::jsonb;
 end $$;
 
 -- A score as everyone else in the league sees it: how far along, never how much.
@@ -727,7 +797,7 @@ $$;
 
 create or replace function private.league_standings(p_league uuid)
 returns table (member_id uuid, rank int, wins int, losses int, ties int, points numeric)
-language sql stable set search_path = public, pg_catalog
+language sql stable rows 8 set search_path = public, pg_catalog
 as $$
   with games as (
     select mu.home_member as mid, mu.home_result as res from league_matchups mu
@@ -1026,11 +1096,14 @@ as $$
            ], e.name), 1000), e.name
       from exercises e where e.user_id is null
   )
-  select w.item from wanted w
-   where not exists (select 1 from league_picks pk
-                      where pk.league_id = p_league and pk.item = w.item and pk.dropped_week is null)
-     and private.league_item_name(w.item) is not null
-   order by w.src, w.ord, w.name, w.item
+  -- Sorted first, so the slower name check runs on the one or two at the top.
+  select x.item from (
+    select w.item from wanted w
+     where not exists (select 1 from league_picks pk
+                        where pk.league_id = p_league and pk.item = w.item and pk.dropped_week is null)
+     order by w.src, w.ord, w.name, w.item
+     offset 0) x
+   where private.league_item_name(x.item) is not null
    limit 1
 $$;
 
@@ -1055,27 +1128,35 @@ begin
    where id = l.id;
 end $$;
 
--- The draft is over: the season starts the next Monday.
+-- The draft is over: the season starts the next Monday, counted from where
+-- it's latest, so nobody's Monday has already begun.
 create or replace function private.league_start_season(p_league uuid)
 returns void language plpgsql set search_path = public, pg_catalog
 as $$
 declare
   l     leagues;
+  m     league_members;
   today date;
 begin
-  select private.league_today(m.user_id) into today
-    from league_members m where m.league_id = p_league and m.status = 'active'
-   order by m.is_commissioner desc, m.joined_at limit 1;
+  select max(private.league_today(x.user_id)) into today
+    from league_members x where x.league_id = p_league and x.status = 'active' and x.user_id is not null;
   update leagues
      set status = 'active', current_pick = null, pick_deadline = null, draft_paused_at = null,
          start_date = date_trunc('week', today::timestamp)::date + 7
    where id = p_league
   returning * into l;
-  update league_members m
-     set start_usual = (select jsonb_object_agg(u.kind, u.usual)
-                          from private.league_usual(m.user_id, date_trunc('week', private.league_today(m.user_id)::timestamp)::date, null) u)
-   where m.league_id = p_league and m.status = 'active' and m.user_id is not null;
-  delete from league_queue q using league_members m where m.id = q.member_id and m.league_id = p_league;
+  for m in select * from league_members x where x.league_id = p_league and x.status = 'active' and x.user_id is not null order by x.id
+  loop
+    begin
+      update league_members x
+         set start_usual = (select jsonb_object_agg(u.kind, u.usual) from private.league_usual(
+               m.user_id, date_trunc('week', private.league_today(m.user_id)::timestamp)::date, null) u)
+       where x.id = m.id;
+    exception when others then
+      raise warning 'league member % starts without a usual: %', m.id, sqlerrm;
+    end;
+  end loop;
+  delete from league_queue q using league_members x where x.id = q.member_id and x.league_id = p_league;
   perform private.league_make_schedule(l);
 end $$;
 
@@ -1183,29 +1264,28 @@ begin
   end loop;
 end $$;
 
--- For pg_cron: the leagues nobody has open. One that fails doesn't hold up
--- the others.
-create or replace function private.leagues_tick()
-returns int language plpgsql set search_path = public, pg_catalog
+-- For pg_cron: the leagues nobody has open. One transaction for each league,
+-- so nobody waits on more than their own (every league settles its week at the
+-- same minute), and one that fails doesn't hold up the others. No "set
+-- search_path" here: a procedure with one can't commit, so names are spelled out.
+create or replace procedure private.leagues_tick()
+language plpgsql
 as $$
 declare
-  l leagues;
-  n int := 0;
+  one uuid;
 begin
-  delete from league_code_misses where missed_at < now() - interval '1 hour';
+  delete from public.league_code_misses where missed_at < now() - interval '1 hour';
   -- Leagues that never started: nobody is waiting on them after two months.
-  delete from leagues where status = 'forming' and created_at < private.league_now() - interval '60 days';
-  for l in select * from leagues where status in ('drafting', 'active') loop
+  delete from public.leagues where status = 'forming' and created_at < private.league_now() - interval '60 days';
+  commit;
+  for one in select l.id from public.leagues l where l.status in ('drafting', 'active') order by l.id loop
     begin
-      if private.league_due(l) then
-        perform private.league_advance(l.id);
-        n := n + 1;
-      end if;
+      perform private.league_advance(one);
     exception when others then
-      raise warning 'league % could not move on: %', l.id, sqlerrm;
+      raise warning 'league % could not move on: %', one, sqlerrm;
     end;
+    commit;
   end loop;
-  return n;
 end $$;
 
 -- ---------------------------------------------------------------------------
@@ -1219,8 +1299,20 @@ declare
   m league_members;
   l leagues;
 begin
+  -- Anything already due is settled while their training is still there to
+  -- count. Leaving works whatever this does.
+  begin
+    perform private.league_advance(x.league_id) from league_members x where x.id = p_member and x.user_id is not null;
+  exception when others then
+    raise warning 'the league of member % could not move on: %', p_member, sqlerrm;
+  end;
+  -- The league first, then the member: someone else may have left, and handed
+  -- them the league, while this was waiting.
+  select x.* into l from leagues x where x.id = (select y.league_id from league_members y where y.id = p_member) for update;
   select * into m from league_members where id = p_member;
-  select * into l from leagues where id = m.league_id for update;
+  if m.id is null or m.status = 'left' then
+    return;
+  end if;
 
   if l.status = 'forming' then
     delete from league_members where id = m.id;
@@ -1242,13 +1334,19 @@ begin
     delete from leagues where id = l.id;
     return;
   end if;
-  if m.is_commissioner then
+  if not exists (select 1 from league_members x where x.league_id = l.id and x.status = 'active' and x.is_commissioner) then
     update league_members set is_commissioner = true
      where id = (select x.id from league_members x where x.league_id = l.id and x.status = 'active'
                   order by x.joined_at, x.id limit 1);
   end if;
   if l.status in ('drafting', 'active')
      and (select count(*) from league_members x where x.league_id = l.id and x.status = 'active') < 2 then
+    if l.status = 'active' and private.league_first_open_week(l.id) > l.season_weeks then
+      -- In the playoffs, whoever is left has won.
+      delete from league_matchups where league_id = l.id and not final;
+      perform private.league_finish(l.id);
+      return;
+    end if;
     update leagues
        set status = 'cancelled', finished_at = private.league_now(), current_pick = null, pick_deadline = null,
            draft_paused_at = null
@@ -1257,7 +1355,8 @@ begin
 end $$;
 
 -- Deleting the account empties user_id (the foreign key), which leaves the
--- league too.
+-- league too. The app's own way of deleting an account leaves them first (see
+-- rpc_delete_my_account below); this is for one deleted from the dashboard.
 create or replace function private.league_member_gone()
 returns trigger language plpgsql security definer set search_path = public, pg_catalog
 as $$
@@ -1298,8 +1397,8 @@ begin
   return m;
 end $$;
 
--- The same, holding the league still while something changes.
-create or replace function private.league_lock(p_league uuid)
+-- The league, held still while something changes.
+create or replace function private.league_hold(p_league uuid)
 returns leagues language plpgsql set search_path = public, pg_catalog
 as $$
 declare
@@ -1310,6 +1409,16 @@ begin
     raise exception 'This league is gone. Whoever runs it may have deleted it.';
   end if;
   return l;
+end $$;
+
+-- The same, for its members. Take it before reading the caller's own row with
+-- league_me: that row can change while this waits.
+create or replace function private.league_lock(p_league uuid)
+returns leagues language plpgsql set search_path = public, pg_catalog
+as $$
+begin
+  perform private.league_me(p_league);
+  return private.league_hold(p_league);
 end $$;
 
 -- Who a team is, as the caller may see it. Someone who left is a former
@@ -1373,12 +1482,21 @@ begin
   if me is null then
     raise exception 'Sign in to see your leagues.';
   end if;
+  -- Everything due first, always in the same order, so two people opening the
+  -- app at once can't each hold a league the other needs. One league that can't
+  -- move on doesn't hide the others.
+  for m in select x.* from league_members x where x.user_id = me and x.status = 'active' order by x.league_id loop
+    begin
+      perform private.league_advance(m.league_id);
+    exception when others then
+      raise warning 'league % could not move on: %', m.league_id, sqlerrm;
+    end;
+  end loop;
   for m in
     select x.* from league_members x join leagues lg on lg.id = x.league_id
      where x.user_id = me and x.status = 'active'
      order by lg.status in ('finished', 'cancelled'), coalesce(lg.finished_at, lg.created_at) desc
   loop
-    perform private.league_advance(m.league_id);
     select * into l from leagues where id = m.league_id;
     select * into m from league_members where id = m.id;
     wk := private.league_current_week(l, me);
@@ -1423,7 +1541,7 @@ begin
       'pick_deadline', case when l.draft_paused_at is null then l.pick_deadline end,
       'needs_lineup', l.status = 'active'
         and m.week_off is distinct from greatest(wk, 1)
-        and private.league_now() < private.league_locks_at(l, greatest(wk, 1), me)
+        and private.league_now() < private.league_locks_at(l, m, greatest(wk, 1))
         and not exists (select 1 from league_lineups li
                          where li.member_id = m.id and li.week = greatest(wk, 1) and li.source = 'set'),
       'champion', case when l.status = 'finished' then
@@ -1488,7 +1606,8 @@ begin
       select coalesce(jsonb_agg(jsonb_build_object('user_id', i.user_id, 'username', p.username, 'mine', i.invited_by = me.user_id)
                                 order by i.created_at), '[]'::jsonb)
         from league_invites i join profiles p on p.user_id = i.user_id
-       where i.league_id = l.id and (me.is_commissioner or i.invited_by = me.user_id)) else '[]'::jsonb end,
+       where i.league_id = l.id and (me.is_commissioner or i.invited_by = me.user_id)
+         and not private.blocked_either_way(me.user_id, i.user_id)) else '[]'::jsonb end,
     'standings', (
       select coalesce(jsonb_agg(to_jsonb(s) order by s.rank), '[]'::jsonb) from private.league_standings(l.id) s),
     'schedule', (
@@ -1553,7 +1672,7 @@ as $$
 declare
   li     league_lineups;
   x      jsonb;
-  locked boolean := private.league_now() >= private.league_locks_at(l, p_week, m.user_id) or l.status <> 'active';
+  locked boolean := private.league_now() >= private.league_locks_at(l, m, p_week) or l.status <> 'active';
 begin
   select * into li from league_lineups y where y.member_id = m.id and y.week = p_week;
   if li.member_id is not null then
@@ -1566,7 +1685,7 @@ begin
   return x || jsonb_build_object(
     'league_id', l.id, 'week', p_week,
     'start', private.league_week_start(l, p_week), 'end', private.league_week_start(l, p_week) + 6,
-    'locked', locked, 'locks_at', private.league_locks_at(l, p_week, m.user_id), 'server_now', private.league_now(),
+    'locked', locked, 'locks_at', private.league_locks_at(l, m, p_week), 'server_now', private.league_now(),
     'week_off', m.week_off is not distinct from p_week,
     'options', case when locked then '[]'::jsonb else (
       select jsonb_agg(jsonb_build_object(
@@ -1732,7 +1851,7 @@ end $$;
 -- ---------------------------------------------------------------------------
 
 create or replace function private.league_check_join(p_user uuid, p_consent boolean, p_version text)
-returns void language plpgsql stable set search_path = public, pg_catalog
+returns void language plpgsql volatile set search_path = public, pg_catalog
 as $$
 begin
   if p_user is null then
@@ -1741,6 +1860,8 @@ begin
   if p_consent is not true or coalesce(btrim(p_version), '') = '' or char_length(p_version) > 20 then
     raise exception 'Agree to what the league will see before you join.';
   end if;
+  -- One at a time for one person, so two taps can't both be the fifth.
+  perform pg_advisory_xact_lock(hashtext('league_check_join'), hashtext(p_user::text));
   if (select count(*) from league_members m join leagues l on l.id = m.league_id
        where m.user_id = p_user and m.status = 'active' and l.status in ('forming', 'drafting', 'active')) >= 5 then
     raise exception 'You can be in 5 leagues at a time. Finish or leave one first.';
@@ -1830,7 +1951,7 @@ begin
     return (look ->> 'id')::uuid;
   end if;
   perform private.league_check_join(me, p_consent, p_consent_version);
-  l := private.league_lock((look ->> 'id')::uuid);
+  l := private.league_hold((look ->> 'id')::uuid);
   if l.status <> 'forming' then
     raise exception 'The draft has started, so nobody else can join.';
   end if;
@@ -1855,8 +1976,8 @@ create or replace function rpc_update_league(
 returns void language plpgsql volatile security definer set search_path = public, pg_catalog
 as $$
 declare
-  me league_members := private.league_me(p_league_id);
   l  leagues := private.league_lock(p_league_id);
+  me league_members := private.league_me(p_league_id);
 begin
   perform private.league_check_runs_it(me);
   if l.status in ('finished', 'cancelled') then
@@ -1880,8 +2001,8 @@ create or replace function rpc_invite_to_league(p_league_id uuid, p_user_id uuid
 returns void language plpgsql volatile security definer set search_path = public, pg_catalog
 as $$
 declare
-  me league_members := private.league_me(p_league_id);
   l  leagues := private.league_lock(p_league_id);
+  me league_members := private.league_me(p_league_id);
 begin
   if l.status <> 'forming' then
     raise exception 'The draft has started, so nobody else can join.';
@@ -1918,8 +2039,9 @@ create or replace function rpc_remove_league_member(p_league_id uuid, p_member_i
 returns void language plpgsql volatile security definer set search_path = public, pg_catalog
 as $$
 declare
-  me league_members := private.league_me(p_league_id);
   l  leagues := private.league_lock(p_league_id);
+  me league_members := private.league_me(p_league_id);
+  gone uuid;
 begin
   perform private.league_check_runs_it(me);
   if l.status <> 'forming' then
@@ -1928,7 +2050,14 @@ begin
   if p_member_id = me.id then
     raise exception 'To take yourself out, leave the league.';
   end if;
-  delete from league_members m where m.id = p_member_id and m.league_id = l.id;
+  select m.user_id into gone from league_members m where m.id = p_member_id and m.league_id = l.id;
+  if gone is null then
+    return;
+  end if;
+  delete from league_members m where m.id = p_member_id;
+  -- Not back with the code they have, and nobody comes in on their invite.
+  delete from league_invites i where i.league_id = l.id and i.invited_by = gone;
+  update leagues set join_code = private.league_new_code() where id = l.id;
 end $$;
 
 create or replace function rpc_rename_league_team(p_league_id uuid, p_team_name text)
@@ -1947,16 +2076,20 @@ declare
   me league_members := private.league_me(p_league_id);
 begin
   perform private.league_member_leaves(me.id);
-  -- They may have been the one on the clock.
-  perform private.league_advance(p_league_id);
+  -- They may have been the one on the clock. Leaving works whatever this does.
+  begin
+    perform private.league_advance(p_league_id);
+  exception when others then
+    raise warning 'league % could not move on: %', p_league_id, sqlerrm;
+  end;
 end $$;
 
 create or replace function rpc_delete_league(p_league_id uuid)
 returns void language plpgsql volatile security definer set search_path = public, pg_catalog
 as $$
 declare
-  me league_members := private.league_me(p_league_id);
   l  leagues := private.league_lock(p_league_id);
+  me league_members := private.league_me(p_league_id);
 begin
   perform private.league_check_runs_it(me);
   if l.status not in ('forming', 'drafting') then
@@ -1969,8 +2102,8 @@ create or replace function rpc_league_run_it_back(p_league_id uuid, p_consent bo
 returns uuid language plpgsql volatile security definer set search_path = public, pg_catalog
 as $$
 declare
-  me  league_members := private.league_me(p_league_id);
   l   leagues := private.league_lock(p_league_id);
+  me  league_members := private.league_me(p_league_id);
   nxt leagues;
   made uuid;
 begin
@@ -2000,8 +2133,8 @@ create or replace function rpc_start_league_draft(p_league_id uuid)
 returns void language plpgsql volatile security definer set search_path = public, pg_catalog
 as $$
 declare
-  me    league_members := private.league_me(p_league_id);
   l     leagues := private.league_lock(p_league_id);
+  me    league_members := private.league_me(p_league_id);
   teams int;
   who   league_members;
 begin
@@ -2035,8 +2168,8 @@ create or replace function rpc_league_pick(p_league_id uuid, p_item text)
 returns jsonb language plpgsql volatile security definer set search_path = public, pg_catalog
 as $$
 declare
-  me  league_members := private.league_me(p_league_id);
   l   leagues := private.league_lock(p_league_id);
+  me  league_members := private.league_me(p_league_id);
   who league_members;
 begin
   if l.status <> 'drafting' then
@@ -2066,8 +2199,8 @@ create or replace function rpc_league_set_queue(p_league_id uuid, p_items text[]
 returns jsonb language plpgsql volatile security definer set search_path = public, pg_catalog
 as $$
 declare
-  me league_members := private.league_me(p_league_id);
   l  leagues := private.league_lock(p_league_id);
+  me league_members := private.league_me(p_league_id);
 begin
   if l.status not in ('forming', 'drafting') then
     raise exception 'The draft is over.';
@@ -2075,7 +2208,7 @@ begin
   delete from league_queue where member_id = me.id;
   insert into league_queue (member_id, item, rank)
   select me.id, u.item, min(u.n)::int
-    from unnest((coalesce(p_items, '{}'))[1:60]) with ordinality u(item, n)
+    from (select x.item, x.n from unnest(p_items) with ordinality x(item, n) order by x.n limit 60) u
    where private.league_item_name(u.item) is not null
    group by u.item;
   return private.league_draft_json(l.id);
@@ -2085,8 +2218,8 @@ create or replace function rpc_league_set_autopilot(p_league_id uuid, p_on boole
 returns jsonb language plpgsql volatile security definer set search_path = public, pg_catalog
 as $$
 declare
-  me league_members := private.league_me(p_league_id);
   l  leagues := private.league_lock(p_league_id);
+  me league_members := private.league_me(p_league_id);
 begin
   if l.status <> 'drafting' then
     raise exception 'The draft is over.';
@@ -2100,8 +2233,8 @@ create or replace function rpc_league_pause_draft(p_league_id uuid, p_paused boo
 returns jsonb language plpgsql volatile security definer set search_path = public, pg_catalog
 as $$
 declare
-  me  league_members := private.league_me(p_league_id);
   l   leagues := private.league_lock(p_league_id);
+  me  league_members := private.league_me(p_league_id);
   who league_members;
 begin
   perform private.league_check_runs_it(me);
@@ -2122,12 +2255,12 @@ begin
   return private.league_draft_json(l.id);
 end $$;
 
-create or replace function rpc_league_force_pick(p_league_id uuid, p_member_id uuid)
+create or replace function rpc_league_force_pick(p_league_id uuid, p_member_id uuid, p_pick int)
 returns jsonb language plpgsql volatile security definer set search_path = public, pg_catalog
 as $$
 declare
-  me  league_members := private.league_me(p_league_id);
   l   leagues := private.league_lock(p_league_id);
+  me  league_members := private.league_me(p_league_id);
   who league_members;
 begin
   perform private.league_check_runs_it(me);
@@ -2138,8 +2271,9 @@ begin
     raise exception 'The draft is paused.';
   end if;
   who := private.league_on_clock(l);
-  -- They picked while the commissioner was deciding: leave the next person be.
-  if who.id is distinct from p_member_id then
+  -- They picked while the commissioner was deciding: leave the next turn be,
+  -- even when it's theirs again at the end of a round.
+  if who.id is distinct from p_member_id or l.current_pick is distinct from p_pick then
     raise exception 'They''ve already picked.';
   end if;
   perform private.league_make_pick(l, who, private.league_best_item(l.id, who), true);
@@ -2160,6 +2294,8 @@ declare
   kept  jsonb;
   kinds text[] := '{}';
   goals jsonb := '[]'::jsonb;
+  -- Flat, whatever shape was sent.
+  picks text[] := array(select x from unnest(p_starters) x);
 begin
   perform private.league_me(p_league_id);
   perform private.league_advance(p_league_id);
@@ -2169,7 +2305,7 @@ begin
     raise exception 'This season is over.';
   end if;
   perform private.league_check_week(l, me, p_week);
-  if private.league_now() >= private.league_locks_at(l, p_week, me.user_id) then
+  if private.league_now() >= private.league_locks_at(l, me, p_week) then
     raise exception 'Lineups locked at the end of Monday. You can set next week''s now.';
   end if;
   if me.week_off is not distinct from p_week then
@@ -2214,16 +2350,15 @@ begin
     goals := goals || jsonb_build_object('kind', k, 'target', t, 'usual', r.usual, 'level', private.league_level(k, t, r.usual));
   end loop;
 
-  if coalesce(cardinality(p_starters), 0) > 3
-     or (select count(distinct x) from unnest(p_starters) x) <> coalesce(cardinality(p_starters), 0) then
+  if cardinality(picks) > 3 or (select count(distinct x) from unnest(picks) x) <> cardinality(picks) then
     raise exception 'Pick up to 3 different starters.';
   end if;
-  if exists (select 1 from unnest(p_starters) x where x is null or x not in (select ro.item from private.league_roster(me.id) ro)) then
+  if exists (select 1 from unnest(picks) x where x is null or x not in (select ro.item from private.league_roster(me.id) ro)) then
     raise exception 'One of your starters isn''t on your team anymore. Pick again.';
   end if;
 
-  insert into league_lineups (member_id, week, goals, starters, source, saved_at)
-  values (me.id, p_week, goals, coalesce(p_starters, '{}'), 'set', private.league_now())
+  insert into league_lineups (member_id, week, goals, starters, source, time_zone, saved_at)
+  values (me.id, p_week, goals, picks, 'set', private.league_tz(me.user_id), private.league_now())
   on conflict (member_id, week) do update
     set goals = excluded.goals, starters = excluded.starters, source = 'set', saved_at = excluded.saved_at;
   return private.league_lineup_json(l, me, p_week);
@@ -2257,7 +2392,7 @@ begin
   if exists (select 1 from league_picks pk where pk.league_id = l.id and pk.item = p_add and pk.dropped_week is null) then
     raise exception 'Someone already has that one. Pick another.';
   end if;
-  if private.league_now() >= private.league_locks_at(l, wk, me.user_id)
+  if private.league_now() >= private.league_locks_at(l, me, wk)
      and exists (select 1 from league_lineups li where li.member_id = me.id and li.week = wk and p_drop = any (li.starters)) then
     raise exception 'That one is a starter in this week''s lineup. You can drop it next week.';
   end if;
@@ -2268,7 +2403,7 @@ begin
   update league_lineups li
      set starters = array_replace(li.starters, p_drop, p_add)
    where li.member_id = me.id and p_drop = any (li.starters)
-     and private.league_now() < private.league_locks_at(l, li.week, me.user_id);
+     and private.league_now() < private.league_locks_at(l, me, li.week);
 end $$;
 
 create or replace function rpc_league_week_off(p_league_id uuid, p_on boolean)
@@ -2306,8 +2441,8 @@ create or replace function rpc_league_cheer(p_league_id uuid, p_to_member uuid, 
 returns void language plpgsql volatile security definer set search_path = public, pg_catalog
 as $$
 declare
-  me league_members := private.league_me(p_league_id);
   l  leagues := private.league_lock(p_league_id);
+  me league_members := private.league_me(p_league_id);
   t  league_members;
   wk int;
 begin
@@ -2340,14 +2475,14 @@ begin
   for f in
     select p.oid::regprocedure as sig, n.nspname as ns
       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-     where (n.nspname = 'private' and (p.proname like 'league\_%' or p.proname = 'leagues_tick'))
+     where (n.nspname = 'private' and p.proname ~ '^leagues?_')
         or (n.nspname = 'public' and (p.proname like 'rpc\_league%' or p.proname in (
               'rpc_my_leagues', 'rpc_create_league', 'rpc_join_league', 'rpc_update_league', 'rpc_invite_to_league',
               'rpc_cancel_league_invite', 'rpc_decline_league_invite', 'rpc_remove_league_member',
               'rpc_rename_league_team', 'rpc_leave_league', 'rpc_delete_league', 'rpc_start_league_draft',
               'rpc_save_league_lineup')))
   loop
-    execute format('revoke all on function %s from public, anon, authenticated', f.sig);
+    execute format('revoke all on routine %s from public, anon, authenticated', f.sig);
     if f.ns = 'public' then
       execute format('grant execute on function %s to authenticated', f.sig);
     end if;
@@ -2456,6 +2591,34 @@ $$;
 
 revoke all on function rpc_admin_user_text(uuid) from public, anon, authenticated;
 
+-- 0008's account deletion, leaving their leagues first: one league at a time
+-- and in the order everything else takes them, so it can't deadlock with a
+-- league that's moving on.
+create or replace function rpc_delete_my_account()
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  me uuid := auth.uid();
+  m  league_members;
+begin
+  if me is null then
+    raise exception 'not signed in';
+  end if;
+  for m in select * from league_members x where x.user_id = me and x.status = 'active' order by x.league_id loop
+    perform private.league_member_leaves(m.id);
+  end loop;
+  -- Reactions this user left on other people's posts have no cascade path;
+  -- the ones on their own posts go with the posts.
+  delete from feed_reactions where user_id = me;
+  delete from auth.users where id = me;
+end $$;
+
+revoke all on function rpc_delete_my_account() from public, anon;
+grant execute on function rpc_delete_my_account() to authenticated;
+
 -- ---------------------------------------------------------------------------
 -- 16. Every five minutes, where pg_cron is on
 -- ---------------------------------------------------------------------------
@@ -2463,7 +2626,7 @@ revoke all on function rpc_admin_user_text(uuid) from public, anon, authenticate
 do $$
 begin
   if exists (select 1 from pg_extension where extname = 'pg_cron') then
-    perform cron.schedule('leagues-tick', '*/5 * * * *', 'select private.leagues_tick()');
+    perform cron.schedule('leagues-tick', '*/5 * * * *', 'call private.leagues_tick()');
   end if;
 end;
 $$;

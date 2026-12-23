@@ -153,7 +153,7 @@ test('the tables are closed, and nobody signed out can call anything', async () 
     ['rpc_league_set_queue', { p_items: ['act:run'] }],
     ['rpc_league_set_autopilot', { p_on: true }],
     ['rpc_league_pause_draft', { p_paused: true }],
-    ['rpc_league_force_pick', { p_member_id: mine }],
+    ['rpc_league_force_pick', { p_member_id: mine, p_pick: 1 }],
     ['rpc_save_league_lineup', { p_week: 1, p_goals: '[]', p_starters: [] }],
     ['rpc_league_swap', { p_drop: 'act:run', p_add: 'act:walk' }],
     ['rpc_league_week_off', { p_on: true }],
@@ -168,13 +168,16 @@ test('making and joining a league: consent, names, codes, limits', async () => {
   const [ann, bob, cat] = [await person('ann'), await person('bob'), await person('cat')];
   assert.match(await refused(ann, 'rpc_create_league', { ...NEW, p_consent: false, p_consent_version: '1' }), /Agree/);
   assert.match(await refused(ann, 'rpc_create_league', { ...NEW, ...YES, p_season_weeks: 5 }), /from the list/);
-  for (const name of ['', 'x', 'a'.repeat(31), '\u200b\u200b\u200b', '!!!']) {
+  for (const name of ['', 'x', 'a'.repeat(31), '\u200b\u200b\u200b', '\u3164\u3164\u3164', '!!!']) {
     assert.match(await refused(ann, 'rpc_create_league', { ...NEW, ...YES, p_name: name }), /names are 2 to 30|at least one letter/, name);
   }
-  for (const name of ['Rust Strength HQ', 'RustStrength', 'League Admin', 'official league', 'KKK Gym', 'H1tler fans', 'F A G G O T']) {
+  for (const name of ['Rust Strength HQ', 'RustStrength', 'League Admin', 'Official App League', 'KKK Gym', 'H1tler fans', 'F A G G O T', 'cuntface', 'c u n t', 'f\u00e0ggot',
+    'Admins', 'Moderators', 'Rust Staff', 'official_support', 'nazi_gym', 'Rust - Strength', 'Rust\u00adStrength', '\u0410dmin', 'Support', 'Paedos']) {
     assert.match((await refused(ann, 'rpc_create_league', { ...NEW, ...YES, p_name: name })) ?? 'allowed', /mistaken for|Pick another|everyone/i, name);
   }
-  for (const name of ['Scunthorpe Lifters', 'Grape Apes', 'Unofficial', 'Raccoons', 'Équipe 1', 'Montañas', '  Two   Spaces ']) {
+  for (const name of ['Scunthorpe Lifters', 'Grape Apes', 'Unofficial', 'Raccoons', 'Équipe 1', 'Montañas', '  Two   Spaces ', 'Toujours en retard', 'Team Kike',
+    'Pedo Libre', 'Ski Heil', 'Petri Heil', 'Maine Coons', 'Support Crew', 'Lift Support', 'Official Slackers', 'Trust Strength', 'Spic and Span',
+    'Chink in the Armor', 'Dani G Gang', 'Железо']) {
     const id = await call(ann, 'rpc_create_league', { ...NEW, ...YES, p_name: name });
     assert.equal((await view(ann, id)).name, name.trim().replace(/\s+/g, ' '));
     await call(ann, 'rpc_delete_league', { p_league_id: id });
@@ -234,6 +237,15 @@ test('making and joining a league: consent, names, codes, limits', async () => {
   assert.equal(v.name, 'Iron Friends');
   await call(ann, 'rpc_remove_league_member', { p_league_id: id, p_member_id: teamOf(v, cat).member_id });
   assert.match(await refused(cat, 'rpc_league', { p_league_id: id }), /not in this league/);
+  // Not back with the code they had, nor in on an invite they sent.
+  const newCode = (await view(ann, id)).join_code;
+  assert.notEqual(newCode, v.join_code);
+  assert.equal(await call(cat, 'rpc_join_league', { p_league_id: null, p_code: v.join_code, p_team_name: 'Cat', ...YES }), null);
+  const fay = await person('fay');
+  await befriend(bob, fay);
+  await call(bob, 'rpc_invite_to_league', { p_league_id: id, p_user_id: fay });
+  await call(ann, 'rpc_remove_league_member', { p_league_id: id, p_member_id: teamOf(v, bob).member_id });
+  assert.equal((await call(fay, 'rpc_my_leagues')).invites.length, 0);
 
   // Five open leagues at most.
   for (let i = 0; i < 4; i += 1) await call(ann, 'rpc_create_league', { ...NEW, ...YES });
@@ -244,7 +256,7 @@ test('making and joining a league: consent, names, codes, limits', async () => {
   for (let i = 0; i < 10; i += 1) {
     assert.equal(await call(eve, 'rpc_league_preview', { p_league_id: null, p_code: `WRONG${i}` }), null);
   }
-  assert.match(await refused(eve, 'rpc_league_preview', { p_league_id: null, p_code: v.join_code }), /Try again in an hour/);
+  assert.match(await refused(eve, 'rpc_league_preview', { p_league_id: null, p_code: newCode }), /Try again in an hour/);
 });
 
 test('twelve teams fill a league', async () => {
@@ -275,6 +287,8 @@ test('blocks keep people out of each other\'s leagues, and hide names in one the
   await befriend(bob, cat);
   await call(bob, 'rpc_invite_to_league', { p_league_id: id, p_user_id: cat });
   assert.equal((await call(cat, 'rpc_my_leagues')).invites.length, 0, 'an invite they could never use');
+  assert.equal((await view(bob, id)).invites.length, 1);
+  assert.equal((await view(ann, id)).invites.length, 0, 'whoever runs it isn\'t shown someone who blocked them');
 
   await call(dan, 'rpc_join_league', { p_league_id: null, p_code: code, p_team_name: 'Dan Can', ...YES });
   await call(ann, 'rpc_start_league_draft', { p_league_id: id });
@@ -373,8 +387,9 @@ test('a snake draft with a queue, the night pause, missed picks and autopilot', 
   assert.equal(d.picks[7].name, 'Leg Press');
   const catTeam = d.teams.find((t) => t.position === 3).member_id;
   assert.equal(d.on_clock, catTeam);
-  assert.match(await refused(ann, 'rpc_league_force_pick', { p_league_id: id, p_member_id: d.my_member_id }), /already picked/);
-  d = await call(ann, 'rpc_league_force_pick', { p_league_id: id, p_member_id: catTeam });
+  assert.match(await refused(ann, 'rpc_league_force_pick', { p_league_id: id, p_member_id: d.my_member_id, p_pick: 9 }), /already picked/);
+  assert.match(await refused(ann, 'rpc_league_force_pick', { p_league_id: id, p_member_id: catTeam, p_pick: 8 }), /already picked/, 'only the turn that was on screen');
+  d = await call(ann, 'rpc_league_force_pick', { p_league_id: id, p_member_id: catTeam, p_pick: d.current_pick });
   assert.equal(d.status, 'active');
   assert.equal(d.current_pick, null);
   assert.equal(d.picks.length, 9);
@@ -606,7 +621,7 @@ test('points: goals, starters, records, and what never counts', async () => {
 test('holds, assisted sets and pounds against kilos make records the right way', async () => {
   await at('2027-02-10T12:00:00Z');
   const ann = await person('ann', { unit: 'kg' });
-  const record = async (name) => (await one(`select private.league_beat_record($1, $2, '2027-02-08', '2027-02-14') as r`, [ann, library[name]])).r;
+  const record = async (name) => (await one(`select private.league_beat_record($1, $2, '2027-02-08Z', '2027-02-15Z') as r`, [ann, library[name]])).r;
   await workout(ann, '2027-01-05T12:00:00Z', [['Plank', 0, 1, { seconds: 60 }]]);
   await workout(ann, '2027-02-09T12:00:00Z', [['Plank', 0, 1, { seconds: 60 }]]);
   assert.equal(await record('Plank'), false, 'matching it isn\'t beating it');
@@ -763,13 +778,13 @@ test('a season nobody opened for weeks catches up in one go, the same as a watch
   const start = (await view(people[0], id)).start_date;
   for (let w = 1; w <= 6; w += 1) await trainWeek(start, w, people, (p) => 16 - people.indexOf(p) * 2);
   await at(day(start, 9, 1, '12:00:00'));
-  assert.ok((await one(`select private.leagues_tick() as n`)).n >= 1);
+  await db.query(`call private.leagues_tick()`);
+  assert.equal((await one(`select status from leagues where id = $1`, [id])).status, 'finished', 'with nobody looking');
   const v = await view(people[0], id);
-  assert.equal(v.status, 'finished');
   assert.equal(teamOf(v, people[0]).final_rank, 1);
   const kept = await rows(`select distinct source from league_lineups li join league_members m on m.id = li.member_id where m.league_id = $1 order by 1`, [id]);
   assert.deepEqual(kept.map((r) => r.source), ['auto', 'carried']);
-  assert.equal((await one(`select private.leagues_tick() as n`)).n, 0, 'nothing left to do');
+  assert.equal((await one(`select private.league_due(l) as due from leagues l where l.id = $1`, [id])).due, false, 'nothing left to do');
 });
 
 test('a week off, and playing whoever is on one', async () => {
@@ -852,7 +867,7 @@ test('leaving mid-season keeps the schedule whole and takes their details', asyn
   }
 
   // Dan deletes his account: the same thing happens.
-  await call(dan, 'rpc_delete_account').catch(async () => db.query(`delete from auth.users where id = $1`, [dan]));
+  await call(dan, 'rpc_delete_my_account');
   assert.equal((await rows(`select 1 from auth.users where id = $1`, [dan])).length, 0);
   v = await view(bob, id);
   assert.equal(v.members.filter((m) => m.status === 'left').length, 2);
@@ -901,6 +916,105 @@ test('under two teams the league ends, and can still be left', async () => {
   // And the last one out of a league that never started takes it along.
   await db.query(`delete from auth.users where id = $1`, [bob]);
   assert.equal((await rows(`select 1 from leagues where id = $1`, [forming])).length, 0);
+});
+
+test('whoever is left when a final loses a finalist has won', async () => {
+  await at(NOW);
+  const [ann, bob] = [await person('ann'), await person('bob')];
+  const id = await league(ann, [bob]);
+  await call(ann, 'rpc_start_league_draft', { p_league_id: id });
+  const start = (await view(ann, id)).start_date;
+  for (let w = 1; w <= 4; w += 1) await trainWeek(start, w, [ann, bob], (p) => (p === ann ? 16 : 12));
+  await at(day(start, 5, 2, '12:00:00'));
+  await call(ann, 'rpc_leave_league', { p_league_id: id });
+  const v = await view(bob, id);
+  assert.equal(v.status, 'finished');
+  assert.equal(teamOf(v, bob).final_rank, 1);
+  assert.equal((await call(bob, 'rpc_my_leagues')).leagues.find((l) => l.id === id).champion, 'Team 2');
+});
+
+test('one person\'s impossible numbers never stop the others', async () => {
+  await at(NOW);
+  const [ann, bob] = [await person('ann'), await person('bob')];
+  // Before the draft, during a week, and in the exercise they start.
+  await activity(bob, '2026-12-29T10:00:00Z', 'run', 30, 1e306);
+  const id = await league(ann, [bob]);
+  await call(ann, 'rpc_start_league_draft', { p_league_id: id });
+  const start = (await view(ann, id)).start_date;
+  await at(day(start, 1, 0, '09:00:00'));
+  await view(ann, id);
+  for (const km of [1e308, 'NaN', 'Infinity', 5]) await activity(bob, day(start, 1, 1, '10:00:00'), 'run', 30, km);
+  await workout(bob, day(start, 1, 0, '10:00:00'), [['Pull-Up', 0, 5, { bodyweight: true, added: 10, e1rm: 0 }]]);
+  await workout(bob, day(start, 1, 2, '10:00:00'), [['Pull-Up', 1e308, 5, { bodyweight: true, added: 1e308, e1rm: 1e308 }]]);
+  await db.query(
+    `update league_lineups li set goals = $2, starters = $3 from league_members m where m.id = li.member_id and m.user_id = $1 and m.league_id = $4`,
+    [bob, JSON.stringify([{ kind: 'distance', target: 5000, usual: 5000, level: 'steady' }]), [`ex:${library['Pull-Up']}`], id]);
+  const mine = (await week(bob, id, 1)).teams.find((t) => t.goals.some((g) => 'actual' in g));
+  assert.equal(mine.goals[0].actual, 5000, 'the one real run counts');
+  await at(day(start, 2, 1, '12:00:00'));
+  const v = await view(ann, id);
+  assert.ok(v.schedule.filter((m) => m.week === 1).every((m) => m.final));
+  assert.equal(v.current_week, 2);
+  await call(bob, 'rpc_leave_league', { p_league_id: id });
+});
+
+test('a list inside a list can\'t get into a lineup or a queue', async () => {
+  await at(NOW);
+  const [ann, bob] = [await person('ann'), await person('bob')];
+  const id = await league(ann, [bob], { p_pick_seconds: 28800 });
+  await call(ann, 'rpc_start_league_draft', { p_league_id: id });
+  const nested = (items) => `{${items.map((i) => `{"${i}"}`).join(',')}}`;
+  const queue = await call(ann, 'rpc_league_set_queue', { p_league_id: id, p_items: nested(['act:yoga', 'act:run']) });
+  assert.deepEqual(queue.queue.map((q) => q.item), ['act:yoga', 'act:run']);
+  for (const u of [ann, bob]) await call(u, 'rpc_league_set_autopilot', { p_league_id: id, p_on: true });
+  const li = await lineup(ann, id, 1);
+  const saved = await call(ann, 'rpc_save_league_lineup', {
+    p_league_id: id, p_week: 1, p_goals: JSON.stringify(li.goals.map(({ kind, target }) => ({ kind, target }))), p_starters: nested(li.roster.map((i) => i.item)),
+  });
+  assert.equal(saved.starters.length, 3);
+  assert.match(
+    await errorOf(() => db.query(`update league_lineups set starters = '{{act:run}}' where member_id = (select id from league_members where league_id = $1 and user_id = $2)`, [id, ann])),
+    /check constraint/,
+  );
+});
+
+test('changing time zone never reopens a week, or counts a workout twice', async () => {
+  await at(NOW);
+  const [ann, bob] = [await person('ann', { tz: 'Asia/Tokyo' }), await person('bob')];
+  const id = await league(ann, [bob]);
+  await call(ann, 'rpc_start_league_draft', { p_league_id: id });
+  const start = (await view(ann, id)).start_date;
+  const move = (tz) => db.query(`update profiles set time_zone = $2 where user_id = $1`, [ann, tz]);
+  // Tuesday 00:30 in Tokyo: locked, and still locked from Honolulu.
+  await at(day(start, 1, 0, '15:30:00'));
+  const goalsOf = (li) => JSON.stringify(li.goals.map(({ kind, target }) => ({ kind, target })));
+  let li = await lineup(ann, id, 1);
+  assert.equal(new Date(li.locks_at).toISOString(), `${day(start, 1, 0, '15:00:00').slice(0, 19)}.000Z`);
+  await move('Pacific/Honolulu');
+  li = await lineup(ann, id, 1);
+  assert.equal(new Date(li.locks_at).toISOString(), `${day(start, 1, 0, '15:00:00').slice(0, 19)}.000Z`);
+  assert.match(await refused(ann, 'rpc_save_league_lineup', { p_league_id: id, p_week: 1, p_goals: goalsOf(li), p_starters: [] }), /locked/);
+
+  // The week ends when Tokyo's does (Sunday 15:00 UTC), and the next begins there.
+  await sameGoals(ann, id, 1);
+  await workout(ann, day(start, 1, 6, '14:00:00'), bench3());
+  await workout(ann, day(start, 1, 6, '16:00:00'), bench3());
+  await at(day(start, 2, 1, '12:00:00'));
+  await view(ann, id);
+  await sameGoals(ann, id, 2);
+  const mine = async (w) => (await week(ann, id, w)).teams.find((t) => t.goals.some((g) => 'actual' in g)).goals.find((g) => g.kind === 'sets').actual;
+  assert.deepEqual([await mine(1), await mine(2)], [3, 3]);
+});
+
+test('the season starts on a Monday nobody has reached', async () => {
+  // Sunday evening in Chicago is already Monday in Auckland.
+  await at('2027-01-10T23:00:00Z');
+  const [ann, bob] = [await person('ann', { tz: 'America/Chicago' }), await person('bob', { tz: 'Pacific/Auckland' })];
+  const id = await league(ann, [bob]);
+  await call(ann, 'rpc_start_league_draft', { p_league_id: id });
+  const v = await view(ann, id);
+  assert.equal(v.start_date, '2027-01-18');
+  assert.equal(v.current_week, 0);
 });
 
 test('cheers are three a week, from the list', async () => {
@@ -958,10 +1072,10 @@ test('leagues that never start are cleared away after 60 days', async () => {
   const ann = await person('ann');
   const id = await league(ann, []);
   await at('2027-03-06T15:00:00Z');
-  await db.query(`select private.leagues_tick()`);
+  await db.query(`call private.leagues_tick()`);
   assert.equal((await rows(`select 1 from leagues where id = $1`, [id])).length, 1);
   await at('2027-03-08T15:00:00Z');
-  await db.query(`select private.leagues_tick()`);
+  await db.query(`call private.leagues_tick()`);
   assert.equal((await rows(`select 1 from leagues where id = $1`, [id])).length, 0);
 });
 

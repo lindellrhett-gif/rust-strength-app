@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
-import { draftPollMs } from '@/domain/leagues/draft';
+import { draftPollMs, laterDraft } from '@/domain/leagues/draft';
+import { refused } from '@/domain/leagues/refusal';
 import {
   LEAGUE_CONSENT_VERSION,
   type League,
@@ -12,7 +13,8 @@ import {
   type MyLeagues,
   type PoolItem,
 } from '@/domain/leagues/types';
-import { qk } from '@/lib/queryClient';
+import { isFromLastTime, qk } from '@/lib/queryClient';
+import { shouldRetry } from '@/lib/sessionGuard';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
 
@@ -26,11 +28,15 @@ import { useAuth } from '@/providers/AuthProvider';
  */
 const NOW_OR_NEVER = { networkMode: 'always', retry: false } as const;
 
+/** For every query here: what the server refused once it refuses again, so only a failure to reach it is retried. */
+const UNLESS_REFUSED = {
+  retry: (failures: number, error: unknown) => !refused(error) && shouldRetry(failures, error),
+} as const;
+
 /** The server says these in plain words; anything else gets a plain line of ours. */
 export function leagueError(error: unknown): string {
-  const e = error as { code?: string; message?: string } | null;
-  // P0001: a "raise exception" written to be read. 42501: consent is missing.
-  if (e?.message && (e.code === 'P0001' || e.code === '42501')) return e.message;
+  const message = (error as { message?: string } | null)?.message;
+  if (message && refused(error)) return message;
   return "That didn't go through. Check your connection and try again.";
 }
 
@@ -38,6 +44,7 @@ export function leagueError(error: unknown): string {
 export function useMyLeagues() {
   const { userId } = useAuth();
   return useQuery({
+    ...UNLESS_REFUSED,
     queryKey: qk.leagues,
     enabled: !!userId,
     queryFn: async (): Promise<MyLeagues | null> => {
@@ -50,13 +57,20 @@ export function useMyLeagues() {
   });
 }
 
-export function useLeague(leagueId: string | undefined) {
+/**
+ * One league, or null once you've left or deleted it here (useExitLeague).
+ *
+ * While people are joining, a screen that says it's `onScreen` asks again
+ * every so often, so others' names appear without a pull.
+ */
+export function useLeague(leagueId: string | undefined, onScreen = false) {
   return useQuery({
+    ...UNLESS_REFUSED,
     queryKey: qk.league(leagueId ?? ''),
     enabled: !!leagueId,
-    // While people are joining, others' names appear without a pull.
-    refetchInterval: (query) => (query.state.data?.status === 'forming' ? 15_000 : false),
-    queryFn: async (): Promise<League> => {
+    refetchInterval: ({ state }) =>
+      onScreen && state.data?.status === 'forming' && !refused(state.error) ? 15_000 : false,
+    queryFn: async (): Promise<League | null> => {
       const { data, error } = await supabase.rpc('rpc_league', { p_league_id: leagueId! });
       if (error) throw error;
       return data as unknown as League;
@@ -67,6 +81,7 @@ export function useLeague(leagueId: string | undefined) {
 /** Everyone's points for one week, live until it's final. */
 export function useLeagueWeek(leagueId: string | undefined, week: number | null | undefined) {
   return useQuery({
+    ...UNLESS_REFUSED,
     queryKey: qk.leagueWeek(leagueId ?? '', week ?? 0),
     enabled: !!leagueId && !!week && week > 0,
     queryFn: async (): Promise<LeagueWeek> => {
@@ -80,6 +95,7 @@ export function useLeagueWeek(leagueId: string | undefined, week: number | null 
 /** Your lineup for one week, with what each goal can be set to. */
 export function useLeagueLineup(leagueId: string | undefined, week: number | null | undefined) {
   return useQuery({
+    ...UNLESS_REFUSED,
     queryKey: qk.leagueLineup(leagueId ?? '', week ?? 0),
     enabled: !!leagueId && !!week && week > 0,
     queryFn: async (): Promise<LeagueLineup> => {
@@ -93,13 +109,18 @@ export function useLeagueLineup(leagueId: string | undefined, week: number | nul
 /**
  * The draft room. Asks again every few seconds while someone is drafting with
  * the 60-second clock, and much less often with the 8-hour one; the server
- * makes any overdue pick when it's asked.
+ * makes any overdue pick when it's asked. Not after a refusal: you're out of
+ * the league, or it's gone.
  */
 export function useLeagueDraft(leagueId: string | undefined, focused: boolean) {
   return useQuery({
+    ...UNLESS_REFUSED,
     queryKey: qk.leagueDraft(leagueId ?? ''),
     enabled: !!leagueId,
-    refetchInterval: (query) => (focused && query.state.data ? draftPollMs(query.state.data) : false),
+    // One kept from the last launch isn't shown as current, so it's asked for again even seconds later.
+    refetchOnMount: ({ state }) => (isFromLastTime(state.dataUpdatedAt) ? 'always' : true),
+    refetchInterval: ({ state }) =>
+      focused && state.data && !refused(state.error) ? draftPollMs(state.data) : false,
     queryFn: async (): Promise<LeagueDraft> => {
       const { data, error } = await supabase.rpc('rpc_league_draft', { p_league_id: leagueId! });
       if (error) throw error;
@@ -111,6 +132,7 @@ export function useLeagueDraft(leagueId: string | undefined, focused: boolean) {
 /** Everything that can be drafted, with how often you've done it. */
 export function useLeaguePool(leagueId: string | undefined) {
   return useQuery({
+    ...UNLESS_REFUSED,
     queryKey: qk.leaguePool(leagueId ?? ''),
     enabled: !!leagueId,
     staleTime: 10 * 60_000,
@@ -266,13 +288,34 @@ export function useLeagueAction(leagueId: string) {
   return useMutation({
     ...NOW_OR_NEVER,
     mutationFn: (action: LeagueAction) => runAction(leagueId, action),
+    onSuccess: (_, action) => {
+      if (action.type !== 'update') return;
+      // The refetch below takes a moment, and until it lands the setting would show what it was before.
+      client.setQueryData<League | null>(
+        qk.league(leagueId),
+        (league) =>
+          league && {
+            ...league,
+            name: action.name ?? league.name,
+            season_weeks: action.seasonWeeks ?? league.season_weeks,
+            draft_rounds: action.draftRounds ?? league.draft_rounds,
+            pick_seconds: action.pickSeconds ?? league.pick_seconds,
+          },
+      );
+    },
     // After a refusal too: it usually means the league moved on under the screen.
     onSettled: () => refreshLeague(client, leagueId),
   });
 }
 
-/** Leave a league, or delete one you run before its season starts. The screens for it are gone afterwards. */
-export function useExitLeague(leagueId: string) {
+/**
+ * Leave a league, or delete one you run before its season starts.
+ *
+ * Everything that follows happens here and not in the caller's mutate: the
+ * settings screen can be swiped away before the server answers, and callbacks
+ * given to mutate don't run after that. `onFailed` is run either way.
+ */
+export function useExitLeague(leagueId: string, onFailed: (how: 'leave' | 'delete', error: unknown) => void) {
   const client = useQueryClient();
   return useMutation({
     ...NOW_OR_NEVER,
@@ -282,12 +325,18 @@ export function useExitLeague(leagueId: string) {
       });
       if (error) throw error;
     },
-    onSuccess: () => {
-      // Not refetched: the server would refuse it, and the screen under the
-      // Leagues list would flash an error on its way out.
-      client.removeQueries({ queryKey: qk.league(leagueId) });
+    onSuccess: async () => {
+      const queryKey = qk.league(leagueId);
+      // Anything on its way would put back what is cleared here.
+      await client.cancelQueries({ queryKey });
+      client.removeQueries({ queryKey, predicate: (query) => query.queryKey.length > queryKey.length });
+      // Null rather than refetched, which the server would refuse: the league's
+      // screens see it and leave (useLeaveWhenGone). Dated long ago, so it's
+      // never saved to the phone or taken for the answer after joining again.
+      client.setQueryData(queryKey, null, { updatedAt: 0 });
       void client.invalidateQueries({ queryKey: qk.leagues, exact: true });
     },
+    onError: (error, how) => onFailed(how, error),
   });
 }
 
@@ -327,8 +376,12 @@ export type DraftAction =
   | { type: 'queue'; items: string[] }
   | { type: 'autopilot'; on: boolean }
   | { type: 'pause'; paused: boolean }
-  /** The commissioner has the server pick for whoever is on the clock. */
-  | { type: 'pick-for'; memberId: string };
+  /**
+   * The commissioner has the server pick for whoever is on the clock. `pick` is
+   * the one they were looking at when they asked: with two picks in a row for
+   * the same person, their name alone wouldn't say which.
+   */
+  | { type: 'pick-for'; memberId: string; pick: number };
 
 export function useDraftAction(leagueId: string) {
   const client = useQueryClient();
@@ -346,7 +399,11 @@ export function useDraftAction(leagueId: string) {
           case 'pause':
             return supabase.rpc('rpc_league_pause_draft', { p_league_id: leagueId, p_paused: action.paused });
           case 'pick-for':
-            return supabase.rpc('rpc_league_force_pick', { p_league_id: leagueId, p_member_id: action.memberId });
+            return supabase.rpc('rpc_league_force_pick', {
+              p_league_id: leagueId,
+              p_member_id: action.memberId,
+              p_pick: action.pick,
+            });
         }
       };
       const { data, error } = await call();
@@ -354,11 +411,20 @@ export function useDraftAction(leagueId: string) {
       return data as unknown as LeagueDraft;
     },
     onMutate: () => client.cancelQueries({ queryKey: qk.leagueDraft(leagueId) }),
-    onSuccess: (draft) => {
-      client.setQueryData(qk.leagueDraft(leagueId), draft);
-      void client.invalidateQueries({ queryKey: qk.leagues, exact: true });
+    onSuccess: async (draft, action) => {
+      const queryKey = qk.leagueDraft(leagueId);
+      // A poll that set off after this did may have read the draft from before it, and would undo it on screen.
+      await client.cancelQueries({ queryKey });
+      if (laterDraft(client.getQueryData<LeagueDraft>(queryKey), draft) === draft) {
+        client.setQueryData(queryKey, draft);
+      } else {
+        void client.invalidateQueries({ queryKey });
+      }
+      const over = draft.status !== 'drafting';
+      // The list of leagues says whose pick it is, and nothing about anyone's queue.
+      if (over || action.type !== 'queue') void client.invalidateQueries({ queryKey: qk.leagues, exact: true });
       // The last pick starts the season.
-      if (draft.status !== 'drafting') void client.invalidateQueries({ queryKey: qk.league(leagueId) });
+      if (over) void client.invalidateQueries({ queryKey: qk.league(leagueId) });
     },
     onError: () => void client.invalidateQueries({ queryKey: qk.leagueDraft(leagueId) }),
   });

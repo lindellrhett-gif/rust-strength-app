@@ -5,6 +5,7 @@ import {
   formatGoalAmount,
   goalHelp,
   goalIcon,
+  goalLevel,
   goalPoints,
   goalTargetLine,
   goalTitle,
@@ -15,6 +16,7 @@ import {
   maxGoalPoints,
   stepTarget,
   targetStep,
+  type SavedGoal,
 } from '@/domain/leagues/goals';
 import type { GoalKind, GoalLevel, GoalOption, LineupGoal } from '@/domain/leagues/types';
 
@@ -279,6 +281,42 @@ describe('lineupProblem', () => {
     expect(lineupProblem(goals('workouts', 'sets', 'muscles', 'cardio'), options.slice(0, 3))).toBe(
       "Cardio minutes can't be a goal this week, so pick another",
     );
+  });
+});
+
+describe('a goal already in the lineup', () => {
+  // Saved as a stretch against a usual of 4; a late workout has since moved the usual, and the limits with it.
+  const saved: SavedGoal[] = [
+    { kind: 'sets', target: 5, level: 'stretch', usual: 4 },
+    { kind: 'workouts', target: 3, level: 'steady', usual: 3 },
+    { kind: 'muscles', target: 3, level: 'steady', usual: 3 },
+    { kind: 'steps', target: 3, level: 'steady', usual: 3 },
+  ];
+  const now = [
+    option('sets', { usual: 20, min: 10, max: 30 }),
+    ...(['workouts', 'muscles', 'steps', 'rest'] as const).map((kind) => option(kind, { usual: 3, min: 2, max: 6 })),
+  ];
+  const goals = saved.map(({ kind, target }): LineupGoal => ({ kind, target }));
+  const withSets = (target: number) => goals.map((g) => (g.kind === 'sets' ? { ...g, target } : g));
+
+  it('stays as it was saved, limits and level both, so changing only a starter saves', () => {
+    expect(lineupProblem(goals, now, saved)).toBeNull();
+    expect(goalLevel(goals[0], now, saved)).toBe('stretch');
+  });
+
+  it('answers to this week’s limits and usual once it’s changed, or if it was never saved', () => {
+    expect(lineupProblem(withSets(6), now, saved)).toBe('The target for working sets is too low this week');
+    expect(goalLevel({ kind: 'sets', target: 6 }, now, saved)).toBe('steady');
+    expect(goalLevel({ kind: 'sets', target: 25 }, now, saved)).toBe('stretch');
+    expect(lineupProblem(goals, now)).toBe('The target for working sets is too low this week');
+    // The same number on another goal isn't the same goal.
+    const swapped = goals.map((g) => (g.kind === 'sets' ? { kind: 'rest' as const, target: 7 } : g));
+    expect(lineupProblem(swapped, now, saved)).toBe('The target for rest days is too high this week');
+  });
+
+  it('can still be refused outright: steps you’ve stopped sharing', () => {
+    const closed = now.map((o) => (o.kind === 'steps' ? { ...o, available: false } : o));
+    expect(lineupProblem(goals, closed, saved)).toMatch(/Share your daily steps/);
   });
 });
 

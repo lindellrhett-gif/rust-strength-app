@@ -14,7 +14,15 @@ import {
 } from '@/domain/leagues/names';
 import { seasonAwards, weekAwards } from '@/domain/leagues/recap';
 import { RULES } from '@/domain/leagues/rules';
-import { leagueLine, leaguesNeedingYou, lockText, startText } from '@/domain/leagues/status';
+import {
+  asOfText,
+  leagueLine,
+  leaguesNeedingYou,
+  lockText,
+  nextLineupWeek,
+  pickByText,
+  startText,
+} from '@/domain/leagues/status';
 import {
   PICK_SECONDS_CHOICES,
   type GoalScore,
@@ -361,6 +369,61 @@ describe('lockText', () => {
       expect(plain(lockText(at, new Date(2027, month, day, 0, 5)))).toBe('Locks today at 11:59 PM');
       expect(plain(lockText(at, new Date(2027, month, day - 1, 0, 5)))).toBe('Locks Monday at 11:59 PM');
     }
+  });
+});
+
+describe('nextLineupWeek', () => {
+  const season = (current_week: number | null, status: League['status'] = 'active') => ({
+    status,
+    current_week,
+    total_weeks: 7,
+  });
+
+  it('is the week after this one, as far as the season goes', () => {
+    expect(nextLineupWeek(season(1), 1)).toBe(2);
+    expect(nextLineupWeek(season(6), 6)).toBe(7);
+    expect(nextLineupWeek(season(7), 7)).toBeNull();
+  });
+
+  it('is only offered from this week, which is as far ahead as the server goes', () => {
+    expect(nextLineupWeek(season(2), 1)).toBeNull();
+    expect(nextLineupWeek(season(2), 3)).toBeNull();
+    // Before week 1, week 1 is itself the next one.
+    expect(nextLineupWeek(season(0), 1)).toBeNull();
+    expect(nextLineupWeek(season(null, 'forming'), 1)).toBeNull();
+    expect(nextLineupWeek(season(7, 'finished'), 7)).toBeNull();
+  });
+});
+
+describe('pickByText', () => {
+  const at = (day: number, hour: number) => new Date(2027, 0, day, hour, 0);
+  const by = (deadline: Date, now: Date, mine = true) => plain(pickByText(deadline.toISOString(), now, mine));
+
+  it('names the time and the day it runs out', () => {
+    // Wednesday, January 6, at 10 PM: with the night in between, 8 hours is 2 PM the day after.
+    expect(by(at(7, 14), at(6, 22))).toBe('Pick by 2:00 PM tomorrow');
+    expect(by(at(7, 14), at(7, 0))).toBe('Pick by 2:00 PM today');
+    expect(by(at(9, 14), at(6, 22))).toBe('Pick by 2:00 PM Saturday');
+    expect(by(at(20, 14), at(6, 22))).toBe('Pick by 2:00 PM on January 20');
+    expect(by(at(7, 14), at(6, 22), false)).toBe('They have until 2:00 PM tomorrow');
+  });
+
+  it('says when it has run out', () => {
+    expect(by(at(7, 14), at(7, 14))).toBe('Time is up');
+    expect(by(at(7, 14), at(8, 9), false)).toBe('Time is up');
+  });
+});
+
+describe('asOfText', () => {
+  const now = new Date(2027, 0, 6, 9, 0);
+  const from = (day: number, hour: number, minute = 0) =>
+    plain(asOfText(new Date(2027, 0, day, hour, minute).getTime(), now));
+
+  it('gives the time for today, and the day as well for anything older', () => {
+    expect(from(6, 8, 12)).toBe('8:12 AM');
+    expect(from(5, 23, 59)).toBe('11:59 PM yesterday');
+    expect(from(4, 15, 12)).toBe('3:12 PM Monday');
+    expect(plain(asOfText(new Date(2026, 11, 20, 15, 12).getTime(), now))).toBe('3:12 PM on December 20');
   });
 });
 

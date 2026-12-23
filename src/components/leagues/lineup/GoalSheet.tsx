@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { TargetPicker, usualLine } from './TargetPicker';
 import { Button } from '@/components/Button';
 import { SettingsSheet } from '@/components/SettingsSheet';
-import { GOAL_KINDS, goalHelp, goalIcon, goalTitle } from '@/domain/leagues/goals';
+import { GOAL_KINDS, goalHelp, goalIcon, goalTitle, type SavedGoal } from '@/domain/leagues/goals';
 import type { GoalKind, GoalOption, LineupGoal } from '@/domain/leagues/types';
 import type { RunDistanceUnit } from '@/domain/running/units';
 import { colors } from '@/theme/colors';
@@ -29,6 +29,7 @@ export function GoalSheet({
   choosing,
   others,
   options,
+  saved,
   unit,
   onChoosing,
   onChange,
@@ -42,6 +43,8 @@ export function GoalSheet({
   /** Kinds in the other three places. */
   others: GoalKind[];
   options: GoalOption[];
+  /** The goals in the lineup as the server has it. */
+  saved: SavedGoal[];
   unit: RunDistanceUnit;
   onChoosing: (on: boolean) => void;
   onChange: (goal: LineupGoal) => void;
@@ -90,6 +93,7 @@ export function GoalSheet({
           <TargetPicker
             option={option}
             target={goal.target}
+            saved={saved}
             unit={unit}
             onChange={(target) => onChange({ kind: goal.kind, target })}
           />

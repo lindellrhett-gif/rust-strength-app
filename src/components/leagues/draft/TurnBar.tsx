@@ -1,20 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { DraftClock } from './DraftClock';
+import { DraftClock, PickBy } from './DraftClock';
 import { Button } from '@/components/Button';
-import { pickRound, picksUntilMe } from '@/domain/leagues/draft';
+import { clockStopsOvernight, pickRound, picksUntilMe, waitText } from '@/domain/leagues/draft';
 import type { LeagueDraft } from '@/domain/leagues/types';
 import { colors } from '@/theme/colors';
 import { radius, spacing, text } from '@/theme/typography';
-
-/** The clock that stops overnight (see "The draft" in store/LEAGUES.md). */
-export const SLOW_CLOCK_SECONDS = 28_800;
-
-function waitText(until: number | null): string {
-  if (until == null) return 'You have all your picks';
-  return until === 1 ? "You're next" : `${until} picks until yours`;
-}
 
 /**
  * Whose turn it is and how long they have. Your own turn fills the bar with
@@ -68,7 +60,7 @@ export function TurnBar({
   const large = fontScale > 1.3;
   const row = large ? styles.stack : styles.row;
   const words = large ? null : styles.words;
-  const slow = draft.pick_seconds === SLOW_CLOCK_SECONDS;
+  const slow = clockStopsOvernight(draft.pick_seconds);
   // Someone with no username has left, or is hidden by a block between the two of you.
   const canNudge = slow && !mine && !!team?.username && !team.left && !team.autopilot;
   return (
@@ -83,11 +75,21 @@ export function TurnBar({
           >
             {mine ? 'Your pick' : `${name} is picking`}
           </Text>
+          {slow && draft.deadline ? (
+            <PickBy
+              deadline={draft.deadline}
+              serverNow={draft.server_now}
+              fetchedAt={fetchedAt}
+              mine={mine}
+              onTimeUp={onTimeUp}
+              style={[styles.by, mine && styles.inkMine]}
+            />
+          ) : null}
           <Text style={[text.caption, styles.numbers, mine && styles.inkMine]}>
             {mine ? place : `${place} · ${waitText(picksUntilMe(draft))}`}
           </Text>
         </View>
-        {draft.deadline ? (
+        {!slow && draft.deadline ? (
           <DraftClock
             deadline={draft.deadline}
             serverNow={draft.server_now}
@@ -133,6 +135,7 @@ const styles = StyleSheet.create({
   titleMine: { color: colors.onPrimary, fontSize: 24, fontWeight: '800' },
   inkMine: { color: colors.onPrimary },
   numbers: { fontVariant: ['tabular-nums'] },
+  by: { ...text.body, fontWeight: '700' },
   clock: { color: colors.text, fontSize: 24, fontWeight: '800' },
   nudge: { minHeight: 44, paddingVertical: spacing.sm },
 });

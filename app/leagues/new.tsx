@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,7 +6,7 @@ import { Button, Field } from '@/components';
 import { keyboardAware } from '@/components/keyboard';
 import { ChoiceChips } from '@/components/leagues/ChoiceChips';
 import { ConsentCheck } from '@/components/leagues/ConsentCheck';
-import { openLeague, saying } from '@/components/leagues/leagueScreen';
+import { saying, useLeagueNav } from '@/components/leagues/leagueScreen';
 import { CLOCK_CHOICES, ROUND_CHOICES, roundsHelp, WEEK_CHOICES, weeksHelp } from '@/components/leagues/seasonChoices';
 import { useCreateLeague } from '@/data/leagues';
 import { useProfile } from '@/data/profile';
@@ -18,7 +17,7 @@ import { spacing, text } from '@/theme/typography';
 
 /** Starting a league: its name, how long it runs, how the draft goes, and your team in it. */
 export default function NewLeagueScreen() {
-  const router = useRouter();
+  const { openLeague } = useLeagueNav();
   const profile = useProfile();
   const create = useCreateLeague();
   const [name, setName] = useState('');
@@ -40,7 +39,7 @@ export default function NewLeagueScreen() {
     if (!agreed || nameProblem || teamProblem) return;
     create.mutate(
       { name: name.trim(), teamName: teamName.trim(), seasonWeeks, draftRounds, pickSeconds },
-      { onSuccess: (id) => openLeague(router, id), ...saying('Couldn’t start the league') },
+      { onSuccess: openLeague, ...saying('Couldn’t start the league') },
     );
   };
 

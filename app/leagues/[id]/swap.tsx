@@ -1,15 +1,16 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Field } from '@/components';
 import { keyboardAware } from '@/components/keyboard';
-import { LeagueSkeleton, LoadProblem } from '@/components/leagues/LoadState';
-import { goBackOrFriends, refused, saying } from '@/components/leagues/leagueScreen';
+import { LeagueSkeleton, LoadProblem, NoLeague } from '@/components/leagues/LoadState';
+import { saying, useLeagueNav } from '@/components/leagues/leagueScreen';
 import { leagueError, useLeague, useLeagueAction, useLeagueLineup, useLeaguePool } from '@/data/leagues';
 import { itemIcon, itemSubtitle, searchPool } from '@/domain/leagues/draft';
+import { refused } from '@/domain/leagues/refusal';
 import type { League, PoolItem, RosterItem } from '@/domain/leagues/types';
 import { colors } from '@/theme/colors';
 import { radius, spacing, text } from '@/theme/typography';
@@ -26,16 +27,7 @@ export default function SwapScreen() {
         <Swap league={data} />
       ) : (
         <View style={styles.content}>
-          {league.isLoading ? (
-            <LeagueSkeleton />
-          ) : (
-            <LoadProblem
-              title="Couldn't open this league"
-              message={leagueError(league.error)}
-              retrying={league.isFetching}
-              onRetry={() => void league.refetch()}
-            />
-          )}
+          <NoLeague league={league} />
         </View>
       )}
     </SafeAreaView>
@@ -43,7 +35,7 @@ export default function SwapScreen() {
 }
 
 function Swap({ league }: { league: League }) {
-  const router = useRouter();
+  const { goBack } = useLeagueNav();
   const pool = useLeaguePool(league.id);
   const lineup = useLeagueLineup(league.id, league.current_week);
   const action = useLeagueAction(league.id);
@@ -72,7 +64,7 @@ function Swap({ league }: { league: League }) {
           onPress: () =>
             action.mutate(
               { type: 'swap', drop: drop.item, add: add.item },
-              { onSuccess: () => goBackOrFriends(router), ...saying('Couldn’t swap') },
+              { onSuccess: goBack, ...saying('Couldn’t swap') },
             ),
         },
       ],
