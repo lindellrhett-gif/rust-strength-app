@@ -106,8 +106,9 @@ function HeaderIcons() {
   );
 }
 
-// Outside the component so the header isn't set afresh on every render.
-const HEADER_OPTIONS = { headerRight: () => <HeaderIcons /> };
+// Outside the component so the header isn't set afresh on every render. The title keeps its size as the icons do:
+// beside four of them there's no room for one that grows with the phone's text size.
+const HEADER_OPTIONS = { headerRight: () => <HeaderIcons />, headerTitleAllowFontScaling: false };
 
 /**
  * The Friends tab: who's around, then the stream of sessions from people you are

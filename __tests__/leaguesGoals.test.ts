@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import {
   GOAL_KINDS,
   formatGoalAmount,
+  formatGoalProgress,
+  formatGoalTarget,
   goalHelp,
   goalIcon,
   goalLevel,
@@ -194,6 +196,30 @@ describe('goalPoints', () => {
   it('gives nothing for a target that makes no sense', () => {
     expect(goalPoints('steady', 0, 5)).toBe(0);
     expect(goalPoints('steady', 5, NaN)).toBe(0);
+  });
+});
+
+describe('a distance target', () => {
+  it('is never less than what it takes', () => {
+    // 2.98 miles: running 2.9 wouldn't be enough.
+    expect(formatGoalTarget('distance', 4800, 'mi')).toBe('3 mi');
+    expect(goalTargetLine('distance', 4800, 'mi')).toBe('Run 3 mi');
+    expect(formatGoalTarget('distance', 5000, 'mi')).toBe('3.2 mi');
+    expect(formatGoalTarget('distance', 5000, 'km')).toBe('5 km');
+    // Three miles and half a mile, kept as whole metres.
+    expect(formatGoalTarget('distance', 4828, 'mi')).toBe('3 mi');
+    expect(formatGoalTarget('distance', 805, 'mi')).toBe('0.5 mi');
+    expect(formatGoalTarget('distance', 0, 'mi')).toBe('0 mi');
+  });
+
+  it('next to what was done: short of it until it’s met, and never short of it after', () => {
+    const run = (actual: number, target = 5000) => formatGoalProgress({ kind: 'distance', actual, target }, 'mi');
+    expect(run(4990)).toBe('3.1 of 3.2 mi');
+    expect(run(5000)).toBe('3.2 of 3.2 mi');
+    expect(run(8050)).toBe('5 of 3.2 mi');
+    expect(run(4828, 4828)).toBe('3 of 3 mi');
+    expect(formatGoalProgress({ kind: 'workouts', actual: 5, target: 4 }, 'mi')).toBe('5 of 4 days');
+    expect(formatGoalProgress({ kind: 'cardio', actual: 89.9, target: 90 }, 'mi')).toBe('89 of 90 min');
   });
 });
 

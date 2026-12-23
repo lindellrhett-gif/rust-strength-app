@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { formatGoalAmount, goalIcon, goalTitle, levelTitle } from '@/domain/leagues/goals';
+import { formatGoalProgress, goalIcon, goalTitle, levelTitle } from '@/domain/leagues/goals';
 import { pointsText } from '@/domain/leagues/standings';
 import type { GoalScore } from '@/domain/leagues/types';
 import type { RunDistanceUnit } from '@/domain/running/units';
@@ -11,8 +11,7 @@ import { radius, spacing, text } from '@/theme/typography';
 /** "3 of 4 days", when the numbers are yours to see. */
 function amounts(goal: GoalScore, unit: RunDistanceUnit): string | null {
   if (goal.actual == null || goal.target == null) return null;
-  const [done] = formatGoalAmount(goal.kind, goal.actual, unit).split(' ');
-  return `${done} of ${formatGoalAmount(goal.kind, goal.target, unit)}`;
+  return formatGoalProgress({ kind: goal.kind, actual: goal.actual, target: goal.target }, unit);
 }
 
 /**

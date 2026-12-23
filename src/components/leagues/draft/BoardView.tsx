@@ -23,8 +23,11 @@ export function BoardView({ draft }: { draft: LeagueDraft }) {
     (screen - spacing.lg * 2 - spacing.xs * (teams.length - 1)) / teams.length,
   );
   const mine = teams.findIndex((t) => t.is_me);
-  // Opens with your column in view, and a bit of the one before it.
-  const startX = Math.max(0, (mine - 0.5) * (column + spacing.xs));
+  // Opens on your column, with the one before it when both fit, and never past the last team.
+  const step = column + spacing.xs;
+  const before = step + column + spacing.lg * 2 <= screen ? 1 : 0;
+  const end = spacing.lg * 2 + step * teams.length - spacing.xs - screen;
+  const startX = Math.max(0, Math.min((mine - before) * step, end));
 
   return (
     <ScrollView horizontal contentOffset={{ x: startX, y: 0 }} contentContainerStyle={styles.board}>

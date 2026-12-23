@@ -199,7 +199,8 @@ describe('clockText', () => {
     expect(clockText(HOUR)).toBe('1h');
     expect(clockText(HOUR - SECOND)).toBe('59m');
     expect(clockText(12 * MINUTE + 59 * SECOND)).toBe('12m');
-    expect(clockText(MINUTE)).toBe('1m');
+    expect(clockText(MINUTE + SECOND)).toBe('1m');
+    expect(clockText(MINUTE)).toBe('1:00');
     expect(clockText(59 * SECOND)).toBe('0:59');
     expect(clockText(42 * SECOND)).toBe('0:42');
     expect(clockText(5 * SECOND)).toBe('0:05');

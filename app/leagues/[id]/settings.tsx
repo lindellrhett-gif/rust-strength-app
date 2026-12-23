@@ -14,7 +14,7 @@ import { ReportMember, type Person } from '@/components/leagues/ReportMember';
 import { CLOCK_CHOICES, ROUND_CHOICES, WEEK_CHOICES } from '@/components/leagues/seasonChoices';
 import { SettingGroup, SettingRow } from '@/components/SettingRow';
 import { useTextPrompt } from '@/components/TextPrompt';
-import { useExitLeague, useLeague, useLeagueAction, type LeagueAction } from '@/data/leagues';
+import { leagueError, useExitLeague, useLeague, useLeagueAction, type LeagueAction } from '@/data/leagues';
 import { leagueNameProblem, NAME_MAX, pickClockHelp, teamNameProblem } from '@/domain/leagues/names';
 import { refused } from '@/domain/leagues/refusal';
 import type { League, LeagueMember } from '@/domain/leagues/types';
@@ -59,20 +59,29 @@ function Settings({ league }: { league: League }) {
     title: string;
     now: string;
     problem: (name: string) => string | null;
-    save: (name: string) => void;
-  }) =>
-    ask({
-      title: what.title,
-      defaultValue: what.now,
-      maxLength: NAME_MAX,
-      onSubmit: (typed) => {
-        const name = typed.trim();
-        if (name === what.now) return;
-        const problem = what.problem(name);
-        if (problem) Alert.alert('Couldn’t save that', `${problem}.`);
-        else what.save(name);
-      },
-    });
+    change: (name: string) => LeagueAction;
+  }) => {
+    const askWith = (value: string) =>
+      ask({
+        title: what.title,
+        defaultValue: value,
+        maxLength: NAME_MAX,
+        onSubmit: (typed) => {
+          const name = typed.trim();
+          if (name === what.now) return;
+          const problem = what.problem(name);
+          if (problem) refuse(`${problem}.`, typed);
+          else action.mutate(what.change(name), { onError: (error) => refuse(leagueError(error), typed) });
+        },
+      });
+    // Back to what they typed, so one wrong letter isn't the whole name again.
+    const refuse = (why: string, typed: string) =>
+      Alert.alert('Couldn’t save that', why, [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Change it', onPress: () => askWith(typed) },
+      ]);
+    askWith(what.now);
+  };
 
   return (
     <>
@@ -88,7 +97,7 @@ function Settings({ league }: { league: League }) {
                     title: 'Team name',
                     now: me?.team_name ?? '',
                     problem: teamNameProblem,
-                    save: (teamName) => change({ type: 'rename-team', teamName }),
+                    change: (teamName) => ({ type: 'rename-team', teamName }),
                   })
           }
         />
@@ -102,7 +111,7 @@ function Settings({ league }: { league: League }) {
                     title: 'League name',
                     now: league.name,
                     problem: leagueNameProblem,
-                    save: (name) => change({ type: 'update', name }),
+                    change: (name) => ({ type: 'update', name }),
                   })
               : undefined
           }

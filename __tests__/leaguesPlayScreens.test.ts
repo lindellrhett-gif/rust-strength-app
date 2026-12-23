@@ -775,6 +775,22 @@ describe('the lineup', () => {
     expect(words(tree)).toContain('Your usual: 60 sets a week');
   });
 
+  test('a level is only chosen while the target is exactly its amount', () => {
+    const picked = (tree: ReactTestRenderer) =>
+      tree.root
+        .findAll((n) => (n.type as unknown) === 'Pressable' && n.props.accessibilityRole === 'radio')
+        .filter((n) => n.props.accessibilityState.checked)
+        .map((n) => n.props.accessibilityLabel.split(':')[0]);
+    const tree = render(LineupScreen);
+    press(tree, /^Goal 2: Working sets/);
+    press(tree, /^Push: /);
+    expect(picked(tree)).toEqual(['Push']);
+    press(tree, 'More');
+    expect(picked(tree)).toEqual([]);
+    press(tree, 'Less');
+    expect(picked(tree)).toEqual(['Push']);
+  });
+
   test('a starter that has left your team isn’t counted or sent', () => {
     mockLineup = lineup({ source: 'set', starters: ['ex:gone', 'ex:bench', 'ex:row'] });
     const tree = render(LineupScreen);

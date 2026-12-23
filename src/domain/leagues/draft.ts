@@ -90,12 +90,12 @@ export function clockStopsOvernight(pickSeconds: number): boolean {
   return pickSeconds >= 3600;
 }
 
-/** "7h 12m", "12m", then "0:42" for the last minute, then "Time is up". */
+/** "7h 12m", "12m", then "1:00" and "0:42" for the last minute, then "Time is up". */
 export function clockText(msLeft: number): string {
   if (!(msLeft > 0)) return 'Time is up';
   // Rounded up, so it never says 0:00 while there's still time to pick.
   const seconds = Math.ceil(msLeft / 1000);
-  return seconds < 60 ? formatClock(seconds) : formatDurationShort(seconds);
+  return seconds <= 60 ? formatClock(seconds) : formatDurationShort(seconds);
 }
 
 type Instant = string | number | Date;

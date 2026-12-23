@@ -21,6 +21,7 @@ import type {
   MyLeagues,
 } from '@/domain/leagues/types';
 import type { LeagueAction } from '@/data/leagues';
+import { NAME_MAX, teamNameProblem } from '@/domain/leagues/names';
 
 const mockRouter = {
   push: jest.fn(),
@@ -136,7 +137,8 @@ jest.mock('@/components/SettingRow', () => ({
 }));
 jest.mock('@/components/SharePrompt', () => ({ SharePrompt: 'SharePrompt' }));
 jest.mock('@/components/Skeleton', () => ({ SkeletonBlock: 'SkeletonBlock', SkeletonPulse: 'SkeletonPulse' }));
-jest.mock('@/components/TextPrompt', () => ({ useTextPrompt: () => [null, jest.fn()] }));
+const mockAsk = jest.fn();
+jest.mock('@/components/TextPrompt', () => ({ useTextPrompt: () => [null, mockAsk] }));
 
 jest.mock('@/data/feed', () => ({
   useFriendFeed: () => ({ data: [], refetch: jest.fn() }),
@@ -610,6 +612,24 @@ describe('league settings', () => {
     expect(pills(tree)[0]).toEqual(['Regular season', '6', false]);
   });
 
+  test.each([
+    ['the server', 'Bar Hoppers', true, 'Choose a different name.'],
+    ['a rule we know', 'x'.repeat(NAME_MAX + 1), false, `${teamNameProblem('x'.repeat(NAME_MAX + 1))}.`],
+  ])('a name refused by %s can be changed instead of typed again', (_, typed, sent, why) => {
+    const tree = render(SettingsScreen);
+    act(() => all(tree, 'SettingRow').find((n) => n.props.label === 'Your team')!.props.onPress());
+    act(() => mockAsk.mock.calls[0][0].onSubmit(typed));
+    expect(mockAction).toHaveBeenCalledTimes(sent ? 1 : 0);
+    if (sent) {
+      expect(mockAction).toHaveBeenCalledWith({ type: 'rename-team', teamName: typed }, { onError: expect.any(Function) });
+      act(() => mockAction.mock.calls[0][1].onError({ message: why }));
+    }
+    const [title, message, buttons] = mockAlert.mock.calls[0] as [string, string, { text: string; onPress?: () => void }[]];
+    expect([title, message]).toEqual(['Couldn’t save that', why]);
+    act(() => buttons.find((b) => b.text === 'Change it')!.onPress!());
+    expect(mockAsk).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Team name', defaultValue: typed }));
+  });
+
   test('taking someone out says the old code won’t bring them back', () => {
     const tree = render(SettingsScreen);
     act(() => all(tree, 'Pressable').find((n) => /@b$/.test(n.props.accessibilityLabel))!.props.onPress());
@@ -751,7 +771,7 @@ describe('the hub in season', () => {
     expect(button(render(HubScreen), NEXT)).toBeUndefined();
 
     mockLeague.data = inSeason({ current_week: 0 });
-    mockLineup = lineup({ week: 1 });
+    mockLineup = lineup({ week: 1, source: 'auto' });
     const early = render(HubScreen);
     act(() => button(early, 'Set your lineup')!.props.onPress());
     expect(mockRouter.push).toHaveBeenLastCalledWith(toWeek(1));
@@ -763,6 +783,14 @@ describe('the hub in season', () => {
     const tree = render(HubScreen);
     act(() => button(tree, NEXT)!.props.onPress());
     expect(mockRouter.push).toHaveBeenLastCalledWith(toWeek(3));
+  });
+
+  test('once you have set it, the button says change', () => {
+    mockLeague.data = inSeason();
+    mockLineup = lineup({ source: 'set', locked: false, locks_at: '2027-01-05T05:00:00Z' });
+    const tree = render(HubScreen);
+    expect(button(tree, 'Set your lineup')).toBeUndefined();
+    expect(button(tree, 'Change your lineup')).toBeDefined();
   });
 
   test.each([

@@ -79,7 +79,7 @@ function floorTo(value: number, decimals: 0 | 1): number {
 
 const count = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 
-/** A target, a usual or an amount done: "3 days", "90 min", "5 km", "49,000 steps". */
+/** A usual or an amount done: "3 days", "90 min", "5 km", "49,000 steps". For a target, see formatGoalTarget. */
 export function formatGoalAmount(kind: GoalKind, value: number, distanceUnit: RunDistanceUnit): string {
   switch (kind) {
     case 'workouts':
@@ -98,9 +98,35 @@ export function formatGoalAmount(kind: GoalKind, value: number, distanceUnit: Ru
   }
 }
 
+/**
+ * A target. Rounded up where an amount done is rounded down, so doing what it
+ * says is always enough: 4,800 m is "3 mi", since 2.9 mi would fall short.
+ * Only a distance has anything to round.
+ */
+export function formatGoalTarget(kind: GoalKind, target: number, distanceUnit: RunDistanceUnit): string {
+  if (kind !== 'distance') return formatGoalAmount(kind, target, distanceUnit);
+  return `${distanceToRun(target, distanceUnit).toLocaleString('en-US')} ${distanceUnit}`;
+}
+
+/** With the same small allowance as rounding down, for miles kept as whole metres. */
+function distanceToRun(meters: number, unit: RunDistanceUnit): number {
+  return Math.max(0, Math.ceil((meters / METERS_PER[unit]) * 10 - 0.005)) / 10;
+}
+
+/** "3 of 4 days". A distance that's met never shows as less than its target, however the two were rounded. */
+export function formatGoalProgress(
+  { kind, actual, target }: { kind: GoalKind; actual: number; target: number },
+  distanceUnit: RunDistanceUnit,
+): string {
+  const met = kind === 'distance' && actual >= target;
+  const enough = met && floorTo(actual / METERS_PER[distanceUnit], 1) < distanceToRun(target, distanceUnit);
+  const [done] = (enough ? formatGoalTarget : formatGoalAmount)(kind, enough ? target : actual, distanceUnit).split(' ');
+  return `${done} of ${formatGoalTarget(kind, target, distanceUnit)}`;
+}
+
 /** A target as something to do: "Train on 3 days", "Run 5 km", "49,000 steps (7,000 a day)". */
 export function goalTargetLine(kind: GoalKind, target: number, distanceUnit: RunDistanceUnit): string {
-  const amount = formatGoalAmount(kind, target, distanceUnit);
+  const amount = formatGoalTarget(kind, target, distanceUnit);
   switch (kind) {
     case 'workouts':
       return `Train on ${amount}`;

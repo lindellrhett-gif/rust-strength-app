@@ -164,7 +164,7 @@ function LineupCard({ league, week, nowMs, off }: { league: League; week: number
       {unseen ? <Text style={text.body}>{unseen}</Text> : null}
       {data ? <Text style={text.bodyMuted}>{locked ? 'Locked for this week' : lockText(data.locks_at, now)}</Text> : null}
       <Button
-        label={locked ? 'See your lineup' : 'Set your lineup'}
+        label={locked ? 'See your lineup' : data?.source === 'set' ? 'Change your lineup' : 'Set your lineup'}
         variant={unseen || !data ? 'primary' : 'secondary'}
         onPress={() => open(week)}
       />

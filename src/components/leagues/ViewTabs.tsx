@@ -60,6 +60,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
   },
   tabOn: { backgroundColor: colors.border },
-  label: { color: colors.textMuted, fontSize: 15, fontWeight: '600', textAlign: 'center' },
-  labelOn: { color: colors.text, fontWeight: '800' },
+  // One weight for both, so large text shrinks to fit by the same amount.
+  label: { color: colors.textMuted, fontSize: 15, fontWeight: '700', textAlign: 'center' },
+  labelOn: { color: colors.text },
 });

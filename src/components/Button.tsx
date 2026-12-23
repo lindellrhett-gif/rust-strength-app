@@ -71,7 +71,7 @@ const styles = StyleSheet.create({
   },
   lg: { paddingVertical: spacing.lg },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  label: { fontSize: 16, fontWeight: '700' },
+  label: { fontSize: 16, fontWeight: '700', textAlign: 'center' },
   disabled: { opacity: 0.45 },
 });
 

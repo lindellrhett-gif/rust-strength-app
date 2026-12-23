@@ -8,13 +8,13 @@ export function weekDates(start: string, end: string): string {
   return `${short(start)} to ${short(end)}`;
 }
 
-/** "Scores are final Tuesday". With the date too when that's more than a week off. */
+/** "Scores are final Tuesday", or "Tue, Jan 5" when that's more than a week off. The date stays on one line. */
 export function finalText(finalAt: string, now: Date): string {
   const at = new Date(finalAt);
   const far = at.getTime() - now.getTime() > 7 * 86_400_000;
   const day = at.toLocaleDateString(
     undefined,
-    far ? { weekday: 'long', month: 'long', day: 'numeric' } : { weekday: 'long' },
+    far ? { weekday: 'short', month: 'short', day: 'numeric' } : { weekday: 'long' },
   );
-  return `Scores are final ${day}`;
+  return `Scores are final ${day.replace(/ /g, '\u00a0')}`;
 }

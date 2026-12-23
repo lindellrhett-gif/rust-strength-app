@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import {
   formatGoalAmount,
+  formatGoalTarget,
   goalLevel,
   goalTargetLine,
   keptGoal,
@@ -53,8 +54,8 @@ export function TargetPicker({
   const level = levelAt(target);
   // Resting more than usual isn't harder, so rest only has the one level.
   const levels = option.kind === 'rest' ? LEVELS.slice(0, 1) : LEVELS;
-  // Whole days round, so a ready-made amount can land in the next level up. The one tapped still shows as chosen.
-  const chosen = option[level] === target ? level : (levels.find((l) => option[l] === target) ?? level);
+  // The ready-made amount that's set, if it is one. Whole days round, so it can count as the next level up.
+  const chosen = option[level] === target ? level : levels.find((l) => option[l] === target);
   const step = (direction: 1 | -1) => onChange(stepTarget(option, target, direction, unit));
   const line = goalTargetLine(option.kind, target, unit);
   const worth = `${levelTitle(level)} · up to ${maxGoalPoints(level)} points`;
@@ -113,7 +114,7 @@ export function TargetPicker({
           <StepButton icon="add" label="More" disabled={target >= option.max} onPress={() => step(1)} />
         </View>
         <Text style={text.caption}>
-          {`This week it can be ${formatGoalAmount(option.kind, option.min, unit)} to ${formatGoalAmount(option.kind, option.max, unit)}. Going past your goal scores nothing extra.`}
+          {`This week it can be ${formatGoalTarget(option.kind, option.min, unit)} to ${formatGoalTarget(option.kind, option.max, unit)}. Going past your goal scores nothing extra.`}
         </Text>
       </View>
     </>
