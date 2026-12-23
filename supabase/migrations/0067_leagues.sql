@@ -340,10 +340,11 @@ begin
     raise exception 'Use at least one letter or number in the % name.', lower(p_what);
   end if;
 
-  -- To compare: no accents, digits and look-alike letters read as the letters
-  -- they stand for, single spaces between words, and letters that were spaced
-  -- out ("k k k") put back together.
-  plain := regexp_replace(lower(normalize(n, NFKD)), '[\u0300-\u036f]', '', 'g');
+  -- To compare: no accents, nor the joiners and variation selectors that emoji
+  -- are allowed to keep, digits and look-alike letters read as the letters they
+  -- stand for, single spaces between words, and letters that were spaced out
+  -- ("k k k") put back together.
+  plain := regexp_replace(lower(normalize(n, NFKD)), '[\u0300-\u036f\u180b-\u180f\u200d\ufe00-\ufe0f\U000e0000-\U000e0fff]', '', 'g');
   plain := translate(plain,
     '013457@$!|' || U&'\0430\0435\043E\0440\0441\0443\0445\0456\0455\0501\03BF\03B1' || U&'\0410\0415\041E\0420\0421\0423\0425\0406\0405\0500\039F\0391',
     'oieastasii' || 'aeopcyxisdoa' || 'aeopcyxisdoa');

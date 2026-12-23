@@ -172,12 +172,12 @@ test('making and joining a league: consent, names, codes, limits', async () => {
     assert.match(await refused(ann, 'rpc_create_league', { ...NEW, ...YES, p_name: name }), /names are 2 to 30|at least one letter/, name);
   }
   for (const name of ['Rust Strength HQ', 'RustStrength', 'League Admin', 'Official App League', 'KKK Gym', 'H1tler fans', 'F A G G O T', 'cuntface', 'c u n t', 'f\u00e0ggot',
-    'Admins', 'Moderators', 'Rust Staff', 'official_support', 'nazi_gym', 'Rust - Strength', 'Rust\u00adStrength', '\u0410dmin', 'Support', 'Paedos']) {
+    'Admins', 'Moderators', 'Rust Staff', 'official_support', 'nazi_gym', 'Rust - Strength', 'Rust\u00adStrength', 'Rust Str\u200dength', 'nig\ufe0fger', 'nig\u{e0100}ger', '\u0410dmin', 'Support', 'Paedos']) {
     assert.match((await refused(ann, 'rpc_create_league', { ...NEW, ...YES, p_name: name })) ?? 'allowed', /mistaken for|Pick another|everyone/i, name);
   }
   for (const name of ['Scunthorpe Lifters', 'Grape Apes', 'Unofficial', 'Raccoons', 'Équipe 1', 'Montañas', '  Two   Spaces ', 'Toujours en retard', 'Team Kike',
     'Pedo Libre', 'Ski Heil', 'Petri Heil', 'Maine Coons', 'Support Crew', 'Lift Support', 'Official Slackers', 'Trust Strength', 'Spic and Span',
-    'Chink in the Armor', 'Dani G Gang', 'Железо']) {
+    'Chink in the Armor', 'Dani G Gang', 'Железо', 'Team \u{1f468}\u200d\u{1f469}\u200d\u{1f467} \u2764\ufe0f']) {
     const id = await call(ann, 'rpc_create_league', { ...NEW, ...YES, p_name: name });
     assert.equal((await view(ann, id)).name, name.trim().replace(/\s+/g, ' '));
     await call(ann, 'rpc_delete_league', { p_league_id: id });

@@ -250,14 +250,13 @@ export function matchupSides(
 
 // --- Playoffs -----------------------------------------------------------------
 
-const activeMembers = (league: Pick<League, 'members'>) => league.members.filter((m) => m.status === 'active');
-
-/** Under this many teams, the top two play one final. */
-const TEAMS_FOR_SEMIS = 4;
-
-/** How many teams make the playoffs, going by who is in the league now. */
-export function playoffSpots(league: Pick<League, 'members'>): 2 | 4 {
-  return activeMembers(league).length < TEAMS_FOR_SEMIS ? 2 : 4;
+/**
+ * How many teams make the playoffs. The draft settles it: two weeks of
+ * playoffs start with semifinals, even if the league has shrunk under four
+ * since, and then a top seed goes through without a game.
+ */
+export function playoffSpots(league: Pick<League, 'playoff_weeks'>): 2 | 4 {
+  return league.playoff_weeks > 1 ? 4 : 2;
 }
 
 export interface BracketSide {
@@ -327,6 +326,7 @@ export function playoffBracket(league: League): BracketRound[] {
   const over = league.status === 'finished' || league.status === 'cancelled';
 
   const seeded = seedOrder(league);
+  const teams = league.members.filter((m) => m.status === 'active').length;
   const bySeed = (seed: number): BracketSide => {
     const memberId = seeded[seed - 1] ?? null;
     return { memberId, name: memberId && teamName(league, memberId), seed, label: ordinal(seed) };
@@ -371,7 +371,7 @@ export function playoffBracket(league: League): BracketRound[] {
     rounds.push({ week, title, provisional: list.every((g) => g.provisional), games: list });
   };
 
-  const withSemis = semis.length > 0 || (!final && league.playoff_weeks > 1 && playoffSpots(league) === 4);
+  const withSemis = semis.length > 0 || (!final && playoffSpots(league) === 4);
   if (withSemis) {
     const list = semis.length
       ? semis.map((m) => set(m, 'semi', `Semifinal ${m.slot}`))
@@ -383,7 +383,7 @@ export function playoffBracket(league: League): BracketRound[] {
               slot: i + 1,
               title: `Semifinal ${i + 1}`,
               home: bySeed(top),
-              away: bySeed(low),
+              away: teams < low ? null : bySeed(low),
               matchup: null,
               provisional: true,
             }),
@@ -417,7 +417,7 @@ export function playoffBracket(league: League): BracketRound[] {
   }
   if (third) last.push(set(third, 'third', matchKindTitle('third')));
   // A semifinal nobody lost leaves no one to play for third.
-  else if (!over && withSemis && !final && semis.every((m) => m.away != null)) {
+  else if (!over && withSemis && !final && (semis.length ? semis.every((m) => m.away != null) : teams >= 4)) {
     last.push(fromSemis('third', 'Runner-up', runnerUpOf));
   }
   round(final?.week ?? league.total_weeks, 'Final', last);

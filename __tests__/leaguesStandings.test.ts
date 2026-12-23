@@ -394,12 +394,10 @@ describe('matchupSides', () => {
 });
 
 describe('playoffSpots', () => {
-  it('is four with four teams still in, else two', () => {
-    expect(playoffSpots(league(['a', 'b']))).toBe(2);
-    expect(playoffSpots(league(['a', 'b', 'c']))).toBe(2);
+  it('is settled by the draft: a league that shrinks keeps its semifinals', () => {
+    expect(playoffSpots(league(['a', 'b', 'c'], { playoff_weeks: 1 }))).toBe(2);
     expect(playoffSpots(league(['a', 'b', 'c', 'd']))).toBe(4);
-    expect(playoffSpots(league(['a', 'b', 'c', gone('d')]))).toBe(2);
-    expect(playoffSpots(league(['a', 'b', 'c', 'd', 'e', 'f']))).toBe(4);
+    expect(playoffSpots(league(['a', 'b', 'c', gone('d')]))).toBe(4);
   });
 });
 
@@ -530,9 +528,16 @@ describe('playoffBracket', () => {
     }
   });
 
-  it('drops to one final when a league shrinks under four before the playoffs', () => {
-    const rounds = playoffBracket(league(['a', 'b', 'c', gone('d')]));
-    expect(rounds.map((r) => r.title)).toEqual(['Final']);
+  it('gives the top seed no game when a league shrinks under four before the playoffs, as the server will', () => {
+    const [semis, last] = playoffBracket(league(['a', 'b', 'c', gone('d')]));
+    expect(semis.games.map(sides)).toEqual([
+      [['1st', 'Team A'], null],
+      [
+        ['2nd', 'Team B'],
+        ['3rd', 'Team C'],
+      ],
+    ]);
+    expect(last.games.map((g) => g.kind)).toEqual(['final']);
   });
 
   const final = game('a', 'c', { week: 8, kind: 'final', slot: 1 });
