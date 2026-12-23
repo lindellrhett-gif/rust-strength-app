@@ -358,3 +358,17 @@ describe('which cache changes start a pass', () => {
     expect(fired).toEqual([]);
   });
 });
+
+it('stops writing once a switch is turned off during a pass', async () => {
+  turnOn({ write: true, weight: true });
+  mockTables.workouts = [{ data: [workout('w1', NOW - 3 * HOUR), workout('w2', NOW - 2 * HOUR)], error: null }];
+  mockHealth.readHealthWeights.mockResolvedValue([{ at: NOW - 48 * HOUR, kg: 80 }]);
+  // Both switches go off while the first session is being written.
+  mockHealth.writeHealthSession.mockImplementationOnce(async (s: HealthSession) => {
+    settingsLib.saveHealthSettings('u1', DEFAULT_HEALTH_SETTINGS);
+    return [`hk-${s.id}`];
+  });
+  expect(await syncHealth('u1')).toEqual({ wrote: 1, removed: 0, weighIns: 0 });
+  expect(mockHealth.writeHealthSession).toHaveBeenCalledTimes(1);
+  expect(mockCalls.some((c) => c.table === 'body_weights')).toBe(false);
+});

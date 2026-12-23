@@ -290,7 +290,14 @@ export function useAdvanceProgramOnFinish() {
       if (next) client.setQueryData(programBefore(workoutId), state);
       // Nothing of the session logged: it stays the next one. (A recount
       // keeps the session: corrections can't remove every set.)
-      if (next) save({ ...next.state, status: recount ? current!.status : next.state.status });
+      // A recount keeps what has happened since: the program's status, and a
+      // next session already under way (it stays the program's session).
+      if (next)
+        save(
+          recount
+            ? { ...next.state, status: current!.status, currentWorkoutId: current!.currentWorkoutId }
+            : next.state,
+        );
       else if (!recount) save({ ...state, currentWorkoutId: null });
       return next?.results ?? null;
     },

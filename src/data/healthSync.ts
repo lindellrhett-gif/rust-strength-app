@@ -61,6 +61,16 @@ async function signedInUser(): Promise<string | null> {
   return data.session?.user.id ?? null;
 }
 
+/**
+ * Whether a pass may still write: the same account is signed in and its
+ * switch is still on. Checked before each write, so turning a switch off
+ * mid-pass stops the rest of it.
+ */
+async function mayStillWrite(userId: string, which: 'writeSessions' | 'readWeight'): Promise<boolean> {
+  if ((await signedInUser()) !== userId) return false;
+  return (await loadHealthSettings(userId))[which];
+}
+
 const isMissingImportColumn = (error: { code?: string; message?: string } | null) =>
   !!error && (error.code === '42703' || !!error.message?.includes('import_source'));
 
@@ -141,7 +151,7 @@ async function syncSessions(userId: string, since: number, now: number): Promise
   let wrote = 0;
   let removed = 0;
   for (const id of removals) {
-    if ((await signedInUser()) !== userId) break;
+    if (!(await mayStillWrite(userId, 'writeSessions'))) break;
     try {
       await removeHealthSession(id);
       delete ledger.sessions[id];
@@ -151,7 +161,7 @@ async function syncSessions(userId: string, since: number, now: number): Promise
     }
   }
   for (const s of plan.write) {
-    if ((await signedInUser()) !== userId) break;
+    if (!(await mayStillWrite(userId, 'writeSessions'))) break;
     try {
       // Clears an earlier copy: the session as it was before an edit, or one
       // this phone wrote before a reinstall forgot it.
@@ -182,7 +192,7 @@ async function syncWeighIns(userId: string, now: number): Promise<number> {
   const toAdd = planWeighIns(samples, existing, ledger, (ms) => toLocalDateString(ms));
   let added = 0;
   for (const w of toAdd) {
-    if ((await signedInUser()) !== userId) break;
+    if (!(await mayStillWrite(userId, 'readWeight'))) break;
     // Never over a weigh-in that reached the server in the meantime (typed on another phone).
     const { error: saveError } = await supabase
       .from('body_weights')
@@ -221,7 +231,9 @@ export function syncHealth(userId: string, opts: HealthSyncOptions = { weighIns:
         settings.writeSessions && settings.writeSince != null && access.write
           ? await syncSessions(userId, settings.writeSince, now)
           : { wrote: 0, removed: 0 };
-      const weighIns = opts.weighIns && settings.readWeight && access.weight ? await syncWeighIns(userId, now) : 0;
+      // Read again: the switch may have been turned off while sessions synced.
+      const readWeight = (await loadHealthSettings(userId)).readWeight;
+      const weighIns = opts.weighIns && readWeight && access.weight ? await syncWeighIns(userId, now) : 0;
       return { ...sessions, weighIns };
     } catch {
       return NOTHING;
