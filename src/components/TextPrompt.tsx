@@ -9,7 +9,7 @@ import { colors } from '@/theme/colors';
 import { radius, spacing, text } from '@/theme/typography';
 
 /** How long Android takes to hand a sheet that has just opened the keyboard, in ms. */
-const WINDOW_READY = 100;
+const WINDOW_READY = 250;
 
 export interface TextPromptOptions {
   title: string;
