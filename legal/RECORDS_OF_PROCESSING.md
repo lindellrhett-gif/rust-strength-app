@@ -35,6 +35,8 @@ below describes the code as first found. Since then:
 - **Run share cards** now start with "Show the route" off.
 - **Canada's minimum age is 14** (decided November 7, 2026), for Quebec's rule on
   children under 14. The age is set by the phone's region like the EEA's 16.
+- **Leagues added December 23, 2026,** before they ship: P12, R18, A25 and the
+  rows that mention them, for migration `0067_leagues.sql` and legal 1.10.1.
 - **Still open:** the export gaps (finding 4), consent history (finding 6), personal
   bests revealing bodyweight (finding 2), the representatives, the postal address,
   and the other actions in 2.9 not listed here.
@@ -267,7 +269,7 @@ screen, by a separate checkbox (`HEALTH_CONSENT_LABEL` in
 | Purpose | Receive reports about users and content, decide on them, act (reset a name, ban, delete), tell the person what was decided and why (Terms section 6), and handle appeals |
 | Legal basis | Art. 6(1)(f): keeping the app and the people using it safe; App Store Guideline 1.2 expects it. For EU users, Art. 6(1)(c) where the Digital Services Act's notice-and-action and statement-of-reasons duties (Arts. 16 and 17) apply. **Uncertain** which DSA duties apply to the app; see the Terms and `legal/UK_ONLINE_SAFETY.md` for the UK |
 | Data subjects | People who report; people reported; people who email a report, who need not have an account |
-| Personal data | **`user_reports`:** reporter, reported person, reason (harassment, impersonation, inappropriate name, spam, other), details (up to 1,000 characters), status, created, reviewed time, reviewer's note. **Read during review** (`rpc_admin_user_text`): the reported person's username, display name and names of exercises, machines, gyms, presets, workouts and activities. Bans are Supabase Auth's own setting. **In the Gmail inbox:** emailed reports, our replies, appeals. Free text could mention health; we do not ask for it |
+| Personal data | **`user_reports`:** reporter, reported person, reason (harassment, impersonation, inappropriate name, spam, other), details (up to 1,000 characters), status, created, reviewed time, reviewer's note. **Read during review** (`rpc_admin_user_text`): the reported person's username, display name and names of exercises, machines, gyms, presets, workouts and activities, and, from 0067, their league team names and the names of leagues they run. Bans are Supabase Auth's own setting. **In the Gmail inbox:** emailed reports, our replies, appeals. Free text could mention health; we do not ask for it |
 | Source | The reporter; the reported person's own data |
 | Recipients | Supabase. Gmail. The owner, who reviews every report; no automated moderation |
 | Transfers | Supabase: DPA. **Gmail: no DPA** |
@@ -322,6 +324,25 @@ who manage to post or see one.
 | Retention | A removed or replaced photo leaves the workout at once; its file is deleted by the hourly `photo-cleanup` an hour after, so normally within a few hours. The `photo_files` row, with the upload address, goes with the file. Leftover uploads: after a day. Check records: while the file is tracked, then those older than 30 days. Released holds: 180 days after release. Cases: until staff release them, never before `preserve_until` unless law enforcement asks for destruction; cleanup then deletes the evidence copy and leaves only the case number, dates, CyberTipline report number and who authorised the release. Account deletion takes photos off at once; held files stay as above. Anthropic: see 1.3 |
 | Security | S1, S3, S5, S7 (`supabase/tests/workout-photos.test.mjs`). Uploads only with the age answer, the check agreement, Pro and fewer than 10 waiting (`private.photo_upload_allowed`). Only the server writes published photos. The evidence bucket has no policies, so only the service role reaches it. Staff and cleanup functions need their own secrets (`PHOTO_STAFF_SECRET`, `PHOTO_CLEANUP_SECRET`) |
 
+### P12. Leagues
+
+From the app version with leagues (migration 0067). Free, optional, and off
+until someone starts or joins one. Up to 12 people, who may not be friends,
+draft exercises, set weekly goals and score points from their own training.
+The rules are in `store/LEAGUES.md`.
+
+| | |
+|---|---|
+| Purpose | Run a league for the people in it: the draft, weekly goals close to what's usual for each person, points, matchups, standings, playoffs and cheers. Stop people guessing join codes |
+| Legal basis | Art. 6(1)(b) for running the feature the person joined. Showing the league how they did: Art. 9(2)(a), by a separate unticked box each time they start or join one (the Privacy Policy's table says the same). Art. 6(1)(f) for the note of wrong join codes, and for keeping a former member's final points without their name, so the others' season still adds up (**uncertain**: for a lawyer) |
+| Data subjects | Users who start, join or are invited to a league, including 13 to 17 year olds, who can be in the same league as adults they don't know |
+| Personal data | **`leagues`:** name, join code (until the draft), settings, dates. **`league_members`:** team name, who runs it, `consented_at`, `consent_version`, draft position, missed picks, `start_usual` (their usual week when the season started), week off, final place, joined and left times. **`league_invites`:** who was invited, by whom, when. **`league_picks`, `league_queue`:** exercises and activities drafted, swapped or queued. **`league_lineups`:** four goals a week, each with its target, the usual and how hard it is, and the starters. **`league_scores`:** points and how they were worked out, with the target, the usual and what was done (days, sets, muscles, minutes, distance, steps or rest days). **`league_matchups`:** results. **`league_cheers`:** who sent which fixed phrase to whom. **`league_code_misses`:** account and time. The usual is worked out from the last six full weeks of workouts (imported ones too), activities, rest days and, only with "Share daily steps" on, steps. Bodyweight, measurements, food and loads are never scored or kept here |
+| Source | The person; worked out by the server from P2, P3 and P4 |
+| Recipients | Supabase. **Everyone in the league, friends or not:** username, team name, who runs it, drafted exercises and starters, which goals, how hard each is, the percentage reached, points, whether a record or a second day earned extra, results, week off, cheers. Never the target, the usual, weights, distances or steps (`private.league_public_score` takes them out). **Anyone invited, or with the code, until the draft starts:** the league's name, who runs it, usernames and team names. **Whoever runs it and the inviter:** the usernames of people invited. Between people who have blocked each other: no names and no cheers. Not Anthropic, not the coach |
+| Transfers | Supabase: DPA. People in the league anywhere, at the person's choice |
+| Retention | Until the person leaves or deletes the account: goals, lineups, picks, queue, cheers and the detail of scores then go at once. The team stays as "Former member" with its final points, results and place, and the row's dates, consent version, draft position and week off, with no account id. Before the draft, the whole row goes. A finished or ended league goes when the last person leaves. A league that never starts: 60 days. Invites: until answered, cancelled or the draft starts. Wrong codes: about an hour. The last two and the 60 days rely on the job that runs every five minutes (`leagues-tick`, Supabase Cron). A copy stays on members' phones for up to 7 days, cleared at sign-out |
+| Security | S1, S2, S7. No table can be read or written from the app: every read and change goes through a function that checks who is asking. Names are checked on the server (`private.league_name`). 10 wrong codes an hour at most |
+
 ---
 
 # Part 2: Data protection impact assessment
@@ -353,9 +374,9 @@ rows are protected by row-level security. Friends' data is served only by
 database functions that check friendship. The phone keeps a short-lived
 offline copy. Recipients are listed in 1.3.
 
-**Scope.** The eleven activities in 1.5. Categories: account data, training,
+**Scope.** The twelve activities in 1.5. Categories: account data, training,
 activities, runs and routes, steps, the food diary and calculator inputs,
-social data, purchase status, reports, logs. Number of accounts at this
+social data, leagues, purchase status, reports, logs. Number of accounts at this
 review: ______ (owner to fill in). Kept while the account exists.
 
 **Context.**
@@ -366,7 +387,10 @@ review: ______ (owner to fill in). Kept while the account exists.
   comments, public profiles, follower counts, recommendations or endless
   feed. From 1.4, adult Pro members in the US can add one photo to a
   workout, which their friends see, teenagers included (P11). From 1.2 it looks bigger: large posts, a grid of a friend's
-  sessions and a count of their accepted friends, with no new data.
+  sessions and a count of their accepted friends, with no new data. Leagues
+  (P12) are the first part of the app where people who aren't friends see
+  something about someone's training: percentages and points, never the
+  numbers behind them.
 - Pro (the food diary) is paid.
 - One person runs the company and does all moderation, support and requests.
 
@@ -411,6 +435,10 @@ has known weak points; see risk R12.
 | "Show my sessions in the feed" starts off for new accounts from 1.2, with one question when the first friend is accepted | 0030, 0031, `src/domain/sharePrompt.ts` |
 | Feed posts and the grid on a friend's profile are summaries; individual sets and notes never leave the server | `rpc_friend_feed`, `rpc_friend_posts`, both through `private.feed_posts` (0035) |
 | Reactions show counts, not who reacted, enforced in the database | 0009 |
+| People in a league see percentages and points. The targets, the usual and what was done are taken out on the server before anything is sent. Scores never use bodyweight, measurements or food | `private.league_public_score`, 0067 |
+| A league can't be searched or browsed. Its code stops working when the draft starts | `rpc_league_preview`, 0067 |
+| Cheers are six fixed phrases, so nobody can write to anyone | 0067, `src/domain/leagues/cheers.ts` |
+| Leaving a league deletes the goals, lineups, picks and score details, and takes the account and the names off what is left | `private.league_member_leaves`, 0067 |
 | Rest days are never shown to anyone; only the streak and consistency figures reflect them | 0008, Privacy Policy section 4 |
 | No analytics, advertising, crash-reporting or tracking SDKs; no push tokens | `legal/LEGAL_AUDIT.md` |
 | Camera: only the barcode number is used. Photos: add-only. A workout photo is picked in the phone's own picker, which hands over only that photo | Privacy Policy section 1 |
@@ -453,11 +481,11 @@ reading of the Code; **not reviewed by a lawyer**.
 | 2. DPIA | This document | Review yearly (2.10) |
 | 3. Age-appropriate application | Same high-privacy defaults for everyone; weight-loss goals only for adults | Age is self-declared (R8, R9) |
 | 4. Transparency | Plain-English policies in English and French; the share question explains what friends would see; Terms tell under-18s to have a parent review them | No short version written for teenagers |
-| 5. Detrimental use of data | No push notifications to bring people back; no endless feed; rest days keep streaks alive | Streaks, levels and the leaderboard are engagement features (R13). Calorie tracking (R6) |
+| 5. Detrimental use of data | No push notifications to bring people back; no endless feed; rest days keep streaks alive. In a league, points stop at the goal, targets stay near the person's usual and rest days can be a goal | Streaks, levels and the leaderboard are engagement features (R13), and so are leagues (R18). Calorie tracking (R6) |
 | 6. Policies and community standards | Terms section 6; daily human review of reports (`legal/MODERATION.md`) | |
-| 7. Default settings | Feed sharing, daily steps and run maps all start off | Once a handle is chosen, the account is findable by search and there is no switch to hide it. Accounts made before 1.2 keep sharing on |
+| 7. Default settings | Feed sharing, daily steps and run maps all start off. Nobody is in a league until they join one | Once a handle is chosen, the account is findable by search and there is no switch to hide it. Accounts made before 1.2 keep sharing on |
 | 8. Data minimisation | 2.4 | |
-| 9. Data sharing | Shared only with processors and with friends the person accepts | |
+| 9. Data sharing | Shared only with processors, with friends the person accepts, and, after a separate consent, with the people in a league | In a league those people may be adults the young person doesn't know, and the app can't tell (R18) |
 | 10. Geolocation | Off until a run starts; only while recording; iOS shows it is in use; shared maps off by default and trimmed | If the person sets the map default to "friends", it stays that way for later runs instead of returning to off (R7) |
 | 11. Parental controls | None, so nothing hidden from the child | |
 | 12. Profiling | Only for the core features (next weight, 1RM, calorie goal); none for ads or recommendations | |
@@ -478,7 +506,7 @@ measures in place today. Actions are in 2.9.
 | R2 | **The whole profile row is readable through the API by friends and by anyone with a pending friend request, in either direction**, including `body_weight` (the latest weigh-in), equipment, unit, consent and age times and sharing settings. A stranger can create a pending request by sending one to any chosen username. The Privacy Policy says nobody can see your bodyweight. The app's screens read only the username and display name | Possible | Significant | None in the database. The app does not show it | **High until fixed** |
 | R3 | **A friend can work out someone's bodyweight from their personal bests.** For bodyweight exercises the stored weight is bodyweight plus added weight, and for assisted ones bodyweight minus assistance (0011). `rpc_friend_prs` returns each exercise's best weight to friends | Possible | Minimal to Significant | Accepted friends only | Medium |
 | R4 | **A friend sees more than the person meant**: session summaries, training dates, personal bests, totals, run stats; or a friend turns out to be someone else | Possible | Significant | Sharing off by default from 1.2, asked once. Summaries only, never sets or notes. Food diary and rest days never shown. Per-run feed switch; maps off by default. Remove or block at any time; turning sharing off works at once | Low |
-| R5 | **A child sees or posts harmful text**: usernames, display names (shown in search to anyone signed in, once the account has chosen a handle), or names of exercises, gyms, machines, presets, workouts and activities, including contact details meant to move a conversation elsewhere | Possible | Significant | No messages, comments or public profiles. Requests must be accepted. Report from a profile; block. A person reviews reports daily and can reset a name, ban or delete. Anyone can report illegal content by email. No automated filter on text. Workout photos (1.4, P11): adults only to post, friends only, each checked automatically before it is shown, report hides it at once, serious cases preserved and reported (`legal/MODERATION.md`) | Low to Medium |
+| R5 | **A child sees or posts harmful text**: usernames, display names (shown in search to anyone signed in, once the account has chosen a handle), or names of exercises, gyms, machines, presets, workouts and activities, including contact details meant to move a conversation elsewhere | Possible | Significant | No messages, comments or public profiles. Requests must be accepted. Report from a profile; block. A person reviews reports daily and can reset a name, ban or delete. Anyone can report illegal content by email. No automated filter on text. Workout photos (1.4, P11): adults only to post, friends only, each checked automatically before it is shown, report hides it at once, serious cases preserved and reported (`legal/MODERATION.md`). League and team names (P12) reach people who aren't friends; the server refuses staff names and a short list of slurs | Low to Medium |
 | R6 | **Eating-disorder harm from calorie tracking, especially for teenagers** | Possible | Severe | See below | Medium |
 | R7 | **Location exposure from run routes**: home, school, routine | Possible | Severe | Location only while recording, "While Using" only. Full route visible only to its owner. Maps off by default. Shared outline trimmed on the server (first and last 200 m, and any start or end inside up to 10 privacy zones of 200 to 1,000 m), then simplified. Share-card routes trimmed on the phone. Zones and saved routes private. The Lock Screen shows time, distance and pace, not the map. Gaps: a route through a zone in the middle shows there; 200 m alone may not hide a home without a zone; a regular route still shows a routine; a "friends" map default persists; a share card is out of our hands once sent | Low to Medium |
 | R8 | **Age self-declaration is easy to get round**: a child under 13 (under 16 in the EEA) can tick the box | Probable | Significant | Box at sign-up and on every re-consent; Terms; accounts deleted when reported; the same private defaults for everyone; little data; no ads | Medium |
@@ -486,11 +514,12 @@ measures in place today. Actions are in 2.9.
 | R10 | **Data loss on the free Supabase plan**: point-in-time recovery is a paid add-on and not on; whether the free plan keeps a daily backup we can restore was **not checked**; free projects may be paused after a period of inactivity (**not checked**) | Possible | Significant | People can download their data; the phone keeps up to 7 days offline | Medium |
 | R11 | **Consumer Gmail holds email addresses, codes and every support, request and report email**, under Google's consumer terms, with no DPA and no transfer safeguard | Probable (as a gap) | Minimal to Significant | Code emails contain only the address and the code | Medium |
 | R12 | **Consent may not be valid**: the app cannot be used without it (Art. 7(4), "freely given"); children of 13 to 15 in the UK give explicit consent to health data; withdrawing means deleting data or the account; only the latest acceptance is kept | Possible | Significant | Separate, unticked checkbox naming the data; documents readable in English and French before agreeing; withdrawal explained; single entries can be deleted | Medium (legal uncertainty) |
-| R13 | **Streaks, levels, trophies and the leaderboard push teenagers to over-train or compare themselves** | Possible | Minimal to Significant | Friends-only leaderboard; rest days keep a streak; no notifications to come back; no endless feed; reaction counts only; no body or food comparisons | Low |
+| R13 | **Streaks, levels, trophies and the leaderboard push teenagers to over-train or compare themselves** | Possible | Minimal to Significant | Friends-only leaderboard; rest days keep a streak; no notifications to come back; no endless feed; reaction counts only; no body or food comparisons. Leagues add to it: see R18 | Low |
 | R14 | **Someone holding the phone sees data**: the offline copy, a run in progress, Live Activities on the Lock Screen | Possible | Minimal to Significant | App sandbox and iOS Data Protection; cleared on sign-out; Live Activities can be turned off | Low |
 | R15 | **An abuser deletes their account and starts again, and the reports about them disappear** (cascade on `reported_id`) | Possible | Significant | Block; report again; daily review | Medium |
 | R16 | **US authorities' access to data held in the US** | Remote | Significant | SCCs and UK Addendum in Supabase's DPA; little data beyond what the features need; no sale | Low to Medium (**uncertain**, no transfer impact assessment) |
 | R17 | **A harmful or illegal workout photo** (from 1.4, P11): nudity, a photo of someone who did not agree, a photo that shows where someone lives, or child sexual abuse material, seen by friends who may be 13 to 17 | Possible | Severe | Adults only to post (self-declared) and Pro only, so each poster has paid through Apple or Google. Friends only, never public. Each photo checked automatically before it is shown, at most 30 checks a day. Location and camera details removed. A report hides it from the reporter at once and holds it for review. Serious cases: an evidence copy, a CyberTipline report, the owner's other photos held, no tip-off (`legal/MODERATION.md`). US only at launch | Low to Medium |
+| R18 | **In a league (P12), people someone doesn't know see how their training goes**, and a teenager can be in one with adults. They could work out small facts from the points, such as how many sets of an exercise someone did (up to three) or roughly how many days they trained. A team name could be abusive or carry an outside contact. Competing could push someone to overdo it or train hurt | Possible | Significant | Off until joined, with its own unticked consent naming what is shown. Invite or code only; can't be searched. Percentages and points only; no days, times, places or numbers. No free text except two short, checked names. Report and block for everyone in it; leaving works at once. Points stop at the goal, targets stay near the usual, rest days count, one week off with no reason asked, nothing scored on body or food, no notifications | Low to Medium |
 
 ### R6 in detail: calorie tracking and teenagers
 
@@ -641,6 +670,7 @@ This conclusion has not been reviewed by a lawyer.
 | A22 | Add a step to `legal/MODERATION.md` for telling the person what was decided and why, without naming the reporter | Finding 8 |
 | A23 | Revisit the DPO question as the user count grows | 1.2 |
 | A24 | Workout photos (P11): lawyer review of the child-safety procedure; NCMEC ESP registration (requested December 7, 2026); register on the NCA's CSEA portal for UK reports; an Australian lawyer's view before photos are offered there | R17 |
+| A25 | Leagues (P12): widen the consent sentence to cover everything the league sees, and who sees the names before the draft (or accept that the Privacy Policy covers the rest); decide whether under-18s should be able to join a league with people who aren't friends; add Report to the screen people see before joining; confirm the `leagues-tick` job runs; check with a lawyer whether what stays under "Former member" is anonymous enough to keep after someone withdraws consent | R18, R12 |
 
 ## 2.10 Review
 
@@ -652,6 +682,8 @@ Review this DPIA at least once a year, and before shipping any of these:
 - public profiles, comments, direct messages or video, or workout photos for
   anyone beyond adult Pro members in the US (P11);
 - recommendations of people or posts;
+- leagues that can be searched or joined without an invite or a code, free text
+  between people in a league, or anything of value to win (P12);
 - new sensors or data sources, such as Apple Health;
 - an Android app;
 - any new recipient of personal data;
@@ -664,6 +696,7 @@ the guidance this relies on.
 |---|---|---|---|
 | First version | November 7, 2026 | | Written for 1.2 and legal 1.6.0 |
 | Workout photos | December 8, 2026 | | P11, Anthropic and NCMEC in 1.3, R17, A24, for 1.4.0 and legal 1.8.1. Not yet read by the owner |
+| Leagues | December 23, 2026 | | P12, R18, A25, and rows in 2.2, 2.4 and 2.5, for migration 0067 and legal 1.10.1. Not yet read by the owner |
 | | | | |
 
 ## 2.11 Sign-off

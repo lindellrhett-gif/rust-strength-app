@@ -1304,7 +1304,7 @@ export type Database = {
           p_consent: boolean;
           p_consent_version: string;
         };
-        Returns: string;
+        Returns: string | null;
       };
       rpc_update_league: {
         Args: {

@@ -12,6 +12,10 @@ near the end. On balance the health exclusion still applies, with less margin.
 **Rhett chose option A on December 5, 2026: photos are held for phones in
 Australia at launch.**
 
+**Leagues (December 23, 2026):** see "Leagues: reassessment" near the end. On
+balance the health exclusion still applies. Whether leagues are on for
+Australia at launch is a decision for Rhett.
+
 **Reassess** whenever the social features change, if eSafety gets in touch, and
 at least once a year.
 
@@ -339,6 +343,73 @@ apply whether or not the app is an age-restricted platform:
 The photo check and the CSAM procedure in `legal/MODERATION.md` are built for
 the same harms, but neither framework has been checked against them. Do that
 before photos are turned on in Australia.
+
+## Leagues: reassessment (December 23, 2026)
+
+**Done in good faith by Bluestem Software; not reviewed by a lawyer.** It
+covers leagues as built (migration 0067, `store/LEAGUES.md`): up to 12 people
+draft exercises, set weekly goals and score points from their own training.
+The law and eSafety's guidance were last read for the photos reassessment on
+December 5, 2026; they were **not read again** for this one.
+
+### What changes
+
+- **People who aren't friends.** Until now nothing came from, or went to,
+  anyone a person hadn't accepted. In a league, up to 11 other people see a
+  username, a team name, drafted exercises, which goals someone picked, how
+  close they got and their points. The list under "The health exclusion"
+  above says "friends only" and "no content from strangers"; with leagues,
+  neither is true any more.
+- **More interaction.** Weekly matchups, standings and cheers from a list of
+  six fixed phrases.
+- **Not on the "what would change the answer" list:** no public profiles or
+  posts, comments, messages, photos, follower counts, recommendations or
+  endless feed. Leagues can't be browsed or searched. They are off until
+  someone joins one, by invite or with a code.
+
+### The four conditions
+
+They were already treated as met, so leagues don't change them. Leagues make
+the first one (social interaction as a significant purpose) harder to argue
+against.
+
+### The health exclusion
+
+**For it:**
+- Everything in a league comes from logged training. Points measure someone
+  against their own usual week, rest days count, and points stop at the goal.
+- Among the explanatory statement's examples is letting users "track personal
+  goals using activity trackers". A league is weekly personal goals, with
+  other people.
+- Every other part of the app works without one. eSafety's test is whether
+  people would keep using the app if its social features were removed, and we
+  think a typical user still would.
+
+**Against it:**
+- A league can't exist without other people, and what makes it fun (the draft,
+  the matchups, the playoffs) is social.
+- It opens the app to people who aren't friends.
+
+**Another exclusion exists for services whose sole or primary purpose is
+playing online games,** as we understand the Rules. We don't rely on it: a
+league is part of a training app, not what the app is for.
+
+**Conclusion:** on balance the primary purpose is still supporting users'
+physical health, so the app stays within s 5(1)(f). The margin is narrower
+again, and it is easier to keep if photos stay held in Australia. If usage ever
+showed people coming mostly for leagues, this would need to be redone.
+
+### Options for Rhett
+
+- **A. Ship leagues in Australia on this assessment.** It keeps one version of
+  the app. The risk is that eSafety reads "primary purpose" differently.
+- **B. Hold them for phones in Australia at launch,** the way photos are held
+  (`src/domain/photoRegions.ts`), until an Australian lawyer agrees with this
+  reading. It needs a change in the app, and a friend in another country
+  couldn't play with someone in Australia.
+
+**Leaning to A.** Unlike photos, leagues carry no images and no free text
+beyond two short names. **Decision:** ______________________ (Rhett, date).
 
 ## Sources
 

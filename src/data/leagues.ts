@@ -122,6 +122,20 @@ export function useLeaguePool(leagueId: string | undefined) {
   });
 }
 
+/**
+ * The server answers a code that doesn't work with nothing rather than an
+ * error (an error would undo its count of wrong codes), and doesn't say why:
+ * wrong, already started, or not meant for you.
+ */
+function noSuchLeague(byCode: boolean): { code: string; message: string } {
+  return {
+    code: 'P0001',
+    message: byCode
+      ? "That code isn't working. Check it with whoever sent it. Codes stop working once the draft starts."
+      : "This invite isn't open anymore. The draft may have started.",
+  };
+}
+
 /** What you'd be joining, from an invite (id) or a code. */
 export function useLeaguePreview(source: { leagueId?: string; code?: string } | null) {
   return useQuery({
@@ -137,6 +151,7 @@ export function useLeaguePreview(source: { leagueId?: string; code?: string } | 
         p_code: source?.leagueId ? null : (source?.code ?? null),
       });
       if (error) throw error;
+      if (data == null) throw noSuchLeague(!source?.leagueId);
       return data as unknown as LeaguePreview;
     },
   });
@@ -190,6 +205,7 @@ export function useJoinLeague() {
         p_consent_version: LEAGUE_CONSENT_VERSION,
       });
       if (error) throw error;
+      if (data == null) throw noSuchLeague(!input.leagueId);
       return String(data);
     },
     onSuccess: (id) => refreshLeague(client, id),
@@ -367,5 +383,7 @@ export function useSaveLineup(leagueId: string, week: number) {
       void client.invalidateQueries({ queryKey: qk.leagueWeek(leagueId, week) });
       void client.invalidateQueries({ queryKey: qk.leagues, exact: true });
     },
+    // Refused: the limits or the roster moved on, so show what they are now.
+    onError: () => void client.invalidateQueries({ queryKey: qk.leagueLineup(leagueId, week) }),
   });
 }
