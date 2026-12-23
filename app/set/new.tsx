@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Keyboard, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -9,9 +9,11 @@ import { CreateExerciseModal } from '@/components/CreateExerciseModal';
 import { CreateMachineModal } from '@/components/CreateMachineModal';
 import { HoldTimer } from '@/components/HoldTimer';
 import { NumberStepper } from '@/components/NumberStepper';
+import { PlateSheet } from '@/components/PlateSheet';
 import { RestTimerBar } from '@/components/RestTimerBar';
 import { RpeSelector } from '@/components/RpeSelector';
 import { SelectSheet, type Option } from '@/components/SelectSheet';
+import { WarmupHelper } from '@/components/WarmupHelper';
 import { keyboardAware } from '@/components/keyboard';
 import { useConvertToAssisted, useCreateExercise, useExercises } from '@/data/exercises';
 import { useCreateMachine, useMachines } from '@/data/machines';
@@ -25,6 +27,7 @@ import {
 } from '@/data/sets';
 import { useWorkoutExercises } from '@/data/templates';
 import { parseInlineNumber } from '@/domain/inlineEdit';
+import { isLoadable } from '@/domain/plates';
 import {
   asLoadType,
   assistProblem,
@@ -48,8 +51,11 @@ import {
 } from '@/domain/recommender';
 import { roundToIncrement } from '@/domain/rounding';
 import { carriedRpe, nextOrderIndex, saveBlocker } from '@/domain/setEntry';
+import { coachQuestion, explainSuggestion, suggestionLabel, WHY_LABEL, type WhyInput } from '@/domain/suggestionWhy';
+import { freeWeightKind, warmupRamp, type WarmupStep } from '@/domain/warmup';
 import { formatDate, todayLocal, toLocalDateString } from '@/lib/dates';
 import { trimWeight } from '@/lib/format';
+import { usePlateSetup } from '@/lib/plateSetup';
 import { useAuth } from '@/providers/AuthProvider';
 import { useRestTimer } from '@/providers/RestTimerProvider';
 import { colors } from '@/theme/colors';
@@ -97,6 +103,8 @@ export default function NewSet() {
   const [isBodyweight, setIsBodyweight] = useState(false);
   // The suggestion card opens folded: just the suggested set.
   const [showDetails, setShowDetails] = useState(false);
+  const [showWhy, setShowWhy] = useState(false);
+  const [showPlates, setShowPlates] = useState(false);
 
   const [showExercisePicker, setShowExercisePicker] = useState(false);
   const [showMachinePicker, setShowMachinePicker] = useState(false);
@@ -124,6 +132,9 @@ export default function NewSet() {
   const machine = machines.data?.find((m) => m.id === machineId) ?? null;
   const machineLabel = (id: string) => machines.data?.find((m) => m.id === id)?.label ?? 'another machine';
   const unit = profile.data?.unit ?? 'lb';
+  // Barbell and dumbbell lifts get the plate button and the warm-up helper.
+  const freeWeight = loadType === 'weighted' && exercise ? freeWeightKind(exercise.equipment, exercise.name) : null;
+  const plateSetup = usePlateSetup(unit);
   const increment = machine?.increment ?? 5;
   // Plates and vests come in smaller steps than a weight stack.
   const addedStep = unit === 'kg' ? 2.5 : 5;
@@ -273,6 +284,45 @@ export default function NewSet() {
 
   const assistError = loadType === 'assisted' ? assistProblem(bodyWeight, displayAssist) : null;
 
+  // "Why this weight?": the suggestion in the user's own sets, and a way to
+  // ask the coach about it (the coach screen keeps its own Pro and consent gates).
+  const whyInput = useMemo((): WhyInput | null => {
+    if (loadType === 'weighted' && weightedRec) return { kind: 'weighted', rec: weightedRec };
+    if (loadType === 'assisted' && assistedRec && bodyWeight != null) return { kind: 'assisted', rec: assistedRec };
+    if (loadType === 'bodyweight' && repsRec) return { kind: 'reps', rec: repsRec, addedWeight: displayAdded };
+    if (loadType === 'timed' && holdRec) return { kind: 'hold', rec: holdRec, addedWeight: displayAdded };
+    return null;
+  }, [loadType, weightedRec, assistedRec, bodyWeight, repsRec, holdRec, displayAdded]);
+  const whyLines = useMemo(
+    () =>
+      whyInput && !history.isLoading
+        ? explainSuggestion(whyInput, { unit, formatDay: sessionDay, machineLabel, rangeFromPreset })
+        : [],
+    // machineLabel reads machines.data, which is in the list.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [whyInput, history.isLoading, unit, machines.data, rangeFromPreset],
+  );
+  const askCoach = () => {
+    const label = whyInput ? suggestionLabel(whyInput, unit) : null;
+    if (!label || !exercise) return;
+    // Only fills the coach's message box; nothing is sent until the user taps send.
+    router.push({ pathname: '/coach', params: { ask: coachQuestion(exercise.name, label) } });
+  };
+
+  // Warm-ups before the first working set of a barbell or dumbbell lift,
+  // ramping up to the weight in the field.
+  const warmupSteps = useMemo(
+    () =>
+      freeWeight && existingSets.data && isFirstWorkingSet && !isWarmup && displayWeight > 0
+        ? warmupRamp({ working: displayWeight, kind: freeWeight, unit, setup: plateSetup, increment })
+        : [],
+    [freeWeight, existingSets.data, isFirstWorkingSet, isWarmup, displayWeight, unit, plateSetup, increment],
+  );
+  const warmupLogged = (step: WarmupStep) =>
+    (existingSets.data ?? []).some(
+      (s) => s.exercise_id === exerciseId && s.is_warmup && Math.abs(s.weight - step.weight) < 0.01 && s.reps === step.reps,
+    );
+
   const setsToConvert = (history.data ?? []).filter(
     (s) => s.assistWeight == null && s.addedWeight == null && s.durationSeconds == null,
   ).length;
@@ -384,7 +434,13 @@ export default function NewSet() {
           };
         default:
           return {
-            weight: roundToIncrement(displayWeight, increment),
+            // A barbell weight the plates make exactly (102.5 kg with 1.25s,
+            // say, picked in the plate sheet) is what was on the bar; anything
+            // else lands on the machine's step as before.
+            weight:
+              freeWeight === 'barbell' && isLoadable(displayWeight, plateSetup)
+                ? displayWeight
+                : roundToIncrement(displayWeight, increment),
             isBodyweight,
             assistWeight: null,
             addedWeight: null,
@@ -436,6 +492,30 @@ export default function NewSet() {
       leaving.current = true;
       router.back();
     }
+  };
+
+  /**
+   * One tap logs a warm-up from the helper, through the same queued write as
+   * Save: offline it waits in the queue like any set. No rest timer, as for a
+   * warm-up saved by hand, and the fields stay on the working set.
+   */
+  const logWarmup = (step: WarmupStep) => {
+    if (!workoutId || !exerciseId) return;
+    addSet.add({
+      workoutId,
+      exerciseId,
+      machineId,
+      weight: step.weight,
+      isBodyweight: false,
+      assistWeight: null,
+      addedWeight: null,
+      reps: step.reps,
+      rpe: null,
+      isWarmup: true,
+      targetRepLow: repLow,
+      targetRepHigh: repHigh,
+      orderIndex: nextOrderIndex(existingSets.data ?? []),
+    });
   };
 
   const exerciseOptions: Option[] =
@@ -633,22 +713,49 @@ export default function NewSet() {
         {exerciseId ? (
           <Card title="Suggested next set">
             {suggestion.headline}
-            {suggestion.details.length > 0 ? (
-              <>
-                <Pressable
-                  style={styles.detailsToggle}
-                  onPress={() => setShowDetails((open) => !open)}
-                  hitSlop={8}
-                  accessibilityRole="button"
-                  accessibilityState={{ expanded: showDetails }}
-                  accessibilityHint="Last time's sets and how the suggestion was worked out"
-                >
-                  <Text style={styles.detailsToggleText}>{showDetails ? 'Hide details' : 'Show details'}</Text>
-                  <Chevron open={showDetails} />
-                </Pressable>
-                {showDetails ? suggestion.details : null}
-              </>
+            {suggestion.details.length > 0 || whyLines.length > 0 ? (
+              <View style={styles.toggles}>
+                {suggestion.details.length > 0 ? (
+                  <Pressable
+                    style={styles.detailsToggle}
+                    onPress={() => setShowDetails((open) => !open)}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: showDetails }}
+                    accessibilityHint="Last time's sets and how the suggestion was worked out"
+                  >
+                    <Text style={styles.detailsToggleText}>{showDetails ? 'Hide details' : 'Show details'}</Text>
+                    <Chevron open={showDetails} />
+                  </Pressable>
+                ) : null}
+                {whyInput && whyLines.length > 0 ? (
+                  <Pressable
+                    style={styles.detailsToggle}
+                    onPress={() => setShowWhy((open) => !open)}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: showWhy }}
+                    accessibilityHint="The suggestion explained from your own sets"
+                  >
+                    <Text style={styles.detailsToggleText}>{WHY_LABEL[whyInput.kind]}</Text>
+                    <Chevron open={showWhy} />
+                  </Pressable>
+                ) : null}
+              </View>
             ) : null}
+            {showWhy && whyLines.length > 0 ? (
+              <View style={styles.why}>
+                {whyLines.map((line, i) => (
+                  <Text key={i} style={text.caption}>
+                    {line}
+                  </Text>
+                ))}
+                <Pressable onPress={askCoach} accessibilityRole="link" hitSlop={8} style={styles.askCoach}>
+                  <Text style={styles.detailsToggleText}>Ask the coach ›</Text>
+                </Pressable>
+              </View>
+            ) : null}
+            {showDetails ? suggestion.details : null}
           </Card>
         ) : null}
 
@@ -763,6 +870,20 @@ export default function NewSet() {
                     ? `Using your bodyweight (${trimWeight(bodyWeight)} ${unit})`
                     : `Bodyweight exercise? Tap BW to load ${trimWeight(bodyWeight)} ${unit}`}
               </Text>
+              {freeWeight === 'barbell' ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Plates per side"
+                  onPress={() => {
+                    // Puts the keyboard away first, so a weight being typed is in.
+                    Keyboard.dismiss();
+                    setShowPlates(true);
+                  }}
+                  style={({ pressed }) => [styles.bwBtn, pressed && styles.selectorPressed]}
+                >
+                  <Text style={styles.bwText}>Plates</Text>
+                </Pressable>
+              ) : null}
             </View>
           </View>
         ) : null}
@@ -777,6 +898,16 @@ export default function NewSet() {
             trackColor={{ true: colors.primary, false: colors.border }}
           />
         </View>
+
+        {warmupSteps.length > 0 ? (
+          <WarmupHelper
+            steps={warmupSteps}
+            unit={unit}
+            working={displayWeight}
+            isLogged={warmupLogged}
+            onLog={logWarmup}
+          />
+        ) : null}
 
         {!isWarmup ? <RpeSelector value={displayRpe} onChange={setRpe} /> : null}
         {!isWarmup && rpe == null && lastRpe != null ? (
@@ -844,6 +975,19 @@ export default function NewSet() {
           pickExercise(created.id);
         }}
       />
+      {freeWeight === 'barbell' ? (
+        <PlateSheet
+          visible={showPlates}
+          onClose={() => setShowPlates(false)}
+          unit={unit}
+          target={displayWeight}
+          onUse={(total) => {
+            setWeightTouched(true);
+            setWeight(total);
+            setIsBodyweight(false);
+          }}
+        />
+      ) : null}
       <CreateMachineModal
         visible={showCreateMachine}
         initialLabel={pendingName}
@@ -1057,7 +1201,10 @@ const styles = StyleSheet.create({
   },
   selectorPressed: { backgroundColor: colors.border },
   suggestBig: { color: colors.primary, fontSize: 28, fontWeight: '800' },
+  toggles: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.lg, rowGap: spacing.sm },
   detailsToggle: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: spacing.xs },
+  why: { gap: spacing.xs },
+  askCoach: { alignSelf: 'flex-start', marginTop: spacing.xs },
   detailsToggleText: { color: colors.primary, fontSize: 13, fontWeight: '600' },
   under: { marginTop: spacing.sm },
   lastTime: { marginTop: spacing.sm, gap: 2 },

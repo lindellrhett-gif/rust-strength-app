@@ -45,6 +45,13 @@ export interface LoggedSet {
   performedAt: string | number | Date;
   /** Bodyweight exercises only: weight added on top of bodyweight. */
   addedWeight?: number | null;
+  /** Assisted exercises only: the assistance set on the machine. `weight` is the load moved. */
+  assistWeight?: number | null;
+  /**
+   * Set on a set scaled in from another machine (src/domain/machines.ts):
+   * where it was done, the ratio used and the weight as logged there.
+   */
+  convertedFrom?: { machineId: string; ratio: number; weight: number };
 }
 
 export interface RecommendInput {
@@ -70,6 +77,38 @@ export interface Recommendation {
   confidence: Confidence;
   /** Short human-readable explanation for the UI. */
   rationale: string;
+  /** How the suggestion was reached, for "Why this weight?". Only with a suggestion. */
+  basis?: WeightBasis;
+}
+
+/**
+ * The step that last changed the load before rounding, when it wasn't the
+ * estimate itself:
+ *   capRise / capDrop — held to MAX_STEP_CHANGE from the last set
+ *   hardSet — a maxed-out set short of the range: lighter than it, whatever the average says
+ *   easySet — a set that felt easy: never lighter than it
+ *   overRangeStep — a set past the top of the range: at least one step heavier
+ */
+export type LoadLimit = 'capRise' | 'capDrop' | 'hardSet' | 'easySet' | 'overRangeStep';
+
+/** What a weight suggestion was worked out from. Every field is something the code applied. */
+export interface WeightBasis {
+  /** The working sets the estimate averaged, oldest first (the newest counts most). */
+  sets: LoggedSet[];
+  /** The newest of them: what "last time" means for the limits. */
+  last: LoggedSet;
+  /** Reps the load is priced for, to failure: the middle of the range. */
+  targetReps: number;
+  /** A set past the top of the range priced the load higher than the average did. */
+  pricedFromLastSet: boolean;
+  /** The RPE nudge applied, as a fraction (+ heavier, - lighter). */
+  correction: number;
+  /** The last set had more reps than the top of the range. */
+  overRange: boolean;
+  /** The limit that set the load in the end, if any. */
+  limit: LoadLimit | null;
+  /** First working set: rounding went the easier way, and that changed the number. */
+  roundedEasier: boolean;
 }
 
 // --- e1RM ------------------------------------------------------------------
@@ -170,6 +209,14 @@ interface Target {
   correction: number;
   /** The last set had more reps than the top of the range. */
   overRange: boolean;
+  targetReps: number;
+  pricedFromLastSet: boolean;
+  limit: LoadLimit | null;
+}
+
+/** Whether a step moved the load by more than floating-point dust. */
+function moved(before: number, after: number): boolean {
+  return Math.abs(before - after) > 1e-9;
 }
 
 /** The unrounded load for the next set, or null with no working history. */
@@ -189,29 +236,55 @@ function targetLoad(input: RecommendInput, repRange: [number, number]): Target |
   // 220 x 12 in an 8–10 range could come back as 220 again. Price the next
   // set off that set alone as well, and take whichever is heavier.
   const overRange = last.reps > repRange[1];
-  const baseWeight = Math.max(
-    estimate.value / divisor,
-    overRange ? e1rmFromSet(last) / divisor : 0,
-  );
+  const fromAverage = estimate.value / divisor;
+  const fromLast = overRange ? e1rmFromSet(last) / divisor : 0;
+  const baseWeight = Math.max(fromAverage, fromLast);
 
   const correction = rpeCorrection(last, repRange[0]);
+  let limit: LoadLimit | null = null;
   // Never jump more than MAX_STEP_CHANGE from the last set.
-  let load = clamp(
-    baseWeight * (1 + correction),
-    last.weight * (1 - MAX_STEP_CHANGE),
-    last.weight * (1 + MAX_STEP_CHANGE),
-  );
+  const nudged = baseWeight * (1 + correction);
+  const ceiling = last.weight * (1 + MAX_STEP_CHANGE);
+  const floor = last.weight * (1 - MAX_STEP_CHANGE);
+  let load = clamp(nudged, floor, ceiling);
+  if (moved(nudged, load)) limit = nudged > ceiling ? 'capRise' : 'capDrop';
   // Older, stronger sessions can outweigh a bad set in the average. A set that
   // was too hard still always leads to a lighter load than it (for an assisted
   // machine, more assistance), and one that felt easy never to a lighter one.
+  const beforeGuard = load;
   if (correction < 0) load = Math.min(load, last.weight * (1 + correction));
   else if (correction > 0) load = Math.max(load, last.weight);
+  if (moved(beforeGuard, load)) limit = correction < 0 ? 'hardSet' : 'easySet';
   // A set past the top of the range always leads to at least one step
   // heavier (for an assisted machine, one step less assistance), even where
   // that step is bigger than the cap allows.
+  const beforeStep = load;
   if (overRange) load = Math.max(load, last.weight + input.increment);
+  if (moved(beforeStep, load)) limit = 'overRangeStep';
 
-  return { load, estimate, last, correction, overRange };
+  return {
+    load,
+    estimate,
+    last,
+    correction,
+    overRange,
+    targetReps,
+    pricedFromLastSet: fromLast > fromAverage,
+    limit,
+  };
+}
+
+function basisFor(target: Target, roundedEasier: boolean): WeightBasis {
+  return {
+    sets: target.estimate.sortedWorkingSets.slice(-RECENT_SET_WINDOW),
+    last: target.last,
+    targetReps: target.targetReps,
+    pricedFromLastSet: target.pricedFromLastSet,
+    correction: target.correction,
+    overRange: target.overRange,
+    limit: target.limit,
+    roundedEasier,
+  };
 }
 
 function rationaleFor(target: Target, input: RecommendInput): string[] {
@@ -251,6 +324,7 @@ export function recommendNextWeight(input: RecommendInput): Recommendation {
   if (suggestedWeight <= 0) {
     suggestedWeight = input.increment > 0 ? input.increment : 1;
   }
+  const roundedEasier = suggestedWeight < roundToIncrement(target.load, input.increment, 'nearest');
 
   return {
     suggestedWeight,
@@ -258,6 +332,7 @@ export function recommendNextWeight(input: RecommendInput): Recommendation {
     e1rm: Math.round(target.estimate.value * 10) / 10,
     confidence: confidenceFor(target.estimate.count),
     rationale: rationaleFor(target, input).join(' · '),
+    basis: basisFor(target, roundedEasier),
   };
 }
 
@@ -302,11 +377,9 @@ export function recommendAssisted(input: AssistedInput): AssistedRecommendation 
   // Rounding favours more assistance on the first working set — the easier
   // side, as 'down' is for a weighted lift.
   const bias: RoundingBias = input.isFirstWorkingSet ? 'up' : 'nearest';
-  const assist = clamp(
-    roundToIncrement(input.bodyWeight - target.load, input.increment, bias),
-    0,
-    input.bodyWeight,
-  );
+  const roundAssist = (b: RoundingBias) =>
+    clamp(roundToIncrement(input.bodyWeight - target.load, input.increment, b), 0, input.bodyWeight);
+  const assist = roundAssist(bias);
 
   const parts = rationaleFor(target, input);
   if (assist === 0) parts.push('you may be ready to try it with no assistance');
@@ -318,6 +391,7 @@ export function recommendAssisted(input: AssistedInput): AssistedRecommendation 
     e1rm: Math.round(target.estimate.value * 10) / 10,
     confidence: confidenceFor(target.estimate.count),
     rationale: parts.join(' · '),
+    basis: basisFor(target, assist !== roundAssist('nearest')),
   };
 }
 
@@ -347,6 +421,16 @@ export interface RepsRecommendation {
   estimatedMaxReps: number | null;
   confidence: Confidence;
   rationale: string;
+  /** What it was worked out from, for "Why this many reps?". Only with a suggestion. */
+  basis?: RepsBasis;
+}
+
+export interface RepsBasis {
+  /** The sets averaged, oldest first (the newest counts most). */
+  sets: RepSet[];
+  last: RepSet;
+  /** Held to MAX_REP_JUMP more than the last set. */
+  capped: boolean;
 }
 
 function sameAdded(a: number | null, b: number): boolean {
@@ -388,6 +472,7 @@ export function recommendReps(input: RepsInput): RepsRecommendation {
 
   const last = recent[recent.length - 1];
   const suggestedReps = clamp(Math.round(ema), 1, last.reps + MAX_REP_JUMP);
+  const capped = Math.round(ema) > last.reps + MAX_REP_JUMP;
 
   const parts = [`Based on ${recent.length} recent set${recent.length === 1 ? '' : 's'}`];
   if (last.rpe != null && last.rpe < 8) parts.push('last set felt easy — go for more');
@@ -398,6 +483,7 @@ export function recommendReps(input: RepsInput): RepsRecommendation {
     estimatedMaxReps: Math.round(ema * 10) / 10,
     confidence: confidenceFor(recent.length),
     rationale: parts.join(' · '),
+    basis: { sets: recent, last, capped },
   };
 }
 
@@ -433,6 +519,16 @@ export interface DurationRecommendation {
   estimatedMaxSeconds: number | null;
   confidence: Confidence;
   rationale: string;
+  /** What it was worked out from, for "Why this time?". Only with a suggestion. */
+  basis?: DurationBasis;
+}
+
+export interface DurationBasis {
+  /** The holds averaged, oldest first (the newest counts most). */
+  sets: HoldSet[];
+  last: HoldSet;
+  /** Held to the largest step allowed past the last hold. */
+  capped: boolean;
 }
 
 /**
@@ -477,6 +573,7 @@ export function recommendDuration(input: DurationInput): DurationRecommendation 
     Math.floor(ceiling / HOLD_STEP_SECONDS) * HOLD_STEP_SECONDS,
   );
   const suggestedSeconds = clamp(step(ema), HOLD_STEP_SECONDS, topStep);
+  const capped = step(ema) > topStep;
 
   const parts = [`Based on ${recent.length} recent hold${recent.length === 1 ? '' : 's'}`];
   if (last.rpe != null && last.rpe < 8) parts.push('last hold felt easy — go longer');
@@ -487,5 +584,6 @@ export function recommendDuration(input: DurationInput): DurationRecommendation 
     estimatedMaxSeconds: Math.round(ema),
     confidence: confidenceFor(recent.length),
     rationale: parts.join(' · '),
+    basis: { sets: recent, last, capped },
   };
 }

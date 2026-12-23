@@ -7,6 +7,7 @@ import { TodaySkeleton } from '@/components/StartupSkeleton';
 import { WorkoutTimer } from '@/components/WorkoutTimer';
 import { BodyChart } from '@/components/BodyChart';
 import { GettingStartedCard } from '@/components/GettingStartedCard';
+import { RecapPromptCard } from '@/components/RecapPromptCard';
 import { TodayCoach } from '@/components/coach/CoachCards';
 import { TodayTiles } from '@/components/TodayTiles';
 import { usePlannedSessions } from '@/data/planned';
@@ -106,6 +107,7 @@ export default function Today() {
       >
         <TodayTiles consistency={consistent} streak={streak} />
         <GettingStartedCard />
+        <RecapPromptCard />
 
         {todaysPlans.length > 0 ? (
           <Card title="Planned for today">

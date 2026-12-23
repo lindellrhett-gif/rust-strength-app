@@ -6,7 +6,7 @@ import { LEGAL, representative } from '../config';
  * TERMS_FR_SOURCE_VERSION must equal LEGAL.version, and a test checks that.
  * Translation not yet reviewed by a French-speaking lawyer.
  */
-export const TERMS_FR_SOURCE_VERSION = '1.9.2';
+export const TERMS_FR_SOURCE_VERSION = '1.9.3';
 
 export const TERMS_OF_SERVICE_FR = `# Conditions d’utilisation
 
@@ -113,7 +113,7 @@ Les fonctionnalités de base de l’Application sont gratuites. ${LEGAL.appName}
 Là où l’Application le propose, vous pouvez obtenir des mois gratuits de ${LEGAL.appName} Pro en invitant des amis.
 
 - **Qui reçoit la récompense.** Seulement la personne qui a invité l’ami. L’ami invité ne reçoit rien pour son inscription.
-- **Quand un ami compte.** L’ami doit créer un nouveau compte, entrer votre nom d’utilisateur lorsque l’Application lui demande qui l’a invité (dans ses 7 premiers jours), devenir votre ami dans l’Application et, dans ses 14 premiers jours, terminer 3 entraînements d’au moins 3 séries de travail chacun, commencés sur au moins 2 jours civils différents en temps universel coordonné (UTC). Nous vérifions environ une fois par heure, et un ami qui n’a pas compté lors de la vérification qui suit le 21e jour après qu’il a entré votre nom d’utilisateur ne peut plus compter; une étape terminée juste avant peut donc arriver trop tard. Un ami ne compte qu’une fois, et pour une seule personne.
+- **Quand un ami compte.** L’ami doit créer un nouveau compte, entrer votre nom d’utilisateur lorsque l’Application lui demande qui l’a invité (dans ses 7 premiers jours), devenir votre ami dans l’Application et, dans ses 14 premiers jours, terminer 3 entraînements dans l’Application d’au moins 3 séries de travail chacun, commencés sur au moins 2 jours civils différents en temps universel coordonné (UTC). Les entraînements importés à partir d’un fichier ne comptent pas. Nous vérifions environ une fois par heure, et un ami qui n’a pas compté lors de la vérification qui suit le 21e jour après qu’il a entré votre nom d’utilisateur ne peut plus compter; une étape terminée juste avant peut donc arriver trop tard. Un ami ne compte qu’une fois, et pour une seule personne.
 - **Ce que vous obtenez.** Un mois gratuit (30 jours) de Pro lorsque votre premier ami compte, un autre à 4 amis, un autre à 9, puis un autre tous les 5 amis. Vous pouvez obtenir au plus 6 mois gratuits sur toute période de 365 jours. Un mois arrive habituellement en quelques heures et commence après tout mois gratuit déjà en cours.
 - **Si vous payez déjà.** Si vous payez Pro par l’App Store ou Google Play, un mois obtenu est conservé et commence à la fin de votre forfait payé; il ne suspend ni ne réduit votre facturation. Les membres Lifetime (à vie) n’obtiennent pas de mois.
 - **Aucune valeur monétaire.** Les mois gratuits ne peuvent être ni échangés contre de l’argent ni transférés à une autre personne, et ils prennent fin si votre compte est supprimé.
@@ -124,7 +124,7 @@ Là où l’Application le propose, vous pouvez obtenir des mois gratuits de ${L
 
 Nous pouvons modifier, suspendre ou abandonner toute partie de l’Application à tout moment. Nous ne garantissons pas qu’elle sera disponible, sans interruption ou exempte d’erreurs. Nous pouvons imposer des limites de stockage ou d’utilisation.
 
-**Conservez vos propres copies de tout ce qui est important pour vous.** Utilisez l’outil d’exportation des données de l’Application pour en télécharger une copie.
+**Conservez vos propres copies de tout ce qui est important pour vous.** Utilisez l’outil d’exportation des données de l’Application pour en télécharger une copie, ou exportez vos entraînements dans un fichier CSV.
 
 ## 11. Fermeture de votre compte
 

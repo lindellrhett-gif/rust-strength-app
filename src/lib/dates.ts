@@ -27,3 +27,9 @@ export function formatTime(input: string | number | Date): string {
     minute: '2-digit',
   });
 }
+
+/** The instant local midnight of a `YYYY-MM-DD` date begins, on this phone. */
+export function localMidnight(date: string): Date {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}

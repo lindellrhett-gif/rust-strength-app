@@ -185,7 +185,12 @@ export function historyForMachine(
     conversions.push({ machineId, ratio: learned.ratio, pairs: learned.pairs });
     for (const s of history) {
       if (s.machineId !== machineId) continue;
-      out.push({ ...s, weight: Math.round(s.weight * learned.ratio * 10) / 10, machineId: target });
+      out.push({
+        ...s,
+        weight: Math.round(s.weight * learned.ratio * 10) / 10,
+        machineId: target,
+        convertedFrom: { machineId, ratio: learned.ratio, weight: s.weight },
+      });
     }
   }
 
