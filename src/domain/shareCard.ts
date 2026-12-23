@@ -34,6 +34,15 @@ import {
   type RunDistanceUnit,
 } from './running/units';
 import type { MuscleGroup } from './stats';
+import {
+  FAMILY_LABEL,
+  LEVEL_LABEL,
+  formatMultiple,
+  formatScore,
+  scoreLabel,
+  type StrengthLevel,
+  type StrengthScore,
+} from './strengthScore';
 import { topSetOf, type ExerciseTopSets, type WorkoutSummary } from './workoutSummary';
 
 /** Pixel size the cards are exported at: an Instagram story, 9:16. */
@@ -472,5 +481,86 @@ export function buildRecapCard(input: RecapCardInput): RecapCard {
     muscles,
     muscleLine: recap.topMuscle ? `Most trained: ${GROUP_LABEL[recap.topMuscle]}` : null,
     runLine,
+  };
+}
+
+// --- Strength Score --------------------------------------------------------
+
+export interface StrengthCardInput {
+  score: StrengthScore;
+  /**
+   * Show each lift's estimated max and the total. Off by default: with the
+   * score, the lifts let anyone work out the bodyweight.
+   */
+  showLifts: boolean;
+}
+
+export interface StrengthCardLift {
+  name: string;
+  /** Null without a DOTS table: there are no levels then. */
+  level: StrengthLevel | null;
+  levelLabel: string | null;
+  /** "315 lb" with lifts shown (never for pull-ups); else "1.75× BW" for a lift without a level; else null. */
+  value: string | null;
+}
+
+export interface StrengthCard {
+  /** "All-time best lifts": imports count, so nothing claims they're recent or from the app. */
+  subtitle: string;
+  /** "412", "4.6×", or null until squat, bench and deadlift are all in. */
+  hero: string | null;
+  heroLabel: string | null;
+  /** What the hero is worked out from, in a line. */
+  heroNote: string | null;
+  lifts: StrengthCardLift[];
+  /** "Total 1,150 lb", with lifts shown and all three in. */
+  totalLine: string | null;
+  footnote: string;
+}
+
+/**
+ * The Strength Score's card. Never the bodyweight: the score, and each
+ * lift's level. A lift's bodyweight multiple appears only while its weight
+ * doesn't, since the two together are the bodyweight. Which DOTS table was
+ * used isn't printed either.
+ */
+export function buildStrengthCard(input: StrengthCardInput): StrengthCard {
+  const { score, showLifts } = input;
+  const { unit } = score;
+  const value = score.score;
+
+  const lifts = score.lifts.map<StrengthCardLift>((l) => ({
+    name: FAMILY_LABEL[l.family],
+    level: l.level?.level ?? null,
+    levelLabel: l.level ? LEVEL_LABEL[l.level.level] : null,
+    // A pull-up's load is the bodyweight plus anything added, so its weight
+    // would all but print the bodyweight: never shown.
+    value:
+      showLifts && l.family !== 'pullup'
+        ? `${Math.round(l.e1rm).toLocaleString('en-US')} ${unit}`
+        : !l.level && l.multiple != null
+          ? `${formatMultiple(l.multiple)} BW`
+          : null,
+  }));
+
+  const hasLevels = lifts.some((l) => l.level != null);
+  const notes = [
+    showLifts ? 'Lifts are estimated one-rep maxes.' : null,
+    hasLevels ? 'Levels are rough guides by bodyweight multiple.' : null,
+  ].filter(Boolean);
+
+  return {
+    subtitle: 'All-time best lifts',
+    hero: value ? formatScore(value) : null,
+    heroLabel: value ? scoreLabel(value) : null,
+    heroNote: value
+      ? value.kind === 'dots'
+        ? 'Squat, bench and deadlift, scored for bodyweight'
+        : 'Squat + bench + deadlift, over bodyweight'
+      : null,
+    lifts,
+    totalLine:
+      showLifts && score.total != null ? `Total ${Math.round(score.total).toLocaleString('en-US')} ${unit}` : null,
+    footnote: notes.join(' '),
   };
 }

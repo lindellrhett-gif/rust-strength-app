@@ -44,7 +44,7 @@ import { newId } from '@/lib/ids';
 import { maybeAskForRating } from '@/lib/ratingPrompt';
 import { getLocationAccess, requestLocationAccess, startRunTracking } from '@/lib/runTracker';
 import { runStore } from '@/lib/runStore';
-import { getStepAccess, requestStepAccess, stepsDuring } from '@/lib/steps';
+import { getStepAccess, requestStepAccess, runStepsDuring } from '@/lib/steps';
 import { useActiveRun } from '@/lib/useActiveRun';
 import { useAppActive } from '@/lib/useAppActive';
 import { useThrottled } from '@/lib/useThrottled';
@@ -225,7 +225,7 @@ export default function RecordRunScreen() {
     const read = async () => {
       const rec = runStore.current()?.meta.recorder;
       if (!rec) return;
-      const n = await stepsDuring(recordingIntervals(rec, Date.now()));
+      const n = await runStepsDuring(recordingIntervals(rec, Date.now()));
       if (alive) setSteps(n);
     };
     void read();

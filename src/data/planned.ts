@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Alert } from 'react-native';
 
 import { qk } from '@/lib/queryClient';
 import { supabase } from '@/lib/supabase';
@@ -53,5 +54,29 @@ export function useDeletePlannedSession() {
       if (error) throw error;
     },
     onSuccess: () => client.invalidateQueries({ queryKey: qk.planned }),
+  });
+}
+
+/**
+ * Takes several plans off the calendar at once (their presets stay). Needs
+ * a connection: with none it fails at once and says so. The error is shown
+ * from here, since the screen that asked may have gone by then.
+ */
+export function useDeletePlannedSessions() {
+  const client = useQueryClient();
+  return useMutation({
+    networkMode: 'always',
+    retry: false,
+    mutationFn: async (ids: string[]) => {
+      if (ids.length === 0) return;
+      const { error } = await supabase.from('planned_sessions').delete().in('id', ids);
+      if (error) throw error;
+    },
+    onError: () =>
+      Alert.alert(
+        'Couldn’t take them off your calendar',
+        'Check your connection, then remove them on the Calendar. Until then Start loads them on their days.',
+      ),
+    onSettled: () => client.invalidateQueries({ queryKey: qk.planned }),
   });
 }

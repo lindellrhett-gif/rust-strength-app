@@ -5,6 +5,8 @@
 
 import type {
   BodyWeightRow,
+  CalorieCheckinInsert,
+  CalorieCheckinRow,
   DiaryDayRow,
   DiaryEntryInsert,
   DiaryEntryRow,
@@ -18,6 +20,7 @@ import type {
   SavedMealRow,
   WaterLogRow,
 } from '@/lib/database.types';
+import type { AdaptiveNote, AdaptiveStatus, CalorieCheckin } from '@/domain/nutrition/adaptive';
 import type { DiaryEntry, EntrySource } from '@/domain/nutrition/entries';
 import type { Food } from '@/domain/nutrition/foods';
 import type { ActivityLevel } from '@/domain/nutrition/goals';
@@ -123,6 +126,12 @@ export function settingsFromRow(row: NutritionSettingsRow | null): NutritionSett
     activity: row.activity_level && ACTIVITY_LEVELS.includes(row.activity_level) ? row.activity_level : null,
     goalWeightKg: row.goal_weight_kg,
     weeklyChangeKg: row.weekly_change_kg,
+    // Before migration 0066 the row has neither column.
+    goalMode: row.goal_mode === 'adaptive' ? 'adaptive' : 'fixed',
+    checkinWeekday:
+      Number.isInteger(row.checkin_weekday) && row.checkin_weekday >= 0 && row.checkin_weekday <= 6
+        ? row.checkin_weekday
+        : DEFAULT_NUTRITION_SETTINGS.checkinWeekday,
   };
 }
 
@@ -139,7 +148,51 @@ export function settingsToRow(s: Partial<NutritionSettings>): Omit<Partial<Nutri
   if (s.activity !== undefined) out.activity_level = s.activity;
   if (s.goalWeightKg !== undefined) out.goal_weight_kg = s.goalWeightKg;
   if (s.weeklyChangeKg !== undefined) out.weekly_change_kg = s.weeklyChangeKg;
+  if (s.goalMode !== undefined) out.goal_mode = s.goalMode;
+  if (s.checkinWeekday !== undefined) out.checkin_weekday = s.checkinWeekday;
   return out;
+}
+
+const CHECKIN_STATUSES: readonly AdaptiveStatus[] = ['suggestion', 'not_enough_data', 'inconsistent'];
+
+export function checkinFromRow(row: CalorieCheckinRow): CalorieCheckin {
+  return {
+    checkinOn: row.checkin_on,
+    decision: row.decision === 'accepted' ? 'accepted' : 'kept',
+    status: CHECKIN_STATUSES.includes(row.status) ? row.status : 'suggestion',
+    previousKcal: row.previous_kcal,
+    suggestedKcal: row.suggested_kcal,
+    expenditureKcal: row.expenditure_kcal,
+    avgIntakeKcal: row.avg_intake_kcal,
+    trendKgPerWeek: row.trend_kg_per_week,
+    loggedDays: row.logged_days,
+    weighIns: row.weigh_ins,
+    rateKg: row.rate_kg_per_week,
+    confidence: row.confidence,
+    notes: (row.notes ?? []) as AdaptiveNote[],
+    explanation: row.explanation ?? '',
+  };
+}
+
+export function checkinToRow(c: CalorieCheckin, userId: string): CalorieCheckinInsert {
+  const int = (n: number | null) => (n == null || !Number.isFinite(n) ? null : Math.round(n));
+  return {
+    user_id: userId,
+    checkin_on: c.checkinOn,
+    decision: c.decision,
+    status: c.status,
+    previous_kcal: int(c.previousKcal),
+    suggested_kcal: int(c.suggestedKcal),
+    expenditure_kcal: int(c.expenditureKcal),
+    avg_intake_kcal: int(c.avgIntakeKcal),
+    trend_kg_per_week: c.trendKgPerWeek,
+    logged_days: c.loggedDays,
+    weigh_ins: c.weighIns,
+    rate_kg_per_week: c.rateKg,
+    confidence: c.confidence,
+    notes: c.notes,
+    explanation: c.explanation.slice(0, 2000),
+  };
 }
 
 /** Targets as stored ({"fiber_g": 30}) to the domain's keys ({fiberG: 30}), dropping anything else. */

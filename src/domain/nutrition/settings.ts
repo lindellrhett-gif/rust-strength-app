@@ -23,6 +23,10 @@ export interface NutritionSettings {
   activity: ActivityLevel | null;
   goalWeightKg: number | null;
   weeklyChangeKg: number | null;
+  /** 'adaptive': a weekly check-in suggests a goal from the diary and the scale (adaptive.ts). */
+  goalMode: 'fixed' | 'adaptive';
+  /** The check-in's weekday, as Date.getDay() numbers them: 0 is Sunday. */
+  checkinWeekday: number;
 }
 
 export const DEFAULT_NUTRITION_SETTINGS: NutritionSettings = {
@@ -37,6 +41,8 @@ export const DEFAULT_NUTRITION_SETTINGS: NutritionSettings = {
   activity: null,
   goalWeightKg: null,
   weeklyChangeKg: null,
+  goalMode: 'fixed',
+  checkinWeekday: 1,
 };
 
 export const MEAL_NAME_MAX = 30;

@@ -7,7 +7,9 @@ import {
   nearestIndex,
   shortDate,
   type ChartPadding,
-  type ProgressSeries,
+  type ChartSeries,
+  type ProgressPoint,
+  type ValuePoint,
 } from '@/domain/progress';
 import { trimWeight } from '@/lib/format';
 import { colors } from '@/theme/colors';
@@ -21,10 +23,24 @@ const HEIGHT = PLOT_HEIGHT + AXIS_BAND;
 const PADDING: ChartPadding = { top: 14, right: 14, bottom: AXIS_BAND, left: 42 };
 
 interface ProgressChartProps {
-  series: ProgressSeries;
+  series: ChartSeries;
   unit: string;
   /** Names the single series, so no legend box is needed. */
   label: string;
+  /** What to say with no points. Defaults to the exercise chart's words. */
+  emptyText?: string;
+  /**
+   * Whether the highest point is marked "best". Off where higher isn't
+   * better, like a waist measurement.
+   */
+  markBest?: boolean;
+  /** What one point is, for the spoken summary and the hint: "session" by default. */
+  pointName?: string;
+}
+
+/** A point from the exercise chart, which has its sets to show. */
+function isSetPoint(point: ValuePoint): point is ProgressPoint {
+  return typeof (point as Partial<ProgressPoint>).sets === 'number';
 }
 
 /**
@@ -38,7 +54,14 @@ interface ProgressChartProps {
  * sits above the chart and the endpoint is labelled — so the scrub readout adds
  * detail rather than being the only way to read the numbers.
  */
-export function ProgressChart({ series, unit, label }: ProgressChartProps) {
+export function ProgressChart({
+  series,
+  unit,
+  label,
+  emptyText = 'No working sets logged for this exercise yet. Log one and the chart fills in.',
+  markBest = true,
+  pointName = 'session',
+}: ProgressChartProps) {
   const [width, setWidth] = useState(0);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
 
@@ -57,9 +80,7 @@ export function ProgressChart({ series, unit, label }: ProgressChartProps) {
   if (series.points.length === 0) {
     return (
       <View style={styles.wrap} onLayout={onLayout}>
-        <Text style={text.bodyMuted}>
-          No working sets logged for this exercise yet. Log one and the chart fills in.
-        </Text>
+        <Text style={text.bodyMuted}>{emptyText}</Text>
       </View>
     );
   }
@@ -67,7 +88,7 @@ export function ProgressChart({ series, unit, label }: ProgressChartProps) {
   // The peak only gets its own label when it is not already the endpoint,
   // so the chart never prints two labels on the same dot.
   const peak =
-    series.bestIndex >= 0 && series.bestIndex !== geometry.plotted.length - 1
+    markBest && series.bestIndex >= 0 && series.bestIndex !== geometry.plotted.length - 1
       ? geometry.plotted[series.bestIndex]
       : null;
 
@@ -83,7 +104,7 @@ export function ProgressChart({ series, unit, label }: ProgressChartProps) {
             {shown ? `${label} · ${shortDate(shown.point.date)}` : label}
           </Text>
         </View>
-        {shown ? (
+        {shown && isSetPoint(shown.point) ? (
           <View style={styles.readoutRight}>
             <Text style={text.caption}>
               {shown.point.sets} set{shown.point.sets === 1 ? '' : 's'}
@@ -106,9 +127,11 @@ export function ProgressChart({ series, unit, label }: ProgressChartProps) {
         onResponderRelease={() => setActiveIndex(null)}
         onResponderTerminate={() => setActiveIndex(null)}
         accessibilityRole="image"
-        accessibilityLabel={`${label} over ${series.points.length} sessions. Latest ${trimWeight(
-          series.latest ?? 0,
-        )} ${unit}. Best ${trimWeight(series.best ?? 0)} ${unit}.`}
+        accessibilityLabel={`${label} over ${series.points.length} ${pointName}${
+          series.points.length === 1 ? '' : 's'
+        }. Latest ${trimWeight(series.latest ?? 0)} ${unit}.${
+          markBest ? ` Best ${trimWeight(series.best ?? 0)} ${unit}.` : ''
+        }`}
       >
         {width > 0 ? (
           <Svg width={width} height={HEIGHT}>
@@ -225,7 +248,7 @@ export function ProgressChart({ series, unit, label }: ProgressChartProps) {
         ) : null}
       </View>
 
-      <Text style={text.caption}>Touch and drag across the chart to read a session.</Text>
+      <Text style={text.caption}>Touch and drag across the chart to read a {pointName}.</Text>
     </View>
   );
 }

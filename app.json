@@ -108,7 +108,15 @@
     },
     "android": {
       "package": "com.ruststrength.app",
-      "permissions": ["android.permission.VIBRATE", "android.permission.RECEIVE_BOOT_COMPLETED"],
+      "permissions": [
+        "android.permission.VIBRATE",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
+        "android.permission.health.WRITE_EXERCISE",
+        "android.permission.health.WRITE_DISTANCE",
+        "android.permission.health.WRITE_ACTIVE_CALORIES_BURNED",
+        "android.permission.health.READ_WEIGHT",
+        "android.permission.health.READ_STEPS"
+      ],
       "blockedPermissions": [
         "android.permission.ACCESS_BACKGROUND_LOCATION",
         "android.permission.ACCESS_MEDIA_LOCATION",
@@ -172,7 +180,7 @@
       [
         "expo-media-library",
         {
-          "photosPermission": "Rust Strength adds your workout and run cards to Photos when you tap Save to Photos. When you add a photo to a workout, only the photo you pick is uploaded, and only friends who can see that workout see it.",
+          "photosPermission": "Rust Strength adds your workout and run cards to Photos when you tap Save to Photos. When you add a photo to a workout or a progress photo, only the photo you pick is uploaded. Friends who can see a workout see its photo; only you see your progress photos.",
           "savePhotosPermission": "Rust Strength saves your workout and run cards to Photos when you tap Save to Photos.",
           "isAccessMediaLocationEnabled": false,
           "granularPermissions": ["photo"]
@@ -181,17 +189,31 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Rust Strength adds your workout and run cards to Photos when you tap Save to Photos. When you add a photo to a workout, only the photo you pick is uploaded, and only friends who can see that workout see it.",
-          "cameraPermission": "Rust Strength uses the camera to scan food barcodes, and to take a photo for a finished workout when you choose to. Only friends who can see that workout see its photo.",
+          "photosPermission": "Rust Strength adds your workout and run cards to Photos when you tap Save to Photos. When you add a photo to a workout or a progress photo, only the photo you pick is uploaded. Friends who can see a workout see its photo; only you see your progress photos.",
+          "cameraPermission": "Rust Strength uses the camera to scan food barcodes, and to take a photo for a finished workout or a private progress photo when you choose to. Friends who can see a workout see its photo; only you see your progress photos.",
           "microphonePermission": false
         }
       ],
       [
         "expo-camera",
         {
-          "cameraPermission": "Rust Strength uses the camera to scan food barcodes, and to take a photo for a finished workout when you choose to. Only friends who can see that workout see its photo.",
+          "cameraPermission": "Rust Strength uses the camera to scan food barcodes, and to take a photo for a finished workout or a private progress photo when you choose to. Friends who can see a workout see its photo; only you see your progress photos.",
           "microphonePermission": false,
           "recordAudioAndroid": false
+        }
+      ],
+      [
+        "@kingstinct/react-native-healthkit",
+        {
+          "NSHealthShareUsageDescription": "Rust Strength reads your body weight from Health, if you turn this on, to add it to your food diary's weigh-ins.",
+          "NSHealthUpdateUsageDescription": "Rust Strength saves the workouts and runs you finish in the app to Health, if you turn this on, with each run's distance and active calories.",
+          "background": false
+        }
+      ],
+      [
+        "./plugins/withHealthConnectRationale",
+        {
+          "policyUrl": "https://bluestemsoftware.com/rust-strength/privacy.html"
         }
       ],
       "@bacons/apple-targets",
@@ -200,6 +222,7 @@
         "expo-build-properties",
         {
           "android": {
+            "minSdkVersion": 26,
             "enableMinifyInReleaseBuilds": true,
             "extraProguardRules": "-keep class * implements expo.modules.apploader.HeadlessAppLoader { <init>(); }"
           }
