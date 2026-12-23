@@ -360,6 +360,15 @@ export const qk = {
   myFoods: ['foods', 'mine'] as const,
   recipe: (id: string) => ['foods', 'recipe', id] as const,
   savedMeals: ['saved-meals'] as const,
+  // Leagues (migration 0067). Everything about one league sits under its id, so
+  // one invalidation refreshes its table, weeks, lineup and draft.
+  leagues: ['leagues'] as const,
+  league: (id: string) => ['leagues', id] as const,
+  leagueWeek: (id: string, week: number) => ['leagues', id, 'week', week] as const,
+  leagueLineup: (id: string, week: number) => ['leagues', id, 'lineup', week] as const,
+  leagueDraft: (id: string) => ['leagues', id, 'draft'] as const,
+  leaguePool: (id: string) => ['leagues', id, 'pool'] as const,
+  leaguePreview: (idOrCode: string) => ['league-preview', idOrCode] as const,
 };
 
 /**

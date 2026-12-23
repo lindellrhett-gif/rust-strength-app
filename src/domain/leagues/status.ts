@@ -1,0 +1,86 @@
+/**
+ * One line on where a league stands, for the Friends tab and the Leagues
+ * list, and what the lock and start dates say.
+ */
+import { formatTime, toLocalDateString } from '@/lib/dates';
+
+import { daysBetween } from '../stats';
+import { isPlayoff, matchKindTitle, pointsText, roundPoints } from './standings';
+import { LEAGUE_MIN_TEAMS, type LeagueListItem, type MyLeagues } from './types';
+
+export interface LeagueLine {
+  text: string;
+  /** 'action' when it's waiting on you, 'live' when something is under way. */
+  tone: 'action' | 'live' | 'quiet';
+}
+
+export function leagueLine(item: LeagueListItem, now: Date): LeagueLine {
+  switch (item.status) {
+    case 'forming':
+      if (item.members < LEAGUE_MIN_TEAMS) return { text: 'Waiting for friends to join', tone: 'quiet' };
+      return {
+        text: item.is_commissioner ? "Start the draft when everyone's in" : "The draft hasn't started yet",
+        tone: 'quiet',
+      };
+    case 'drafting':
+      return item.my_turn ? { text: 'Your pick', tone: 'action' } : { text: 'Draft under way', tone: 'live' };
+    case 'active':
+      if (item.needs_lineup) return { text: 'Check your lineup', tone: 'action' };
+      if (item.week == null || item.week < 1) return { text: startText(item.start_date, now), tone: 'quiet' };
+      if (item.matchup) return { text: matchupText(item.matchup), tone: 'live' };
+      return {
+        text: item.week > item.season_weeks ? "Your next playoff game isn't set yet" : `Week ${item.week}`,
+        tone: 'quiet',
+      };
+    case 'finished':
+      return { text: item.champion ? `Champion: ${item.champion}` : 'Season over', tone: 'quiet' };
+    case 'cancelled':
+      return { text: 'Ended early', tone: 'quiet' };
+  }
+}
+
+/** "84.5 to 79, up on Team X". Your points come first either way. */
+function matchupText(matchup: NonNullable<LeagueListItem['matchup']>): string {
+  const { kind, my_points: mine, opponent, opponent_points: theirs } = matchup;
+  const prefix = kind === 'regular' ? '' : `${matchKindTitle(kind)}: `;
+  if (opponent == null && isPlayoff(kind)) return `${prefix}you go through without a game`;
+  const who = opponent ?? 'the league average';
+  if (theirs == null) return `${prefix}${pointsText(mine)} so far, against ${who}`;
+  const gap = roundPoints(mine - theirs);
+  const where = gap > 0 ? `up on ${who}` : gap < 0 ? `behind ${who}` : `level with ${who}`;
+  return `${prefix}${pointsText(mine)} to ${pointsText(theirs)}, ${where}`;
+}
+
+/** For the badge: invites waiting, and leagues where a pick or a lineup is up to you. */
+export function leaguesNeedingYou(my: MyLeagues | null | undefined): number {
+  if (!my) return 0;
+  return my.invites.length + my.leagues.filter((l) => l.my_turn || l.needs_lineup).length;
+}
+
+/** Noon, so no time zone or clock change can move the date. */
+const atNoon = (date: string) => new Date(`${date}T12:00:00`);
+
+const dayName = (d: Date) => d.toLocaleDateString(undefined, { weekday: 'long' });
+
+const dayAndDate = (d: Date) => d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+
+/** "Locks today at 11:59 PM", "Locks Monday at 11:59 PM", then "Locked". */
+export function lockText(locksAt: string, now: Date): string {
+  const at = new Date(locksAt);
+  if (at.getTime() <= now.getTime()) return 'Locked';
+  // A lineup locks as Monday ends. Said as 12:00 AM on Tuesday, that reads as a day later.
+  const midnight = at.getHours() === 0 && at.getMinutes() === 0;
+  const shown = midnight ? new Date(at.getTime() - 60_000) : at;
+  const days = daysBetween(toLocalDateString(now), toLocalDateString(shown));
+  const day = days <= 0 ? 'today' : days < 7 ? dayName(shown) : dayAndDate(shown);
+  return `Locks ${day} at ${formatTime(shown)}`;
+}
+
+/** "Week 1 starts Monday, January 4". Week 1 always starts on a Monday. */
+export function startText(startDate: string | null, now: Date): string {
+  if (!startDate) return 'Week 1 starts the Monday after the draft';
+  const days = daysBetween(toLocalDateString(now), startDate);
+  if (days === 0) return 'Week 1 starts today';
+  if (days === 1) return 'Week 1 starts tomorrow';
+  return `Week 1 ${days < 0 ? 'started' : 'starts'} ${dayAndDate(atNoon(startDate))}`;
+}

@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AndroidKeyboardRoom } from '@/components/AndroidKeyboardRoom';
 import { AppErrorBoundary } from '@/components/AppErrorBoundary';
+import { useLeagueLink } from '@/components/leagues/useLeagueLink';
 import { OfflineBanner } from '@/components/OfflineBanner';
 import { PendingPhotoRecovery } from '@/components/PendingPhotoRecovery';
 import { RemindersSignedOut } from '@/components/ReminderScheduler';
@@ -92,6 +93,8 @@ function RootNavigator() {
 
 function AppStack() {
   const { gate } = useConsentGate();
+  const { session, recovering } = useAuth();
+  useLeagueLink(gate === 'open' && !!session && !recovering);
 
   return (
     <Stack
@@ -189,6 +192,17 @@ function AppStack() {
         <Stack.Screen name="trophies" options={{ headerShown: true, title: 'Trophies and badges' }} />
         <Stack.Screen name="leaderboard" options={{ headerShown: true, title: 'Leaderboard' }} />
         <Stack.Screen name="find-friends" options={{ headerShown: true, title: 'Find friends' }} />
+        <Stack.Screen name="leagues/index" options={{ headerShown: true, title: 'Leagues' }} />
+        <Stack.Screen name="leagues/new" options={{ headerShown: true, title: 'Start a league' }} />
+        <Stack.Screen name="leagues/join" options={{ headerShown: true, title: 'Join a league' }} />
+        <Stack.Screen name="leagues/rules" options={{ headerShown: true, title: 'How leagues work' }} />
+        {/* The league's own name takes over once it has loaded. */}
+        <Stack.Screen name="leagues/[id]/index" options={{ headerShown: true, title: 'League' }} />
+        <Stack.Screen name="leagues/[id]/draft" options={{ headerShown: true, title: 'Draft room' }} />
+        <Stack.Screen name="leagues/[id]/lineup" options={{ headerShown: true, title: 'Your lineup' }} />
+        <Stack.Screen name="leagues/[id]/matchup" options={{ headerShown: true, title: 'Matchup' }} />
+        <Stack.Screen name="leagues/[id]/swap" options={{ headerShown: true, title: 'Swap an exercise' }} />
+        <Stack.Screen name="leagues/[id]/settings" options={{ headerShown: true, title: 'League settings' }} />
         <Stack.Screen
           name="nutrition/add"
           options={{ headerShown: true, presentation: 'modal', title: 'Add food' }}

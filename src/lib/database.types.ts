@@ -1104,6 +1104,73 @@ export type Database = {
         Args: { p_username: string };
         Returns: string;
       };
+      // Leagues (migration 0067). The jsonb shapes are in src/domain/leagues/types.ts.
+      rpc_my_leagues: { Args: Record<string, never>; Returns: Json };
+      rpc_league: { Args: { p_league_id: string }; Returns: Json };
+      rpc_league_week: { Args: { p_league_id: string; p_week: number }; Returns: Json };
+      rpc_league_lineup: { Args: { p_league_id: string; p_week: number }; Returns: Json };
+      rpc_league_draft: { Args: { p_league_id: string }; Returns: Json };
+      rpc_league_pool: { Args: { p_league_id: string }; Returns: Json };
+      rpc_league_preview: { Args: { p_league_id: string | null; p_code: string | null }; Returns: Json };
+      rpc_create_league: {
+        Args: {
+          p_name: string;
+          p_team_name: string;
+          p_season_weeks: number;
+          p_draft_rounds: number;
+          p_pick_seconds: number;
+          p_consent: boolean;
+          p_consent_version: string;
+        };
+        Returns: string;
+      };
+      rpc_join_league: {
+        Args: {
+          p_league_id: string | null;
+          p_code: string | null;
+          p_team_name: string;
+          p_consent: boolean;
+          p_consent_version: string;
+        };
+        Returns: string;
+      };
+      rpc_update_league: {
+        Args: {
+          p_league_id: string;
+          p_name: string | null;
+          p_season_weeks: number | null;
+          p_draft_rounds: number | null;
+          p_pick_seconds: number | null;
+        };
+        Returns: undefined;
+      };
+      rpc_invite_to_league: { Args: { p_league_id: string; p_user_id: string }; Returns: undefined };
+      rpc_cancel_league_invite: { Args: { p_league_id: string; p_user_id: string }; Returns: undefined };
+      rpc_decline_league_invite: { Args: { p_league_id: string }; Returns: undefined };
+      rpc_remove_league_member: { Args: { p_league_id: string; p_member_id: string }; Returns: undefined };
+      rpc_rename_league_team: { Args: { p_league_id: string; p_team_name: string }; Returns: undefined };
+      rpc_leave_league: { Args: { p_league_id: string }; Returns: undefined };
+      rpc_delete_league: { Args: { p_league_id: string }; Returns: undefined };
+      rpc_league_run_it_back: {
+        Args: { p_league_id: string; p_consent: boolean; p_consent_version: string };
+        Returns: string;
+      };
+      rpc_start_league_draft: { Args: { p_league_id: string }; Returns: undefined };
+      rpc_league_pick: { Args: { p_league_id: string; p_item: string }; Returns: Json };
+      rpc_league_set_queue: { Args: { p_league_id: string; p_items: string[] }; Returns: Json };
+      rpc_league_set_autopilot: { Args: { p_league_id: string; p_on: boolean }; Returns: Json };
+      rpc_league_pause_draft: { Args: { p_league_id: string; p_paused: boolean }; Returns: Json };
+      rpc_league_force_pick: { Args: { p_league_id: string; p_member_id: string }; Returns: Json };
+      rpc_save_league_lineup: {
+        Args: { p_league_id: string; p_week: number; p_goals: Json; p_starters: string[] };
+        Returns: Json;
+      };
+      rpc_league_swap: { Args: { p_league_id: string; p_drop: string; p_add: string }; Returns: undefined };
+      rpc_league_week_off: { Args: { p_league_id: string; p_on: boolean }; Returns: undefined };
+      rpc_league_cheer: {
+        Args: { p_league_id: string; p_to_member: string; p_phrase: string };
+        Returns: undefined;
+      };
       rpc_my_trophy_totals: {
         Args: Record<string, never>;
         Returns: { run_distance_m: number; steps_total: number; reactions_received: number }[];
