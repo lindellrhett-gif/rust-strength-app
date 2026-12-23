@@ -95,7 +95,7 @@ export interface MatchupSide {
   name: string | null;
   /** Null with nothing to show: a week off, someone who left, or points that haven't loaded. */
   points: number | null;
-  /** A few words to go under the points: 'Week off', 'Plays the league average', 'Goes through'. */
+  /** A few words to go under the points: 'Week off', 'Plays the league average: 41.5', 'Goes through'. */
   note: string | null;
   /**
    * What these points are up against: the other side's, or the league average
@@ -224,7 +224,7 @@ export function matchupSides(
       ...base,
       points: me.points,
       // With the average in the other place, the card already says so.
-      note: other ? 'Plays the league average' : null,
+      note: !other ? null : against == null ? 'Plays the league average' : `Plays the league average: ${pointsText(against)}`,
       against,
       standing: final && me.result ? RESULT_STANDING[me.result] : compare(me.points, against),
     };

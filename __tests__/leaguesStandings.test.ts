@@ -321,7 +321,7 @@ describe('matchupSides', () => {
     expect(off).toMatchObject({ name: 'Team B', points: null, note: 'Week off', against: null, standing: null });
     expect(playing).toMatchObject({
       points: 60,
-      note: 'Plays the league average',
+      note: 'Plays the league average: 75',
       against: 75,
       standing: 'behind',
     });
@@ -348,7 +348,7 @@ describe('matchupSides', () => {
     const w = week([team('a', 60), team('b', 10, { week_off: true }), team('c', 50), team('d', 40)], { final: true });
     const m = game('a', 'b', { final: true, home_points: 60, away_points: 10, home_result: 'win', away_result: null });
     const { home, away } = matchupSides(m, w, off);
-    expect(home).toMatchObject({ points: 60, against: 45, standing: 'ahead', note: 'Plays the league average' });
+    expect(home).toMatchObject({ points: 60, against: 45, standing: 'ahead', note: 'Plays the league average: 45' });
     expect(away).toMatchObject({ points: null, note: 'Week off', standing: null });
     expect(matchupSides(m, undefined, off).home).toMatchObject({ against: null, standing: 'ahead' });
   });
@@ -358,7 +358,7 @@ describe('matchupSides', () => {
     const w = week([team('a', 60), team('b', 0, { left: true }), team('c', 55)]);
     const { home, away } = matchupSides(game('a', 'b'), w, left);
     expect(away).toMatchObject({ name: 'Former member', points: null, note: 'Left the league' });
-    expect(home).toMatchObject({ against: 55, standing: 'ahead', note: 'Plays the league average' });
+    expect(home).toMatchObject({ against: 55, standing: 'ahead', note: 'Plays the league average: 55' });
   });
 
   it('keeps a game someone played before they left', () => {

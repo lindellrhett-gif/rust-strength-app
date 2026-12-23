@@ -45,6 +45,7 @@ function Swap({ league }: { league: League }) {
   const roster = league.members.find((m) => m.is_me)?.roster ?? [];
   // A starter in a locked lineup is scoring this week, so the server won't let it go.
   const scoring = new Set(lineup.data?.locked ? lineup.data.starters : []);
+  const allScoring = roster.length > 0 && roster.every((r) => scoring.has(r.item));
   const free = useMemo(() => {
     const taken = new Set(
       league.members.filter((m) => m.status === 'active').flatMap((m) => m.roster.map((r) => r.item)),
@@ -120,7 +121,11 @@ function Swap({ league }: { league: League }) {
           2. Pick one to add
         </Text>
         <Text style={text.caption}>
-          {drop ? `It takes the place of ${drop.name}. Nobody has any of these.` : 'Choose what to drop first.'}
+          {drop
+            ? `It takes the place of ${drop.name}. Nobody has any of these.`
+            : allScoring
+              ? "Everything on your team is starting this week. You can swap on Monday, before the new week's lineup locks."
+              : 'Choose what to drop first.'}
         </Text>
         {drop ? (
           <Field

@@ -17,6 +17,7 @@ export function StandingsTable({ league }: { league: League }) {
   const spots = playoffSpots(league);
   // A team that left keeps its row but not a place, so the line goes under the last team still playing for one.
   const inIt = league.standings.filter((s) => memberById(league, s.member_id)?.status === 'active');
+  const ties = league.standings.some((s) => s.ties > 0);
   const firstOut = league.status === 'finished' ? null : (inIt[spots]?.member_id ?? null);
 
   return (
@@ -26,7 +27,7 @@ export function StandingsTable({ league }: { league: League }) {
           <View style={styles.row} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             <Text style={[styles.rank, styles.head]}>#</Text>
             <Text style={[styles.team, styles.head]}>Team</Text>
-            <Text style={[styles.record, styles.head]}>W-L</Text>
+            <Text style={[styles.record, styles.head]}>{ties ? 'W-L-T' : 'W-L'}</Text>
             <Text style={[styles.points, styles.head]}>Points</Text>
           </View>
         )}
