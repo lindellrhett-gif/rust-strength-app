@@ -568,7 +568,7 @@ describe('the draft room', () => {
     render(DraftScreen);
     const menu = mockHeader.headerRight!() as { props: { onPress: () => void } };
     act(() => menu.props.onPress());
-    expect(lastAlert().buttons.map((b) => b.text)).toEqual(['Pause draft', 'Pick for Squat Goals', 'Cancel']);
+    expect(lastAlert().buttons.map((b) => b.text)).toEqual(['Cancel', 'Pick for Squat Goals', 'Pause draft']);
     expect(lastAlert().options).toEqual({ cancelable: true });
     act(() => lastAlert().buttons[1].onPress!());
     // Asked again before it picks for someone.
@@ -815,6 +815,14 @@ describe('the lineup', () => {
     expect(has(tree, /^Cardio minutes/)).toBe(true);
   });
 
+  /** The guard lets this through by itself: turning it off as the screen goes crashes Android. */
+  const letsGo = () => {
+    expect(mockGuard.on).toBe(true);
+    act(() => mockGuard.tried({ data: { action: 'back' } }));
+    expect(mockAlert).not.toHaveBeenCalled();
+    expect(mockDispatch.mock.calls).toEqual([['back']]);
+  };
+
   test('saving lets the screen go without asking', () => {
     const tree = render(LineupScreen);
     press(tree, 'Run');
@@ -823,8 +831,8 @@ describe('the lineup', () => {
     expect(input.starters).toEqual(['ex:bench', 'ex:row', 'act:run']);
     expect(input.goals[0]).toEqual({ kind: 'workouts', target: 4 });
     act(() => settle.onSuccess!());
-    expect(mockGuard.on).toBe(false);
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    letsGo();
   });
 
   test('a refusal is said in the server’s words and keeps what was chosen', () => {
@@ -849,8 +857,8 @@ describe('the lineup', () => {
     expect(mockAlert).not.toHaveBeenCalled();
     expect(mockDispatch).not.toHaveBeenCalled();
     act(() => (mockSave.mock.calls[0][1] as Settle).onSuccess!());
-    expect(mockGuard.on).toBe(false);
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    letsGo();
   });
 
   test('left open past the lock: it locks on time by the server’s clock, says so and asks the server', () => {

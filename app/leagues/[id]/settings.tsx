@@ -283,7 +283,7 @@ function People({
                     onPress={() =>
                       options.length === 1
                         ? options[0].onPress?.()
-                        : Alert.alert(who, undefined, [...options, { text: 'Cancel', style: 'cancel' }], {
+                        : Alert.alert(who, undefined, [{ text: 'Cancel', style: 'cancel' }, ...options], {
                             cancelable: true,
                           })
                     }

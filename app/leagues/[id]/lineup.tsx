@@ -164,7 +164,13 @@ function Lineup({
   const changed = !done && fingerprint(shown) !== fingerprint(saved);
   const dirty = editable && changed;
 
-  usePreventRemove(dirty || (save.isPending && !done), ({ data }) => {
+  // Stays on once it's saved, and lets the screen go itself: turning it off changes the header, and on Android a
+  // header that changes while its screen is being taken away crashes the app.
+  usePreventRemove(dirty || save.isPending || done, ({ data }) => {
+    if (done) {
+      navigation.dispatch(data.action);
+      return;
+    }
     // The save is on its way, so nothing is lost: it closes the screen when it lands, and says so if it doesn't.
     if (save.isPending) return;
     Alert.alert(
@@ -177,7 +183,7 @@ function Lineup({
       { cancelable: true },
     );
   });
-  // After the render that lets the screen go, or the guard above would still stop it.
+  // After the render that has the guard above let the screen go.
   useEffect(() => {
     if (!done) return;
     if (router.canGoBack()) router.back();

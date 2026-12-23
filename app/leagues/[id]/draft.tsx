@@ -290,13 +290,14 @@ function Room({
       'Run the draft',
       draft.paused ? 'The clock is stopped.' : 'Pausing stops the clock for everyone.',
       [
-        draft.paused
-          ? { text: 'Resume draft', onPress: () => setPaused(false) }
-          : { text: 'Pause draft', onPress: () => setPaused(true) },
+        // First, since Android gives the last one the main place. iOS puts it last whatever the order.
+        { text: 'Cancel', style: 'cancel' as const },
         ...(onClock && !onClock.is_me && !draft.paused
           ? [{ text: `Pick for ${onClock.team_name}`, onPress: pickForThem }]
           : []),
-        { text: 'Cancel', style: 'cancel' as const },
+        draft.paused
+          ? { text: 'Resume draft', onPress: () => setPaused(false) }
+          : { text: 'Pause draft', onPress: () => setPaused(true) },
       ],
       { cancelable: true },
     );
