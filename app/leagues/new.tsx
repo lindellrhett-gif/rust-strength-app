@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { ScrollView, StyleSheet, Text, View, type TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Field } from '@/components';
@@ -30,13 +30,22 @@ export default function NewLeagueScreen() {
   const [agreed, setAgreed] = useState(false);
   // Said after a first try rather than while someone is still typing.
   const [tried, setTried] = useState(false);
+  const page = useRef<ScrollView>(null);
+  const nameField = useRef<TextInput>(null);
+  const teamField = useRef<TextInput>(null);
 
   const nameProblem = leagueNameProblem(name);
   const teamProblem = teamNameProblem(teamName);
 
   const submit = () => {
     setTried(true);
-    if (!agreed || nameProblem || teamProblem) return;
+    if (!agreed) return;
+    if (nameProblem || teamProblem) {
+      // The names are at the top and the button is at the bottom, so go to the one that needs changing.
+      page.current?.scrollTo({ y: 0, animated: true });
+      (nameProblem ? nameField : teamField).current?.focus();
+      return;
+    }
     create.mutate(
       { name: name.trim(), teamName: teamName.trim(), seasonWeeks, draftRounds, pickSeconds },
       { onSuccess: openLeague, ...saying('Couldn’t start the league') },
@@ -45,8 +54,9 @@ export default function NewLeagueScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['left', 'right', 'bottom']}>
-      <ScrollView contentContainerStyle={styles.content} {...keyboardAware}>
+      <ScrollView ref={page} contentContainerStyle={styles.content} {...keyboardAware}>
         <Field
+          ref={nameField}
           label="League name"
           value={name}
           onChangeText={setName}
@@ -57,6 +67,7 @@ export default function NewLeagueScreen() {
           error={(tried && nameProblem) || undefined}
         />
         <Field
+          ref={teamField}
           label="Your team name"
           value={teamName}
           onChangeText={setTypedTeam}

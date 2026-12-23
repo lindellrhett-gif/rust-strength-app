@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 
 import { colors } from '@/theme/colors';
@@ -6,6 +7,8 @@ import { radius, spacing, text } from '@/theme/typography';
 interface FieldProps extends TextInputProps {
   label: string;
   error?: string;
+  /** The text input itself, to put the cursor in it. */
+  ref?: Ref<TextInput>;
 }
 
 export function Field({ label, error, style, ...inputProps }: FieldProps) {

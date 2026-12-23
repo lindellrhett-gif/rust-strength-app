@@ -206,10 +206,16 @@ const { codeFromLink, useLeagueLink } =
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const mounted: ReactTestRenderer[] = [];
+/** What screens did with the things they hold a ref to, like "focus League name" and "scroll to 0". */
+const moved: string[] = [];
+const createNodeMock = ({ type, props }: { type: unknown; props: unknown }) => ({
+  focus: () => moved.push(`focus ${type === 'Field' ? (props as { label: string }).label : String(type)}`),
+  scrollTo: ({ y }: { y: number }) => moved.push(`scroll to ${y}`),
+});
 function render<P extends object>(component: ComponentType<P>, props = {} as P): ReactTestRenderer {
   let tree: ReactTestRenderer;
   act(() => {
-    tree = create(createElement(component, props));
+    tree = create(createElement(component, props), { createNodeMock });
   });
   mounted.push(tree!);
   return tree!;
@@ -314,6 +320,7 @@ const preview = (over: Partial<LeaguePreview> = {}): LeaguePreview => ({
 beforeEach(() => {
   jest.useFakeTimers();
   jest.clearAllMocks();
+  moved.length = 0;
   mockRouter.canGoBack.mockReturnValue(true);
   mockParams = {};
   mockWidth = 390;
@@ -376,6 +383,20 @@ describe('the consent', () => {
     });
   });
 
+  test('Create at the bottom goes up to the name that needs changing', () => {
+    const tree = render(NewScreen);
+    act(() => consent(tree).props.onPress());
+    act(() => button(tree, 'Create league')!.props.onPress());
+    expect(moved).toEqual(['scroll to 0', 'focus League name']);
+    expect(all(tree, 'Field')[0].props.error).toBeTruthy();
+
+    act(() => all(tree, 'Field')[0].props.onChangeText('Sunday lifters'));
+    act(() => all(tree, 'Field')[1].props.onChangeText('x'));
+    act(() => button(tree, 'Create league')!.props.onPress());
+    expect(moved.slice(2)).toEqual(['scroll to 0', 'focus Your team name']);
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
   test('is asked again, unticked, each time someone runs it back', () => {
     mockLeague.data = league({ status: 'finished', members: [member('a', { final_rank: 1 }), member('b', { final_rank: 2 })] });
     const tree = render(HubScreen);
@@ -396,6 +417,21 @@ describe('joining', () => {
     mockParams = { code: 'abcd2345' };
     render(JoinScreen);
     expect(mockPreviewSource).toHaveBeenLastCalledWith({ code: 'ABCD2345' });
+  });
+
+  test('a link that launched the app has a way out, whatever it opened', () => {
+    mockParams = { code: 'ABCD2345' };
+    expect(all(render(JoinScreen), 'StackScreen')).toHaveLength(0);
+
+    mockRouter.canGoBack.mockReturnValue(false);
+    for (const shown of [{ data: preview({ already_in: true }) }, { data: preview() }, { data: undefined }]) {
+      mockPreview = { ...shown, error: null, isError: false };
+      mockRouter.replace.mockClear();
+      const header = render(JoinScreen);
+      const close = render(all(header, 'StackScreen')[0].props.options.headerLeft as ComponentType);
+      act(() => all(close, 'Pressable')[0].props.onPress());
+      expect(mockRouter.replace).toHaveBeenCalledWith('/(tabs)/friends');
+    }
   });
 
   test('a wrong code says so under the field', () => {

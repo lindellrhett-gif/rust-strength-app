@@ -1,6 +1,7 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useRef, useState } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View, type TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Card, Field } from '@/components';
@@ -29,8 +30,33 @@ export default function JoinLeagueScreen() {
   const params = useLocalSearchParams<{ code?: string | string[]; league?: string | string[] }>();
   const leagueId = oneParam(params.league);
   const linkCode = normalizeCode(oneParam(params.code) ?? '');
-  // A second link can land on this screen while it's open: that's another league, so start over.
-  return <JoinLeague key={leagueId ?? linkCode} leagueId={leagueId} linkCode={linkCode} />;
+  const router = useRouter();
+  const { goBack, home } = useLeagueNav();
+  // A link that launched the app has no screen underneath, so there's no back button either.
+  const [alone] = useState(() => !router.canGoBack());
+  return (
+    <>
+      {alone ? (
+        <Stack.Screen
+          options={{
+            headerLeft: () => (
+              <Pressable
+                onPress={goBack}
+                hitSlop={12}
+                style={styles.close}
+                accessibilityRole="button"
+                accessibilityLabel={`Close, go to ${home}`}
+              >
+                <Ionicons name="close" size={24} color={colors.primary} />
+              </Pressable>
+            ),
+          }}
+        />
+      ) : null}
+      {/* A second link can land on this screen while it's open: that's another league, so start over. */}
+      <JoinLeague key={leagueId ?? linkCode} leagueId={leagueId} linkCode={linkCode} />
+    </>
+  );
 }
 
 function JoinLeague({ leagueId, linkCode }: { leagueId: string | undefined; linkCode: string }) {
@@ -140,6 +166,7 @@ function JoinForm({ preview, source }: { preview: LeaguePreview; source: { leagu
   const [agreed, setAgreed] = useState(false);
   const [tried, setTried] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const teamField = useRef<TextInput>(null);
   const runBy =
     preview.commissioner && preview.commissioner_id
       ? { userId: preview.commissioner_id, username: preview.commissioner }
@@ -148,7 +175,11 @@ function JoinForm({ preview, source }: { preview: LeaguePreview; source: { leagu
 
   const submit = () => {
     setTried(true);
-    if (!agreed || teamProblem) return;
+    if (!agreed) return;
+    if (teamProblem) {
+      teamField.current?.focus();
+      return;
+    }
     join.mutate(
       { ...source, teamName: teamName.trim() },
       { onSuccess: openLeague, ...saying('Couldn’t join') },
@@ -195,6 +226,7 @@ function JoinForm({ preview, source }: { preview: LeaguePreview; source: { leagu
       ) : (
         <View style={styles.form}>
           <Field
+            ref={teamField}
             label="Your team name"
             value={teamName}
             onChangeText={setTypedTeam}
@@ -215,6 +247,8 @@ function JoinForm({ preview, source }: { preview: LeaguePreview; source: { leagu
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.lg, gap: spacing.xl },
+  // Android puts the title right next to it.
+  close: { marginRight: Platform.OS === 'android' ? spacing.lg : 0 },
   code: { fontSize: 22, fontWeight: '700', letterSpacing: 3 },
   head: { gap: spacing.xs },
   team: { gap: 2 },
