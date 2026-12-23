@@ -13,6 +13,13 @@ import { retryDelay, shouldRetry } from './sessionGuard';
 /** How long a cached answer is still worth showing while offline. */
 export const CACHE_MAX_AGE = 1000 * 60 * 60 * 24 * 7;
 
+const launchedAt = Date.now();
+
+/** True for an answer from before the app was last opened, given its dataUpdatedAt: it came off the phone, however old, and not from the server. */
+export function isFromLastTime(updatedAt: number): boolean {
+  return updatedAt < launchedAt;
+}
+
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -185,6 +192,14 @@ function isTypedSearch(key: QueryKey): boolean {
   return key[0] === 'user-search' || (key[0] === 'foods' && key[1] === 'search');
 }
 
+/**
+ * What's only for looking at once: the few hundred exercises a league can
+ * draft from, and a league you've been invited to but haven't joined.
+ */
+function isLeaguePoolOrPreview(key: QueryKey): boolean {
+  return key[0] === 'league-preview' || (key[0] === 'leagues' && key[2] === 'pool');
+}
+
 /** For PersistQueryClientProvider in the root layout. */
 export const persistOptions: Omit<PersistQueryClientOptions, 'queryClient'> = {
   persister,
@@ -204,6 +219,7 @@ export const persistOptions: Omit<PersistQueryClientOptions, 'queryClient'> = {
       defaultShouldDehydrateQuery(query) &&
       Date.now() - query.state.dataUpdatedAt <= CACHE_MAX_AGE &&
       !isTypedSearch(query.queryKey) &&
+      !isLeaguePoolOrPreview(query.queryKey) &&
       // Private progress photos: their links open the pictures for an hour,
       // so they stay in memory only.
       !(query.queryKey[0] === 'body' && query.queryKey[1] === 'photos') &&
@@ -391,6 +407,15 @@ export const qk = {
   myFoods: ['foods', 'mine'] as const,
   recipe: (id: string) => ['foods', 'recipe', id] as const,
   savedMeals: ['saved-meals'] as const,
+  // Leagues (migration 0067). Everything about one league sits under its id, so
+  // one invalidation refreshes its table, weeks, lineup and draft.
+  leagues: ['leagues'] as const,
+  league: (id: string) => ['leagues', id] as const,
+  leagueWeek: (id: string, week: number) => ['leagues', id, 'week', week] as const,
+  leagueLineup: (id: string, week: number) => ['leagues', id, 'lineup', week] as const,
+  leagueDraft: (id: string) => ['leagues', id, 'draft'] as const,
+  leaguePool: (id: string) => ['leagues', id, 'pool'] as const,
+  leaguePreview: (idOrCode: string) => ['league-preview', idOrCode] as const,
 };
 
 /**

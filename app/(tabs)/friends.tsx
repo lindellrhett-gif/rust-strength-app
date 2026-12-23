@@ -9,6 +9,7 @@ import {
   RefreshControl,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -17,16 +18,20 @@ import { Button } from '@/components';
 import { FeedCard } from '@/components/FeedCard';
 import { FriendsRow } from '@/components/FriendsRow';
 import { InviteFriendsButton, useInviteFriends } from '@/components/InviteFriendsButton';
+import { useRefetchOnFocus } from '@/components/leagues/leagueScreen';
+import { LeaguesStrip } from '@/components/leagues/LeaguesStrip';
 import { ProPromo } from '@/components/ProPromo';
 import { ReferralCard } from '@/components/ReferralCard';
 import { SharePrompt } from '@/components/SharePrompt';
 import { useFriendFeed, useReact } from '@/data/feed';
 import { useFriendships } from '@/data/friends';
+import { useMyLeagues } from '@/data/leagues';
 import { useRefreshProStatus } from '@/data/subscription';
 import { useProfile } from '@/data/profile';
 import { useReportPhotoPrompt } from '@/data/workoutPhotos';
 import type { ReactionId } from '@/domain/feed';
 import { friendsRow, ringFor } from '@/domain/friendsRow';
+import { leaguesNeedingYou } from '@/domain/leagues/status';
 import { toLocalDateString } from '@/lib/dates';
 import { qk } from '@/lib/queryClient';
 import { settledOrAfter } from '@/lib/pullRefresh';
@@ -34,18 +39,44 @@ import { useAuth } from '@/providers/AuthProvider';
 import { colors } from '@/theme/colors';
 import { radius, spacing, text } from '@/theme/typography';
 
-/** Inviting, the leaderboard and finding friends, as icons in the tab's own header. */
+/** Narrower than this, four icons would run into the tab's title. Inviting is on Find friends too. */
+const ROOM_FOR_FOUR = 350;
+/** And narrower than this they fit only closer together. */
+const ROOM_FOR_FOUR_APART = 390;
+
+/** Inviting, leagues, the leaderboard and finding friends, as icons in the tab's own header. */
 function HeaderIcons() {
   const router = useRouter();
   const invite = useInviteFriends();
+  const { width } = useWindowDimensions();
+  // Null or not loaded: the server doesn't have leagues yet, or we don't know. No icon either way.
+  const leagues = useMyLeagues().data;
+  const waiting = leaguesNeedingYou(leagues);
   const friendships = useFriendships();
   const requests = (friendships.data ?? []).filter((e) => e.status === 'pending' && !e.outgoing).length;
 
   return (
-    <View style={styles.icons}>
-      <Pressable onPress={invite} hitSlop={10} accessibilityRole="button" accessibilityLabel="Invite friends">
-        <Ionicons name="share-outline" size={23} color={colors.text} />
-      </Pressable>
+    <View style={[styles.icons, leagues && width < ROOM_FOR_FOUR_APART ? styles.iconsClose : null]}>
+      {leagues && width < ROOM_FOR_FOUR ? null : (
+        <Pressable onPress={invite} hitSlop={10} accessibilityRole="button" accessibilityLabel="Invite friends">
+          <Ionicons name="share-outline" size={23} color={colors.text} />
+        </Pressable>
+      )}
+      {leagues ? (
+        <Pressable
+          onPress={() => router.push('/leagues')}
+          hitSlop={11}
+          accessibilityRole="button"
+          accessibilityLabel={waiting > 0 ? `Leagues, ${waiting} waiting for you` : 'Leagues'}
+        >
+          <Ionicons name="medal-outline" size={23} color={colors.text} />
+          {waiting > 0 ? (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{waiting}</Text>
+            </View>
+          ) : null}
+        </Pressable>
+      ) : null}
       <Pressable
         onPress={() => router.push('/leaderboard')}
         hitSlop={10}
@@ -75,8 +106,9 @@ function HeaderIcons() {
   );
 }
 
-// Outside the component so the header isn't set afresh on every render.
-const HEADER_OPTIONS = { headerRight: () => <HeaderIcons /> };
+// Outside the component so the header isn't set afresh on every render. The title keeps its size as the icons do:
+// beside four of them there's no room for one that grows with the phone's text size.
+const HEADER_OPTIONS = { headerRight: () => <HeaderIcons />, headerTitleAllowFontScaling: false };
 
 /**
  * The Friends tab: who's around, then the stream of sessions from people you are
@@ -101,6 +133,9 @@ export default function FriendsScreen() {
     const id = setInterval(() => setNowMs(Date.now()), 60_000);
     return () => clearInterval(id);
   }, []);
+
+  // Coming back from a league or its draft, the strip and the badge should agree with it.
+  useRefetchOnFocus(qk.leagues, true);
 
   const posts = useMemo(() => feed.data ?? [], [feed.data]);
 
@@ -143,6 +178,7 @@ export default function FriendsScreen() {
         feed.refetch(),
         friendships.refetch(),
         queryClient.refetchQueries({ queryKey: qk.referrals, type: 'active' }),
+        queryClient.refetchQueries({ queryKey: qk.leagues, exact: true, type: 'active' }),
         refreshPro(),
       ]),
     );
@@ -174,6 +210,7 @@ export default function FriendsScreen() {
               onOpenFriend={(id) => router.push(`/friend/${id}`)}
               onFindFriends={() => router.push('/find-friends')}
             />
+            <LeaguesStrip nowMs={nowMs} />
             <ReferralCard style={styles.referral} />
             {posts.length > 0 ? (
               <View style={styles.promo}>
@@ -220,6 +257,7 @@ export default function FriendsScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   icons: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, marginRight: spacing.lg },
+  iconsClose: { gap: spacing.md },
   badge: {
     position: 'absolute',
     top: -6,

@@ -203,12 +203,26 @@ export const LEGAL = {
   // weigh-in read from them can reach Anthropic. The Terms gain new rules
   // for progress photos too. Publish it with the app version that ships
   // these features, not before.
-  version: '1.10.0',
+  // 1.10.1 (Leagues, migration 0067): free leagues with a draft, weekly goals
+  // and points, and nothing to win: what a league keeps (its name, team
+  // names, the draft, goals and starters, points and the numbers behind them,
+  // the usual week, the week off, cheers, invites, and wrong join codes for
+  // about an hour), what the other people in it see (which goals, how close,
+  // points; never weights, distances or steps), what leaving or deleting the
+  // account removes ("Former member" keeps the final points), how long
+  // leagues are kept, and the Leagues rules in the Terms. A patch, so nobody
+  // is asked to accept again: nobody is in a league until they join one, the
+  // join screen asks for its own consent (consented_at and consent_version,
+  // kept with the team) and says what the league will see, and the points
+  // come from the same training data the documents already list. Publish it
+  // with the app version that ships leagues, together with or after 1.10.0,
+  // not before.
+  version: '1.10.1',
 
   /** Last substantive edit to the documents. */
-  lastUpdated: 'December 21, 2026',
+  lastUpdated: 'December 23, 2026',
   /** The same date, as the French translations write it. A test keeps the two in step. */
-  lastUpdatedFr: '21 décembre 2026',
+  lastUpdatedFr: '23 décembre 2026',
 
   /** Where the app is offered. Drives which privacy laws the documents address. */
   region: 'United States, New Zealand, Australia, Canada, the United Kingdom and the European Economic Area',

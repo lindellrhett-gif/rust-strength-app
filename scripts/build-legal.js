@@ -468,6 +468,10 @@ not need to contact us, and you do not need to ask permission.</p>
   <li>Your food diary: entries, your own foods, recipes and saved meals, day
   notes, water, weigh-ins, nutrition goals and settings</li>
   <li>Your gyms and machines</li>
+  <li>Your body measurements, progress photos, training program and adaptive
+  goal check-ins</li>
+  <li>Your league goals, lineups, drafted exercises, score details and
+  cheers</li>
   <li>Your friendships and any pending friend requests, blocks, badges,
   reactions you left and reports you filed</li>
   <li>Your AI coach chat, notes, check-ins and their usage record</li>
@@ -489,6 +493,9 @@ Subscriptions); on Android, in the Google Play Store app (your profile picture
   retention schedule.</li>
   <li><strong>Apple's or Google's record of your purchases</strong>, which each
   keeps under its own privacy policy.</li>
+  <li><strong>A league team's final points and results</strong>, shown as
+  "Former member" with no username or team name, so the season still adds up for
+  the others in it. They are deleted when the last person leaves the league.</li>
 </ul>
 <p>Backups are overwritten on a rolling cycle, so a copy of deleted data may
 persist in backup storage for a short period before being cycled out.</p>

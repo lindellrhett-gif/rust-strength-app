@@ -1,6 +1,6 @@
 # Conditions d’utilisation
 
-**Dernière mise à jour : 21 décembre 2026**
+**Dernière mise à jour : 23 décembre 2026**
 
 Les présentes Conditions constituent une entente entre vous et Bluestem Software LLC (« nous ») qui régit votre utilisation de Rust Strength (l’« Application »). En créant un compte, vous les acceptez.
 
@@ -16,7 +16,7 @@ Rust Strength est un outil de consignation et de calcul. Ce **n’est pas** un d
 - Les programmes sont des **plans généraux** tirés de la bibliothèque de l’Application. Leurs charges viennent d’une formule appliquée à ce que vous consignez, et ils ne sont pas conçus pour vous par un professionnel.
 - La distance, l’allure, le dénivelé, les pas et les calories d’une course enregistrée sont des **estimations** tirées du GPS et des capteurs de mouvement de votre téléphone, qui peuvent être inexactes, surtout près de grands immeubles, sous les arbres ou dans les tunnels. Il en va de même de la distance et des calories actives que l’Application enregistre dans Apple Health ou Health Connect.
 - Le Strength Score et les niveaux par levée sont des **estimations** tirées d’une formule publique (DOTS) et des repères approximatifs de l’Application selon le multiple du poids corporel. Ce ne sont ni une norme, ni un résultat de test, ni une mesure de votre santé.
-- Les trophées et les séries sont là pour vous motiver. Rien dans l’Application ne constitue une recommandation de vous entraîner malgré la douleur, une blessure ou l’épuisement.
+- Les trophées, les séries et les points des ligues sont là pour vous motiver. Rien dans l’Application ne constitue une recommandation de vous entraîner malgré la douleur, une blessure ou l’épuisement.
 - Les calories et les nutriments du journal alimentaire proviennent des étiquettes des aliments, d’USDA FoodData Central, d’Open Food Facts (dont les fiches sont ajoutées par ses utilisateurs) et de ce que vous saisissez. Ils peuvent être erronés ou manquants. Vérifiez l’étiquette quand c’est important pour vous.
 - L’objectif calorique est une **estimation** tirée d’une équation standard (Mifflin-St Jeor) et des chiffres que vous entrez. Ce n’est ni un plan de régime ni un conseil en nutrition. Les objectifs de perte de poids ne sont offerts qu’aux adultes, d’après l’année de naissance que vous entrez.
 - L’objectif calorique adaptatif est une **estimation** tirée des aliments, de l’exercice et des pesées que vous consignez et des réponses au calculateur d’objectif, et n’est fiable que dans la mesure où vous consignez bien. Ce n’est ni une mesure, ni un plan de régime, ni un avis médical. Il ne suggère des objectifs de perte de poids qu’aux adultes, d’après l’année de naissance que vous entrez.
@@ -41,10 +41,10 @@ Un seul compte par personne. Ne partagez pas, ne vendez pas et ne transférez pa
 
 ## 4. Utilisation acceptable
 
-L’Application comporte une dimension sociale : d’autres utilisateurs peuvent y voir votre nom d’utilisateur, votre nom affiché et vos statistiques d’entraînement. Lorsque vous saisissez ou publiez quoi que ce soit qui est visible par une autre personne, ou que vous utilisez l’Application de quelque façon que ce soit, vous acceptez de ne pas :
+L’Application comporte une dimension sociale : d’autres utilisateurs peuvent y voir votre nom d’utilisateur, votre nom affiché et vos statistiques d’entraînement. Dans les ligues, des personnes qui ne sont pas forcément vos amis peuvent voir votre nom d’utilisateur, le nom de votre équipe et vos points. Lorsque vous saisissez ou publiez quoi que ce soit qui est visible par une autre personne, ou que vous utilisez l’Application de quelque façon que ce soit, vous acceptez de ne pas :
 
 - Harceler, menacer, intimider, traquer ou maltraiter qui que ce soit
-- Usurper l’identité d’une personne ou d’une organisation, ou choisir un nom d’utilisateur ou un nom affiché qui laisse croire que vous êtes quelqu’un d’autre
+- Usurper l’identité d’une personne ou d’une organisation, ou choisir un nom d’utilisateur, un nom affiché, un nom d’équipe ou un nom de ligue qui laisse croire que vous êtes quelqu’un d’autre
 - Utiliser des noms ou des textes obscènes, haineux, sexuellement explicites ou discriminatoires
 - Publier quoi que ce soit d’illégal ou qui porte atteinte aux droits d’autrui
 - Publier ou nommer quoi que ce soit qui encourage le suicide, l’automutilation ou un trouble alimentaire
@@ -59,9 +59,21 @@ L’Application comporte une dimension sociale : d’autres utilisateurs peuvent
 
 **Photos (dans les versions de l’Application qui les proposent).** Vous devez avoir 18 ans ou plus pour ajouter des photos, qu’il s’agisse de photos d’entraînement ou de photos de progression privées. Ne publiez que des photos que vous avez prises ou que vous avez le droit de partager, et n’ajoutez comme photos de progression que des photos de vous-même. Ne publiez ni nudité ni contenu sexuel, rien qui sexualise une personne de moins de 18 ans, ni violence ou blessures graphiques, ni automutilation, ni symboles haineux, ni consommation de drogues illégales, ni armes brandies de façon menaçante, ni documents privés de qui que ce soit. Ces règles s’appliquent aussi aux photos de progression, même si personne d’autre ne les voit. Les photos d’entraînement sont vérifiées automatiquement avant d’être montrées, et nous retirons les photos et suspendons les comptes qui enfreignent ces règles. Les photos de progression ne sont ni vérifiées automatiquement ni examinées, puisque vous êtes la seule personne à pouvoir les voir, mais si nous apprenons que l’une d’elles enfreint ces règles, nous pouvons la supprimer et suspendre votre compte. Nous signalons tout contenu d’abus sexuel sur mineur aux autorités.
 
+### Ligues
+
+Lorsque l’Application propose les ligues, vous pouvez jouer une saison contre d’autres personnes, avec des points tirés de votre propre entraînement. Les ligues sont gratuites.
+
+- **Seulement pour le plaisir.** Il n’y a ni frais d’inscription, ni prix, ni argent dans une ligue, et les points ne valent rien en dehors de celle-ci. N’utilisez pas l’Application pour parier sur une ligue ni pour recueillir de l’argent pour une ligue.
+- **Apple et Google.** Apple et Google ne commanditent pas les ligues et n’y participent d’aucune façon.
+- **Points.** L’Application calcule les points automatiquement à partir de ce que vous consignez. Ils peuvent être inexacts, par exemple si un entraînement nous parvient une fois la semaine close. Le résultat affiché par l’Application est définitif.
+- **Noms.** Les noms de ligue et d’équipe doivent respecter les règles ci-dessus. Nous pouvons renommer ou retirer une ligue ou un nom d’équipe qui les enfreint.
+- **Entraînez-vous selon vos limites.** Tout ce que dit la section 1 s’applique aussi dans une ligue. Les points s’arrêtent à votre objectif, et le repos compte : les jours de repos peuvent être l’un de vos objectifs. Si vous êtes malade ou blessé, prenez la semaine de congé. Ne vous entraînez jamais malgré la douleur, une blessure ou une maladie pour gagner des points.
+- **Les personnes de la ligue.** Elles ne sont pas forcément vos amis. Lorsque vous rejoignez une ligue, l’Application vous demande d’accepter ce que ces personnes verront, et la Politique de confidentialité le décrit. Vous pouvez quitter une ligue à tout moment.
+- **Modifications.** Nous pouvons modifier le fonctionnement des ligues, ou y mettre fin, à tout moment, même pendant une saison.
+
 ## 5. Contenu que vous créez
 
-Vous demeurez propriétaire de tout ce que vous entrez — vos données d’entraînement, les noms que vous saisissez, vos notes, vos photos et vos préférences. Vous nous accordez uniquement l’autorisation nécessaire pour faire fonctionner le service pour vous : stocker votre contenu, vous le présenter, montrer aux amis que vous avez acceptés les parties que vous avez choisi de partager avec eux, et faire vérifier automatiquement les photos d’entraînement par notre fournisseur de services avant qu’elles ne soient montrées.
+Vous demeurez propriétaire de tout ce que vous entrez — vos données d’entraînement, les noms que vous saisissez, vos notes, vos photos et vos préférences. Vous nous accordez uniquement l’autorisation nécessaire pour faire fonctionner le service pour vous : stocker votre contenu, vous le présenter, montrer aux amis que vous avez acceptés les parties que vous avez choisi de partager avec eux, montrer aux personnes d’une ligue que vous rejoignez ce que décrit la Politique de confidentialité, et faire vérifier automatiquement les photos d’entraînement par notre fournisseur de services avant qu’elles ne soient montrées.
 
 Nous ne revendiquons pas la propriété de votre contenu, et nous ne l’utilisons pas à des fins de marketing.
 
@@ -69,7 +81,7 @@ Vous êtes responsable de votre contenu et vous confirmez avoir le droit de le p
 
 ## 6. Signalements et application des règles
 
-Si le nom d’utilisateur, le nom affiché ou le comportement d’une personne enfreint ces règles, signalez cette personne à partir de son profil dans l’Application, ou écrivez à support@bluestemsoftware.com. Pour signaler une photo d’entraînement, touchez le bouton ••• de la publication. Vous pouvez aussi bloquer immédiatement n’importe quel utilisateur, ce qui met fin à toute relation d’amitié entre vous et vous rend invisibles l’un pour l’autre.
+Si le nom d’utilisateur, le nom affiché ou le comportement d’une personne enfreint ces règles, signalez cette personne à partir de son profil dans l’Application, ou écrivez à support@bluestemsoftware.com. Pour signaler une photo d’entraînement, touchez le bouton ••• de la publication. Pour signaler une personne dans une ligue, ou un nom d’équipe ou de ligue, touchez ••• à côté du nom de cette personne dans League settings, sous People. Vous pouvez aussi bloquer immédiatement n’importe quel utilisateur, ce qui met fin à toute relation d’amitié entre vous et vous rend invisibles l’un pour l’autre. Dans une ligue dont vous faites tous les deux partie, vos noms sont masqués l’un à l’autre, mais vos points restent affichés.
 
 **Toute personne peut signaler un contenu illégal**, avec ou sans compte. Écrivez à support@bluestemsoftware.com en indiquant où il se trouve dans l’Application et pourquoi vous croyez qu’il est illégal.
 
@@ -121,7 +133,7 @@ Nous pouvons modifier, suspendre ou abandonner toute partie de l’Application �
 
 ## 11. Fermeture de votre compte
 
-Vous pouvez supprimer votre compte à tout moment à partir de **Profile → Privacy & legal → Delete account**. Vos données sont alors supprimées définitivement, et cette opération est irréversible. Les photos d’entraînement signalées ou retenues pour examen peuvent être conservées pendant un certain temps, comme l’explique la Politique de confidentialité.
+Vous pouvez supprimer votre compte à tout moment à partir de **Profile → Privacy & legal → Delete account**. Vos données sont alors supprimées définitivement, et cette opération est irréversible. Les photos d’entraînement signalées ou retenues pour examen peuvent être conservées pendant un certain temps, comme l’explique la Politique de confidentialité. Si vous faites partie d’une ligue dont le repêchage a commencé, votre équipe y reste sous le nom « Former member » (ancien membre), avec ses points finaux seulement.
 
 Nous pouvons suspendre ou résilier votre compte si vous enfreignez les présentes Conditions, si la loi l’exige ou si nous cessons d’exploiter l’Application.
 

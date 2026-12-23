@@ -28,7 +28,7 @@ ${LEGAL.appName} is a logging and calculation tool. It is **not** a medical devi
 - Programs are **general plans** from the App's library. Their weights come from a formula applied to what you log, and they are not designed for you by a professional.
 - Distance, pace, elevation, steps and calories from a recorded run are **estimates** from your phone's GPS and motion sensors, which can be wrong, especially near tall buildings, under trees or in tunnels. So are the distance and active calories the App saves to Apple Health or Health Connect.
 - The Strength Score and lift levels are **estimates** from a public formula (DOTS) and the App's own rough guides by bodyweight multiple. They are not a standard, a test result or a measure of your health.
-- Trophies and streaks are for motivation. Nothing in the App is a recommendation to train through pain, injury, or exhaustion.
+- Trophies, streaks and league points are for motivation. Nothing in the App is a recommendation to train through pain, injury, or exhaustion.
 - Calories and nutrients in the food diary come from food labels, USDA FoodData Central, Open Food Facts (whose entries are added by its users) and what you type in. They can be wrong or missing. Check the label when it matters to you.
 - The calorie goal is an **estimate** from a standard equation (Mifflin-St Jeor) and the numbers you enter. It is not a diet plan or nutrition advice. Weight-loss goals are offered only to adults, going by the birth year you enter.
 - The adaptive calorie goal is an **estimate** from the food, exercise and weigh-ins you log and the goal calculator's answers, and is only as good as your logging. It is not a measurement, a diet plan or medical advice. It suggests weight-loss goals only to adults, going by the birth year you enter.
@@ -53,10 +53,10 @@ One account per person. Do not share, sell or transfer your account.
 
 ## 4. Acceptable use
 
-The App has a social layer where other users can see your username, display name and training stats. When you type or post anything visible to another person, or use the App at all, you agree not to:
+The App has a social layer where other users can see your username, display name and training stats, and leagues, where people who may not be your friends can see your username, team name and points. When you type or post anything visible to another person, or use the App at all, you agree not to:
 
 - Harass, threaten, bully, stalk or abuse anyone
-- Impersonate any person or organisation, or pick a username or display name suggesting you are someone you are not
+- Impersonate any person or organisation, or pick a username, display name, team name or league name suggesting you are someone you are not
 - Use obscene, hateful, sexually explicit, or discriminatory names or text
 - Post anything unlawful, or that infringes anyone's rights
 - Post or name anything that encourages suicide, self-harm or an eating disorder
@@ -71,9 +71,21 @@ The App has a social layer where other users can see your username, display name
 
 **Photos (in versions of the App that offer them).** You must be 18 or older to add photos, whether workout photos or private progress photos. Only post photos you took or have the right to share, and add only photos of yourself as progress photos. Don't post nudity or sexual content, anything sexualising someone under 18, violence or graphic injury, self-harm, hate symbols, illegal drug use, threatening weapons, or anyone's private documents. These rules apply to progress photos too, even though nobody else sees them. Workout photos are checked automatically before they're shown, and we remove photos and suspend accounts that break these rules. Progress photos are not checked automatically or reviewed, because only you can see them, but if we learn that one breaks these rules, we may delete it and suspend your account. We report child sexual abuse material to the authorities.
 
+### Leagues
+
+Where the App offers leagues, you can play a season against other people, scored on your own training. Leagues are free.
+
+- **For fun only.** There is no entry fee, no prize and no money in a league, and points are worth nothing outside it. Don't use the App to bet on a league or to collect money for one.
+- **Apple and Google.** Apple and Google are not sponsors of leagues and are not involved in them in any way.
+- **Points.** The App works out points automatically from what you log. They can be off, for example if a workout reaches us after the week is final. The result the App shows stands.
+- **Names.** League names and team names must follow the rules above. We may rename or remove a league or a team name that breaks them.
+- **Train within your limits.** Everything in Section 1 applies in a league too. Points stop at your goal, and rest counts: rest days can be one of your goals. If you're sick or hurt, take the week off. Never train through pain, injury or illness for points.
+- **The people in it.** They may not be your friends. When you join, the App asks you to agree to what they will see, and the Privacy Policy sets it out. You can leave a league at any time.
+- **Changes.** We may change how leagues work, or end them, at any time, even during a season.
+
 ## 5. Content you create
 
-You keep ownership of everything you enter — your training data, names, notes, photos and preferences. You grant us only the permission needed to run the service for you: to store your content, display it back to you, show the parts you have chosen to share with the friends you have accepted, and have workout photos checked automatically by our service provider before they are shown.
+You keep ownership of everything you enter — your training data, names, notes, photos and preferences. You grant us only the permission needed to run the service for you: to store your content, display it back to you, show the parts you have chosen to share with the friends you have accepted, show the people in a league you join what the Privacy Policy describes, and have workout photos checked automatically by our service provider before they are shown.
 
 We do not claim ownership of your content, and we do not use it for marketing.
 
@@ -81,7 +93,7 @@ You are responsible for your content and confirm you have the right to post it.
 
 ## 6. Reporting and enforcement
 
-If someone's username, display name or behaviour breaks these rules, report them from their profile in the App, or email ${LEGAL.contactEmail}. To report a workout photo, tap the ••• button on the post. You can also block any user immediately, which removes any friendship and hides you from each other.
+If someone's username, display name or behaviour breaks these rules, report them from their profile in the App, or email ${LEGAL.contactEmail}. To report a workout photo, tap the ••• button on the post. To report someone in a league, or a team name or league name, tap ••• by their name in its League settings, under People. You can also block any user immediately, which removes any friendship and hides you from each other. In a league you are both in, it hides your names from each other, but your points still show.
 
 **Anyone can report illegal content**, with or without an account. Email ${LEGAL.contactEmail} saying where it is in the App and why you believe it is illegal.
 
@@ -133,7 +145,7 @@ We may change, suspend or discontinue any part of the App at any time. We do not
 
 ## 11. Ending your account
 
-You may delete your account at any time from **Profile → Privacy & legal → Delete account**. This permanently deletes your data and cannot be undone. Workout photos that were reported or held for review may be kept for a time, as the Privacy Policy explains.
+You may delete your account at any time from **Profile → Privacy & legal → Delete account**. This permanently deletes your data and cannot be undone. Workout photos that were reported or held for review may be kept for a time, as the Privacy Policy explains. If you're in a league whose draft has started, your team stays in it as "Former member" with only its final points.
 
 We may suspend or terminate your account if you break these Terms, if required by law, or if we stop operating the App.
 

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Modal, Platform, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Alert, KeyboardAvoidingView, Modal, Platform, StyleSheet, Text, View, type TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from './Button';
@@ -7,6 +7,9 @@ import { useKeyboardSafeSheet } from './sheetPlacement';
 import { Field } from './Field';
 import { colors } from '@/theme/colors';
 import { radius, spacing, text } from '@/theme/typography';
+
+/** How long Android takes to hand a sheet that has just opened the keyboard, in ms. */
+const WINDOW_READY = 250;
 
 export interface TextPromptOptions {
   title: string;
@@ -68,18 +71,29 @@ function TextPromptSheet({
   const [value, setValue] = useState(options.defaultValue ?? '');
   const placement = useKeyboardSafeSheet();
   const ready = value.trim().length > 0;
+  const input = useRef<TextInput>(null);
+  // Not autoFocus: that comes before the sheet's window can have the keyboard, so the cursor is there and no keys are.
+  const focus = () => setTimeout(() => input.current?.focus(), WINDOW_READY);
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+    <Modal
+      visible
+      transparent
+      animationType="fade"
+      onShow={focus}
+      onRequestClose={onClose}
+      statusBarTranslucent
+      navigationBarTranslucent
+    >
       <KeyboardAvoidingView style={[styles.backdrop, placement.backdrop]} behavior="padding">
         <SafeAreaView style={[styles.sheet, placement.sheet]} edges={['bottom', 'left', 'right']}>
           <Text style={text.heading}>{options.title}</Text>
           {options.message ? <Text style={text.bodyMuted}>{options.message}</Text> : null}
           <Field
+            ref={input}
             label={options.label ?? 'Name'}
             value={value}
             onChangeText={setValue}
-            autoFocus
             maxLength={options.maxLength ?? 60}
             returnKeyType="done"
             onSubmitEditing={() => ready && onSubmit(value)}

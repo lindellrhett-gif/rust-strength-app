@@ -21,6 +21,11 @@ have their own steps: an automatic check before they post, a Report photo
 action, a staff escalation path for serious photos, and the procedures in
 **Workout photos** below.
 
+From the version with leagues (migration 0067), people also pick a team name,
+and whoever starts a league names it. Everyone in the league sees those names
+and each other's usernames, friends or not. See **League and team names**
+below.
+
 There is no moderation screen inside the app. With one operator and a queue in
 single digits, the Supabase SQL editor is the tool, and an admin surface inside
 the consumer app would be new attack surface for no benefit. Revisit that if the
@@ -54,6 +59,8 @@ select * from rpc_admin_user_text('<reported_id from the queue>');
 
 That returns every piece of free text that account has put in front of another
 person, in one list. Most reports are about a username or a display name.
+`league team` rows are the team names they use now, and `league` rows are the
+names of the leagues they run.
 
 **2. Look at whether this is a pattern.** The queue's `reports_against` column
 counts every report ever filed against that account. One report from one person
@@ -132,9 +139,15 @@ If they ask about content moderation, the honest answer is short:
 > resetting an offensive username, banning the account, or deleting it. There
 > is no public content and no free-text messaging between users. Other people
 > see only friends' usernames, display names, the names someone gives their
-> own exercises and sessions, and workout photos.
+> own exercises and sessions, and workout photos. In a league, which people
+> join by invite or with a code, the people in it also see each other's
+> username, team name and the league's name, and can send each other a cheer
+> picked from a fixed list. League and team names are filtered when they're
+> typed, and anyone in a league can be reported, and then blocked, from its
+> settings.
 
-Keep that last sentence true. Adding comments or direct messages would change
+Keep that description of what people see true. Until leagues ship, leave out
+everything from "In a league". Adding comments or direct messages would change
 the moderation burden completely.
 
 ---
@@ -423,6 +436,101 @@ ordinary photos, note which, so the rules in `photoCheck.ts` can be adjusted.
 
 ---
 
+## League and team names
+
+Migration 0067. A league is 2 to 12 people with a team each. Everyone in it
+sees every username, every team name and the league's name, whether or not
+they're friends. Until the draft starts, so does anyone who is invited or has
+the join code. Nobody can write to anyone: the cheers are six fixed phrases
+(`src/domain/leagues/cheers.ts`).
+
+### What happens without you
+
+- **The filter.** Every league name and team name goes through
+  `private.league_name` on the server when it's typed or changed. It:
+  - takes out control characters, and the invisible ones that hide or reverse
+    text, and closes up extra spaces;
+  - asks for 2 to 30 characters, with at least one letter or number;
+  - reads common swaps as the letters they stand for (0 as o, 1 as i, 3 as e,
+    @ as a, $ as s and a few more), so "adm1n" is treated as "admin";
+  - refuses names that could pass for us: anything with "Rust Strength" or
+    "Bluestem" in it, and the words admin, administrator, moderator, official
+    and support;
+  - refuses a short list of slurs and abuse terms, and a few of them even
+    when they're run together or spaced out.
+- **What the filter misses.** The list is short on purpose, so ordinary names
+  aren't refused, and it's in English only. Some bad names will get through;
+  reports cover the rest. To add a word, change the list in a new migration.
+  It then applies to names typed after that, not to ones already saved.
+- **Blocking.** Two people who have blocked each other see "Hidden team"
+  instead of each other's names, and get no cheers from each other. Neither
+  can join a league the other is already in.
+- **Report** is behind ••• next to a person, in League settings under People.
+  It files an ordinary report about that person, in the same queue. The row
+  doesn't say which league it came from, unless the reporter wrote it. There
+  is no Report on the screen people see before joining, so a bad name seen
+  there comes by email.
+
+### Working a report about a league or a team name
+
+1. Read the account's text as usual (`rpc_admin_user_text`). It shows a
+   league's name only for the person who runs it now. If the reported name
+   isn't there, look at the leagues the person is in:
+
+   ```sql
+   select l.id as league_id, l.name as league, l.status,
+          m.id as member_id, m.team_name, m.is_commissioner
+   from league_members m
+   join leagues l on l.id = m.league_id
+   where m.user_id = '<reported_id>';
+   ```
+
+2. **Rename the team:**
+
+   ```sql
+   update league_members
+   set team_name = 'Team ' || substr(md5(random()::text), 1, 6)
+   where id = '<member_id>';
+   ```
+
+   **Rename the league:**
+
+   ```sql
+   update leagues
+   set name = 'League ' || substr(md5(random()::text), 1, 6)
+   where id = '<league_id>';
+   ```
+
+   Run these in the SQL editor, which has the service role's full rights:
+   nobody signed in to the app can write to these tables. The filter doesn't
+   run on a direct update, only the 2 to 30 character limit, so if you type a
+   name yourself, keep it neutral. People see the new name the next time their
+   league refreshes. The person can rename it again in the app, through the
+   filter.
+
+3. Check the username too. Resetting it (above) changes it in every league at
+   once. A ban doesn't take someone's team out of a league, so rename the team
+   as well if its name was the problem.
+4. **To take someone out of a league** (they're using it to harass someone in
+   it), do for them what Leave league does. Their goals, lineups and picks in
+   that league are deleted, and their team becomes "Former member":
+
+   ```sql
+   select private.league_member_leaves('<member_id>');
+   ```
+
+5. **To remove a league altogether,** only when the league itself is the abuse.
+   It goes for everyone in it, with every team and score, and can't be undone:
+
+   ```sql
+   delete from leagues where id = '<league_id>';
+   ```
+
+6. Close the report, and tell the person why (the template is under "Always
+   tell the person why" below).
+
+---
+
 ## Users outside the United States (added November 7, 2026)
 
 Version 1.2 is meant for Canada, the UK and the EU as well. Their rules add a
@@ -454,8 +562,8 @@ Template:
 
 > Subject: About your Rust Strength account
 >
-> We have [reset your username / suspended your account until DATE /
-> deleted your account] on DATE.
+> We have [reset your username / renamed your team or league / suspended
+> your account until DATE / deleted your account] on DATE.
 >
 > Why: [what was written, or what happened, in a sentence].
 > This breaks section 4 of our Terms of Service ([the rule]) [and/or: is

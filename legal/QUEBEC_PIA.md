@@ -39,6 +39,10 @@ below describes the code as first found. Since then:
   phone's region is Canada (`src/domain/age.ts`, `LEGAL.minimumAgeCanada`). The
   Terms (section 2) and the Privacy Policy (sections 10 and 13) say so in both
   languages.
+- **Leagues, assessed December 23, 2026** (migration 0067, legal 1.10.1). They
+  add no recipient outside Quebec: the data is in Supabase with the rest. They
+  do show health information to people who may not be friends, with a consent of
+  its own. See 1.5.7, 2.3, 2.5, 2.6, 2.7 and 2.13.
 - **Still open:**
   - Zoho's DPA, and clearing the old Gmail account (1.5.2);
   - Open Food Facts;
@@ -444,6 +448,11 @@ at their request, is **uncertain**. Options:
   may be anywhere. This is a communication to third persons with the person's
   consent (the sharing switches, 2.6). We do not treat it as a s 17
   communication. **Uncertain.**
+- **The people in a league** (from the version with leagues). The same, except
+  that they may not be the person's friends: up to 11 others, who may be
+  anywhere. They see a username, a team name, drafted exercises, which goals
+  were picked, how close the person got, points and results. The person agrees
+  to that on its own when they join (2.5). **Uncertain**, as for friends.
 - **Recipe websites.** The phone loads a page the person chose, as a browser
   would. Nothing is sent by us, and the link is not stored.
 - **USDA FoodData Central.** The catalog is in our own database. Searching it
@@ -598,6 +607,9 @@ commonly used technological format.
   Pro feature (`src/domain/subscription.ts`), public profiles or messages,
   new data sources such as Apple Health, an Android app, any new recipient,
   and a change of hosting.
+- **Leagues** (December 23, 2026) are assessed there as P12 and R18, and in
+  this file. Their data is in **Download my data** as JSON, apart from the
+  one-hour note of a wrong join code.
 
 **Action.** Treat RECORDS 2.10 as the Quebec trigger list too. Before any of
 those ships, update RECORDS Part 2 and Part 1 of this file, and check that
@@ -667,6 +679,14 @@ PIPEDA has a similar duty for the rest of Canada, as we understand it:
   without the box.
 - **Sharing with friends.** It needs the person's own act: the first-friend
   question (`src/components/SharePrompt.tsx`) or the Profile switch.
+- **Leagues.** A separate unticked checkbox, each time someone starts or joins
+  a league (`src/components/leagues/ConsentCheck.tsx`): "Everyone in this
+  league can see my username, team name, drafted exercises, which goals I
+  pick, how close I get to them, and my points, even if we aren't friends.
+  They never see my weights, distances or steps. I can leave any time." The
+  server refuses to add anyone without it, and keeps when they agreed and to
+  which version. It is asked for that purpose only (s 14), and it covers
+  giving information to third persons (s 13). Leaving the league withdraws it.
 - **Withdrawing.** Privacy Policy sections 2 and 13 explain how.
 
 **Caveats.**
@@ -678,7 +698,14 @@ PIPEDA has a similar duty for the rest of Canada, as we understand it:
 - **The checkbox labels are English only.** A French speaker can read the
   French documents first, but whether consent through an English label is
   "enlightened" for them is **uncertain**. An option: show the three labels
-  in French when the phone's language is French.
+  in French when the phone's language is French. The league checkbox has the
+  same problem, and it is about showing health information to people the
+  person may not know.
+- **The league checkbox leaves a few things out:** how hard each goal is, a
+  bonus for beating a record, results, a week off and cheers, and that anyone
+  with the code sees the username and team name before the draft. The Privacy
+  Policy (section 4) lists them all. Whether that is enough for consent to be
+  "enlightened" is **uncertain**; widening the sentence would settle it.
 - **Sign in with Apple or Google creates the account first.** The email
   address and provider id are stored before the age and consent boxes,
   which appear next on the consent screen. An account that never gets past
@@ -704,6 +731,7 @@ adds a reasonableness qualifier; **not checked**.
 | "Show the route" on a run's share card | **On** | `app/share/run/[id].tsx`, `useState(true)` |
 | Found by username search | Not findable until the person chooses their own handle. After that, any signed-in user can find the username and display name, with no switch | 0007 |
 | "Alert when rest is over" | Off; a local notification only | Profile |
+| Leagues | **Nobody is in one** until they start or join one and tick the consent. A league has no wider setting to turn down: nobody outside it can find it or see it, except people who are invited or have its code before the draft | 0067 |
 
 **Notes.**
 - **Accounts made before 1.2 keep their setting**, which was on by default.
@@ -783,7 +811,10 @@ Not applicable, by our reading. Uncertain.**
   history (`src/domain/generator.ts`);
 - a calorie goal from height, weight, birth year, sex and activity (the goal
   calculator);
-- streaks, consistency, levels, badges and the body chart.
+- streaks, consistency, levels, badges and the body chart;
+- in a league, the person's usual week, how hard each goal is next to it, and
+  their points. This one is shown to other people. It runs only for someone
+  who has joined, which is how the function is "activated".
 
 Several of these assess characteristics related to health and performance.
 - **Read broadly**, they are profiling functions.
@@ -1032,7 +1063,15 @@ not anonymise; it deletes.
 - **On the phone:** the offline copy lasts up to 7 days
   (`src/lib/queryClient.ts`) and is cleared on sign-out.
 - **Daily steps:** turning off "Share daily steps" deletes the uploaded
-  totals.
+  totals. A league keeps the week's total behind a steps goal until the person
+  leaves it.
+- **Leagues:** goals, lineups, picks and score details go when the person
+  leaves or deletes the account. Their team stays as "Former member" with its
+  final points and results, and a few dates, but no account, username or team
+  name. A finished league goes when the last person leaves it, and one that
+  never starts goes after 60 days. **Uncertain** whether that remainder counts
+  as anonymised under the Act: the others in the league may remember who it
+  was.
 
 **Gaps.** Most are already RECORDS actions A14 and A15.
 - No limit for accounts unused for a long time. Once someone has stopped
@@ -1181,6 +1220,9 @@ On its face the exception applies.
 7. Whether the share card switch is a privacy setting under s 9.1 (2.6).
 8. The Charter: s 55 presentation, s 52.1, and s 52 for the store listing
    (2.14).
+9. Leagues: whether the English checkbox is enough for express consent to show
+   health information to people who may not be friends (2.5), and whether
+   "Former member" with its final points is anonymised (2.13).
 
 ## 3.4 Sign-off
 
@@ -1215,6 +1257,7 @@ Commission.
 | Review | Date | By | What changed |
 |---|---|---|---|
 | First version | November 7, 2026 | | Written for 1.2 and legal 1.6.0 |
+| Leagues | December 23, 2026 | | 1.5.7, 2.3, 2.5, 2.6, 2.7, 2.13 and 3.3, for migration 0067 and legal 1.10.1. Not yet read by the owner |
 | | | | |
 
 ## Sources

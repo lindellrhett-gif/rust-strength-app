@@ -4,6 +4,7 @@ import { Alert, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'rea
 
 import { Button, LoadingView, Screen } from '@/components';
 import { InlineNumber } from '@/components/InlineNumber';
+import { LeaguesRow } from '@/components/leagues/LeaguesRow';
 import { ProfileHeader } from '@/components/profile/ProfileHeader';
 import {
   EquipmentRow,
@@ -338,6 +339,7 @@ export default function ProfileScreen() {
             accessibilityLabel="Hide the Friends tab"
           />
         </SettingRow>
+        {logbook ? <LeaguesRow /> : null}
       </SettingGroup>
 
       <SettingGroup title="Your data" help={HELP.yourData}>

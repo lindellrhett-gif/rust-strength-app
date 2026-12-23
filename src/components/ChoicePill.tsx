@@ -16,12 +16,15 @@ export function ChoicePill<T extends string>({
   value,
   choices,
   onChange,
+  disabled = false,
 }: {
   /** Names what's being chosen, for the list's heading and for VoiceOver. */
   title: string;
   value: T;
   choices: readonly Choice<T>[];
   onChange: (next: T) => void;
+  /** While a choice is being saved. */
+  disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
@@ -31,10 +34,12 @@ export function ChoicePill<T extends string>({
     <>
       <Pressable
         onPress={() => setOpen(true)}
+        disabled={disabled}
         hitSlop={6}
-        style={({ pressed }) => [styles.pill, pressed && styles.pillPressed]}
+        style={({ pressed }) => [styles.pill, pressed && styles.pillPressed, disabled && styles.pillOff]}
         accessibilityRole="button"
         accessibilityLabel={`${title}: ${current}. Change.`}
+        accessibilityState={{ disabled }}
       >
         <Text style={styles.pillText} numberOfLines={1}>
           {current}
@@ -88,6 +93,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   pillPressed: { backgroundColor: colors.primaryPressed },
+  pillOff: { opacity: 0.5 },
   pillText: { color: colors.onPrimary, fontSize: 14, fontWeight: '700' },
   backdrop: {
     flex: 1,

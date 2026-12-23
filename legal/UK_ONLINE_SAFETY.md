@@ -51,6 +51,13 @@ adults post, friends 13 and up see them. Section 11 is the reassessment, and
 on its conditions every kind stays low. It needs Rhett's sign-off in section
 9. Sections 1 to 10 keep describing the live app until photos ship in the UK.
 
+**Leagues (December 23, 2026).** An update being built adds leagues: groups of
+up to 12 people, who may not be friends and may include adults and children,
+playing a season scored on their own training. Section 12 is the reassessment.
+Every kind stays low, with two to watch. It needs Rhett's sign-off in section
+9. Sections 1 to 10 keep describing the app without leagues until they ship in
+the UK.
+
 **Reassess** at least once a year, before any of the changes in section 9, and
 after any serious incident.
 
@@ -544,6 +551,7 @@ done and what it found, and of the measures taken.
 | November 7, 2026 | First assessment, before the UK launch | All three assessments written | Rhett Lindell |
 | November 8, 2026 | The 1.2 Friends redesign: a row of friends with a ring for training or a record today, large posts, a grid of a friend's sessions, a friend count, a podium, Report and Block moved behind a ... button | Sections 2.1, 2.3 and 2.5 and the measures table updated. No new data or audience, and no photos, comments or messages. Risk 5 (controlling behaviour): the grid and ring make someone's routine easier to watch, though nothing new is shared and sharing still starts off; stays Low, watched in reports. Over-training and comparison pressure: the podium and gold ring push the same way; stays Low with no notifications, kept under review. Report is one tap further away, so check in the first reports that people find it | Rhett Lindell |
 | December 5, 2026 | Workout photos (the update after 1.3): adults post, friends 13 and up see | Section 11. Every kind stays low, on the conditions in 11.3 and 11.9. New since November 7: the CSEA reporting duty to the NCA, Ofcom's November 2026 measures, and the planned under-16 restriction | Awaiting Rhett Lindell's approval |
+| December 23, 2026 | Leagues (migration 0067, legal 1.10.1): closed groups of up to 12, who may not be friends | Section 12. Every kind stays low; grooming, and bullying and over-training for children, marked to watch. Also new: the draft under-16 regulations laid on December 8, 2026, which exempt services whose primary function is supporting health (12.6) | Awaiting Rhett Lindell's approval |
 
 **Approved by the accountable person:** Rhett Lindell, ______________ (date).
 
@@ -763,7 +771,10 @@ This isn't in force, and regulations hadn't been laid on December 5, 2026.
   app might need to stop under-16s receiving requests from strangers. One way
   is requests only by invite link or QR code. That would apply with or without
   photos.
-- **Action:** reassess as soon as the regulations are laid.
+- **Action:** reassess as soon as the regulations are laid. **Update, December
+  23, 2026:** they were laid in draft on December 8, 2026, and they do have a
+  health exemption. See 12.6, which replaces the points above where they
+  differ.
 
 ### 11.8 Product change needed for the UK
 
@@ -781,6 +792,161 @@ This isn't in force, and regulations hadn't been laid on December 5, 2026.
 5. Reassess under 11.7 when the under-16 regulations are laid.
 6. Sign this reassessment's row in section 9. Then fold 11.3, 11.5 and 11.6
    into sections 3, 5 and 6 as described at the top of this section.
+
+## 12. Leagues: reassessment (December 23, 2026)
+
+**Done in good faith by Bluestem Software; not reviewed by a lawyer.** It
+covers leagues as built (migration `0067_leagues.sql`, `store/LEAGUES.md`) and
+the legal documents at version 1.10.1, which add them. "Groups" is on the list
+in section 9 of changes to assess before shipping.
+
+Sections 1 to 10 describe the app without leagues, and they stay that way
+until leagues ship in the UK. On that day the rows below replace the matching
+rows in sections 2.5, 3 and 5, and the row for this reassessment in section 9
+gets signed.
+
+### 12.1 What changes
+
+- **A group.** A league is 2 to 12 people with a team each, who draft
+  exercises, set weekly goals and score points from their own training. It is
+  off until someone starts or joins one.
+- **Getting in.** Only by an invite from an accepted friend, by the league's
+  code, or by an invite to everyone still in a finished league when someone
+  starts its next season. The code works until the draft starts and is passed
+  on outside the app. Leagues can't be browsed, searched or recommended.
+  Someone can't join a league with a person they've blocked, or who has
+  blocked them.
+- **Who sees whom.** The people in a league may not be friends, and adults and
+  children can be in the same one. **This is the first time the app shows
+  anything about someone's training to people they haven't accepted.** They
+  see usernames, team names, drafted exercises, which goals someone picked and
+  how close they got, points, results and a week off. They never see weights,
+  distances, steps, or the days or times someone trained. Someone invited, or
+  holding the code, sees the league's name and the usernames and team names in
+  it before joining.
+- **Two new kinds of typed text:** team names and league names, 2 to 30
+  characters. The server checks each one (`private.league_name`): no invisible
+  characters, no names posing as us, and a short list of slurs and abuse terms
+  refused.
+- **Contact:** cheers, picked from six fixed phrases, three a week at most.
+  Nobody can type anything to anyone.
+- **Consent.** Starting or joining asks, with its own unticked box, for
+  agreement to what the league will see.
+- **Report and block.** Report is next to every person in League settings,
+  friend or not, and offers to block. Blocked people see "Hidden team" instead
+  of each other's names. Leaving works at once, at any time.
+- **Still none of:** messages, comments, images in a league, public pages,
+  recommendations, a feed, money, prizes or anything to buy.
+
+### 12.2 Risk factors (section 2.5)
+
+| Risk factor | Was | Now | Notes |
+|---|---|---|---|
+| User groups | No | Yes, closed | Up to 12, by invite or code, nothing posted in them. **Not checked** whether Ofcom's profile means groups like these |
+| User connections | Friends only | Friends, and people in the same league | Nobody is added to a league: each person joins and agrees |
+| Child users with adults they don't know | Friend requests only | Also inside a league | Nobody's age is shown or known, so the app can't keep them apart |
+| Gaming | No | Partly | A season-long game on the person's own training. No money, prizes, purchases or random rewards |
+
+### 12.3 Illegal content (section 3), the kinds leagues change
+
+The other kinds are unchanged.
+
+| # | Kind | Was | Now | Why |
+|---|---|---|---|---|
+| 2a | CSEA: grooming | Low | Low, **watch** | An adult and a child who don't know each other can be in the same league. The adult sees a username and how the child's goals went, can send three fixed cheers a week, and can look up the username and send a friend request if the child has chosen their own handle. A team name could carry an off-app contact ("add me on..."). Against that: no way to write to anyone, no age or place shown, no way to look for leagues or children, entry only by a friend's invite or a code, and Report and Block next to every person. |
+| 3 | Hate | Low | Low | Team and league names reach up to 11 people who aren't friends. The filter refuses the worst terms, in English only; reports cover the rest. |
+| 4 | Harassment, stalking, threats and abuse | Low | Low | An abusive team name, or several people picking on one. Blocking hides names both ways and stops cheers; leaving is immediate. No training days, times or places are shown. |
+| 5 | Controlling or coercive behaviour | Low | Low | A partner in the league sees how close someone got to their goals and which week they took off. Less than a friend who can see the feed. |
+| 11 | Fraud and financial offences | Low | Low | Names posing as the app are refused. Someone could collect "entry fees" outside the app; the Terms forbid using the App for that, and it has no payments between people. |
+| 13, 15 | Drugs; suicide and self-harm | Low | Low | A name could offer or encourage either. Same reach as hate, removed when reported. |
+
+**Result:** still **low** on every kind.
+
+**The honest alternative for 2a is medium.** As we understand Ofcom's risk
+profile, child users, user connections and user groups each raise the risk of
+grooming, and the app now has all three. We keep it at low because the parts
+that make grooming work are missing: private contact, a way to find children,
+and any sign of who is a child. If a first report shows a team name used to
+move a child to another app, treat 2a as medium from that day. As we
+understand the codes, the safety defaults for child users are aimed at
+services at high risk of grooming, and at large ones at medium risk, so the
+measures wouldn't change at this size (**not checked**).
+
+### 12.4 Children's access (section 4)
+
+Unchanged: likely to be accessed by children. A game between friends may
+appeal to teenagers more than a training log does.
+
+### 12.5 Children's risk (section 5), the kinds leagues change
+
+| Kind | Was | Now | Why |
+|---|---|---|---|
+| Bullying | Low | Low, **watch** | Classmates can be in a league together. Mocking team names, or losing in front of the group, are the likely routes. No comments, cheers are friendly ones, and points measure someone against their own usual week, so a beginner can win. Report, block and leave. |
+| Abuse and hate | Low | Low | As kind 3 above. |
+| Over-training and comparison pressure | Low | Low, **watch** | From the app's own design, not other users' content. Pushing the other way: weekly matchups, playoffs, and a bonus for goals above the usual week. Holding it back: points stop at the goal, targets have to stay near the person's usual, rest days can be a goal, one week off a season with no reason asked, an exercise stops earning after three sets, and there are no notifications about a league. |
+| Eating disorders, body stigma | Low | Low | Body weight, measurements, food and photos are never scored or shown in a league. |
+
+**It looks like fantasy sports.** Some of those are played for money. Leagues
+have no entry fee, prize, purchase or odds, and the only thing left to chance
+is the draft order (and an automatic draft). We don't think it counts as
+gambling or as gambling-like content. Keep it free of anything of value.
+
+### 12.6 The under-16 restriction: update
+
+Read on December 23, 2026:
+- **Draft regulations** were laid before Parliament on December 8, 2026: the
+  Online Safety (Restriction on Access to Services by Children Under 16)
+  Regulations. The government means to make them in March 2027. The ban on
+  under-16 accounts would start on May 26, 2027.
+- **What is covered:** a user-to-user service, likely to be accessed by
+  children, where seeing other users' content is a main function, and which has
+  either an infinite feed (condition A), or engagement metrics, a
+  recommendation algorithm or time-limited content **and** a significant
+  function of interacting with users' content (condition B).
+- **What is exempt:** a service whose **primary function** is on a list that
+  includes supporting health, education and playing video games. "Primary"
+  means the single most important function. Being small isn't an exemption.
+- **Deadlines:** services with more than a million monthly UK users must
+  assess themselves and notify Ofcom by April 29, 2027. We are far below that.
+
+**For Rust Strength:** reaction counts are probably "engagement metrics", so
+condition B could be met. The friends feed stops after one page of 30, so
+condition A isn't. We rely on the health exemption: the app's most important
+function is recording and planning someone's own training. This corrects 11.7,
+written before the draft, which said no health exemption had been announced.
+
+**Leagues** don't add an infinite feed, metrics on posts, recommendations or
+posts that disappear. They do add a social game, which moves the balance a
+little away from "primary function: health". Someone can use everything else
+in the app without ever opening one.
+
+**Stranger contact.** The government says it will also restrict strangers
+contacting children on other services, "like gaming", through later rules
+expected by May 2027. A cheer from someone in a league who isn't a friend
+could be that kind of contact. If the rules reach it, the options are leagues
+of friends only for under-16s, or no cheers between people who aren't friends.
+
+### 12.7 Changes worth considering
+
+None is required at this risk level, as we understand the codes. For Rhett:
+
+1. **Report on the join screen.** Someone invited to a league with an abusive
+   name can decline, but can only report it by email. It is the same gap as
+   friend requests (action 4 in section 7).
+2. **A friends-only switch for a league,** so its code only works for people
+   who are already friends with someone in it.
+3. **An "Illegal content" and a "Someone may be at risk" report reason**
+   (action 10 in section 7), which matters more once strangers share a group.
+
+### 12.8 Before the UK storefront shows leagues
+
+1. Terms and Privacy Policy 1.10.1 are published, in English and French.
+2. `legal/MODERATION.md` covers league and team names: **done.**
+3. `legal/RECORDS_OF_PROCESSING.md` covers leagues (P12, R18): **done.**
+4. Read the first reports about leagues with 2a and bullying in mind.
+5. Reassess when the under-16 regulations are made, and when the rules on
+   stranger contact are published.
+6. Sign this reassessment's row in section 9.
 
 ## Sources
 
@@ -836,6 +1002,15 @@ This isn't in force, and regulations hadn't been laid on December 5, 2026.
 - Captain Compliance, on the draft scope of the under-16 ban (November 11,
   2026):
   https://captaincompliance.com/education/uk-under-16-social-media-ban-recommender-scope-child-services/
+- GOV.UK, draft explanatory memorandum to the Online Safety (Restriction on
+  Access to Services by Children Under 16) Regulations 2027 (read December 23,
+  2026):
+  https://assets.publishing.service.gov.uk/media/6b182a5b5eec5a27d8a8f9b1/_SI_2027-XX__Explanatory_memorandum_ukdsiem_9780348289893_en_001.pdf
+- Osborne Clarke, on the draft regulations (December 11, 2026; read):
+  https://www.osborneclarke.com/insights/uk-online-safety-draft-regulations-ban-under-16-accounts-user-services-persuasive-design
+- GOV.UK, "Fact sheet: new rules to protect children online" (updated
+  September 18, 2026; read):
+  https://www.gov.uk/government/publications/fact-sheet-new-rules-to-protect-children-online/fact-sheet-new-rules-to-protect-children-online
 - In this repository: `src/legal/terms.ts`, `src/legal/privacy.ts`,
   `legal/MODERATION.md`, `legal/RECORDS_OF_PROCESSING.md`,
   `legal/LEGAL_AUDIT.md`, `supabase/migrations/`, `src/domain/`.
