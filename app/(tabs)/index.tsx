@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Alert, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Card } from '@/components';
@@ -7,9 +7,12 @@ import { TodaySkeleton } from '@/components/StartupSkeleton';
 import { WorkoutTimer } from '@/components/WorkoutTimer';
 import { BodyChart } from '@/components/BodyChart';
 import { GettingStartedCard } from '@/components/GettingStartedCard';
+import { RecapPromptCard } from '@/components/RecapPromptCard';
 import { TodayCoach } from '@/components/coach/CoachCards';
 import { TodayTiles } from '@/components/TodayTiles';
+import { SessionItems } from '@/components/programs/ProgramParts';
 import { usePlannedSessions } from '@/data/planned';
+import { useProgram, useProgramExerciseIds, useStartProgramSession } from '@/data/programs';
 import { useRestDays } from '@/data/restDays';
 import { useProfile } from '@/data/profile';
 import { useWeeklyCoverage, useTrainedDates, useWorkoutDates } from '@/data/stats';
@@ -17,7 +20,8 @@ import { useStartWorkoutFromTemplate } from '@/data/templates';
 import { useOpenWorkout, useStartWorkout } from '@/data/workouts';
 import { consistency } from '@/domain/achievements';
 import { hasFeature } from '@/domain/entitlements';
-import { presetPlanForToday } from '@/domain/planning';
+import { presetPlanForToday, todayStart } from '@/domain/planning';
+import { nextDueDay, nextSessionPlan, planHeading, programSessionDue } from '@/domain/programs/plan';
 import { currentStreak, weekStart } from '@/domain/stats';
 import { todayLocal } from '@/lib/dates';
 import { useIsOnline } from '@/lib/network';
@@ -40,6 +44,9 @@ export default function Today() {
   const liftingDates = useWorkoutDates();
   const online = useIsOnline();
   const runInProgress = useRunInProgress();
+  const followed = useProgram();
+  const programIds = useProgramExerciseIds(followed.program);
+  const { startSession } = useStartProgramSession();
 
   const todayStr = todayLocal();
   const restDates = (restDays.data ?? []).map((r) => r.rest_date);
@@ -56,7 +63,8 @@ export default function Today() {
   // still loading, Start waits: a cold start can't skip the preset or load it
   // a second time. With no answer coming (no signal, or a failed read), Start
   // goes ahead on what's known.
-  const checkingToday = (!liftingDates.data && liftingDates.isLoading) || (!planned.data && planned.isLoading);
+  const checkingToday =
+    (!liftingDates.data && liftingDates.isLoading) || (!planned.data && planned.isLoading) || followed.isLoading;
   const presetPlan = checkingToday
     ? null
     : presetPlanForToday(planned.data ?? [], todayStr, (liftingDates.data ?? []).includes(todayStr));
@@ -64,7 +72,17 @@ export default function Today() {
   // (no signal) lets an empty workout start.
   const waitingForPreset =
     (!planned.data && planned.isLoading) ||
+    followed.isLoading ||
     (checkingToday && presetPlanForToday(planned.data ?? [], todayStr, false) != null);
+
+  // The program's next session, when one is followed (src/domain/programs).
+  // A preset planned for today wins over it; otherwise a session that's due
+  // loads with the same Start workout, as a preset does.
+  const liftedToday = (liftingDates.data ?? []).includes(todayStr);
+  const programPlan = followed.state && followed.program ? nextSessionPlan(followed.program, followed.state) : null;
+  const programDue = !checkingToday && programSessionDue(followed.state, todayStr, liftedToday);
+  const startKind = todayStart(presetPlan, programDue);
+  const programDay = nextDueDay(followed.state, todayStr, startKind.kind === 'program');
 
   const startEmpty = () => {
     const workout = open.data ?? startWorkout.start();
@@ -79,6 +97,15 @@ export default function Today() {
     ]);
 
   const go = () => {
+    if (!open.data && startKind.kind === 'program' && followed.state && followed.program && programPlan) {
+      const title = programPlan.session.name;
+      const workoutId = programIds
+        ? startSession({ state: followed.state, program: followed.program, exerciseIds: programIds })
+        : null;
+      if (workoutId) router.push(`/workout/${workoutId}`);
+      else offerEmpty(title, 'Its exercises haven’t loaded yet. You can start an empty workout and add exercises as you go.');
+      return;
+    }
     if (open.data || !presetPlan) {
       startEmpty();
       return;
@@ -106,6 +133,31 @@ export default function Today() {
       >
         <TodayTiles consistency={consistent} streak={streak} />
         <GettingStartedCard />
+        <RecapPromptCard />
+
+        {followed.state && followed.program && programPlan ? (
+          <Pressable
+            onPress={() => router.push('/programs')}
+            accessibilityRole="button"
+            accessibilityLabel={`Next workout: ${followed.program.name}, ${planHeading(programPlan)}. Open the program.`}
+          >
+            <Card title="Next workout">
+              <Text style={styles.programLine}>
+                {followed.program.name} · {planHeading(programPlan)}
+              </Text>
+              <Text style={text.caption}>
+                {followed.state.status === 'paused'
+                  ? 'Paused'
+                  : programDay === todayStr
+                    ? 'Today: Start workout loads it'
+                    : programDay
+                      ? `Next on ${weekdayName(programDay)}`
+                      : ''}
+              </Text>
+              <SessionItems items={programPlan.items} unit={profile.data?.unit ?? 'lb'} />
+            </Card>
+          </Pressable>
+        ) : null}
 
         {todaysPlans.length > 0 ? (
           <Card title="Planned for today">
@@ -127,7 +179,13 @@ export default function Today() {
           ) : (
             <>
               <Button
-                label={presetPlan ? `Start ${presetPlan.title}` : 'Start workout'}
+                label={
+                  startKind.kind === 'preset'
+                    ? `Start ${startKind.plan.title}`
+                    : startKind.kind === 'program' && programPlan
+                      ? `Start ${programPlan.session.name}`
+                      : 'Start workout'
+                }
                 onPress={go}
                 size="lg"
                 loading={startWorkout.isPending || startFromTemplate.isPending || waitingForPreset}
@@ -180,6 +238,11 @@ export default function Today() {
   );
 }
 
+/** "Wednesday", from a YYYY-MM-DD date. */
+function weekdayName(date: string): string {
+  return new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long' });
+}
+
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   // flexGrow lets the body chart stretch to the bottom of the screen.
@@ -188,4 +251,5 @@ const styles = StyleSheet.create({
   gridRow: { flexDirection: 'row', gap: spacing.sm },
   gridButton: { flex: 1 },
   chartCard: { flexGrow: 1 },
+  programLine: { color: colors.text, fontSize: 15, fontWeight: '700', marginBottom: 2 },
 });

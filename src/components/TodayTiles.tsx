@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Linking, StyleSheet, View } from 'react-native';
+import { Alert, Linking, Platform, StyleSheet, View } from 'react-native';
 
 import { StatTile } from './index';
 import { StepGoalSheet } from './StepGoalSheet';
@@ -19,6 +19,7 @@ import {
   stepProgress,
 } from '@/domain/todayTiles';
 import { todayLocal } from '@/lib/dates';
+import { openHealthSettings } from '@/lib/health';
 import { useStepsToday } from '@/lib/useStepsToday';
 import { colors } from '@/theme/colors';
 import { spacing } from '@/theme/typography';
@@ -58,11 +59,17 @@ function StepsTile() {
     return <StatTile compact value="Turn on" label="steps today" onPress={() => void request()} accessibilityLabel="Turn on steps" />;
   }
   if (access === 'denied') {
+    // Android's steps come from Health Connect (src/lib/steps.ts), allowed in its own settings.
     const explain = () =>
-      Alert.alert('Steps are off', 'Allow Motion & Fitness for Rust Strength in Settings to see today’s steps.', [
-        { text: 'Not now', style: 'cancel' },
-        { text: 'Open Settings', onPress: () => void Linking.openSettings() },
-      ]);
+      Platform.OS === 'android'
+        ? Alert.alert('Steps are off', 'Allow steps for Rust Strength in Health Connect to see today’s steps.', [
+            { text: 'Not now', style: 'cancel' },
+            { text: 'Open Health Connect', onPress: () => void openHealthSettings() },
+          ])
+        : Alert.alert('Steps are off', 'Allow Motion & Fitness for Rust Strength in Settings to see today’s steps.', [
+            { text: 'Not now', style: 'cancel' },
+            { text: 'Open Settings', onPress: () => void Linking.openSettings() },
+          ]);
     return <StatTile compact value="Off" label="steps today" onPress={explain} accessibilityLabel="Steps are off" />;
   }
   if (access !== 'granted' || steps == null) {

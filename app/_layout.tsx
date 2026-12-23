@@ -18,6 +18,7 @@ import { useProfile } from '@/data/profile';
 import { authTitle, tabTitle } from '@/domain/tabs';
 import { persistOptions, queryClient, resumeRestoredWrites } from '@/lib/queryClient';
 import { startNetworkWatcher } from '@/lib/network';
+import { loadLogbookMode } from '@/lib/logbookMode';
 import { loadReminderSettings } from '@/lib/reminderNotifications';
 import {
   installNotificationHandler,
@@ -42,6 +43,7 @@ registerMutationDefaults(queryClient);
 installNotificationHandler();
 loadRestAlertSetting();
 loadReminderSettings();
+loadLogbookMode();
 
 // Dev builds only: a test run takes the phone out of Wi-Fi range of the dev
 // server. The app keeps working, and this warning would otherwise sit over
@@ -147,6 +149,9 @@ function AppStack() {
         <Stack.Screen name="exercise/[id]" options={{ headerShown: true, title: 'Progress' }} />
         <Stack.Screen name="templates/index" options={{ headerShown: true, title: 'Presets' }} />
         <Stack.Screen name="templates/[id]" options={{ headerShown: true, title: 'Preset' }} />
+        <Stack.Screen name="programs/index" options={{ headerShown: true, title: 'Programs' }} />
+        <Stack.Screen name="programs/[id]" options={{ headerShown: true, title: 'Program' }} />
+        <Stack.Screen name="programs/start" options={{ headerShown: true, title: 'Start program' }} />
         <Stack.Screen
           name="workout/review"
           options={{ headerShown: true, title: 'Review workout' }}
@@ -188,6 +193,10 @@ function AppStack() {
         />
         <Stack.Screen name="recent" options={{ headerShown: true, title: 'Recent workouts' }} />
         <Stack.Screen name="stats" options={{ headerShown: true, title: 'All stats' }} />
+        <Stack.Screen name="recap" options={{ headerShown: true, title: 'Monthly recap' }} />
+        <Stack.Screen name="strength" options={{ headerShown: true, title: 'Strength Score' }} />
+        <Stack.Screen name="import" options={{ headerShown: true, title: 'Import workouts' }} />
+        <Stack.Screen name="health" options={{ headerShown: true, title: 'Health' }} />
         <Stack.Screen name="coach" options={{ headerShown: true, title: 'Coach' }} />
         <Stack.Screen name="trophies" options={{ headerShown: true, title: 'Trophies and badges' }} />
         <Stack.Screen name="leaderboard" options={{ headerShown: true, title: 'Leaderboard' }} />
@@ -220,7 +229,10 @@ function AppStack() {
           options={{ headerShown: true, presentation: 'modal', title: 'Recipe' }}
         />
         <Stack.Screen name="nutrition/goals" options={{ headerShown: true, title: 'Goals' }} />
+        <Stack.Screen name="nutrition/adaptive" options={{ headerShown: true, title: 'Adaptive goal' }} />
         <Stack.Screen name="nutrition/weight" options={{ headerShown: true, title: 'Weight' }} />
+        <Stack.Screen name="body/index" options={{ headerShown: true, title: 'Body' }} />
+        <Stack.Screen name="body/photos" options={{ headerShown: true, title: 'Progress photos' }} />
         <Stack.Screen name="nutrition/reports" options={{ headerShown: true, title: 'Nutrition reports' }} />
         <Stack.Screen name="nutrition/settings" options={{ headerShown: true, title: 'Diary settings' }} />
         {/* The camera fills the screen; its own Close button leaves. */}
@@ -232,6 +244,14 @@ function AppStack() {
         <Stack.Screen
           name="share/run/[id]"
           options={{ headerShown: true, presentation: 'modal', title: 'Share run' }}
+        />
+        <Stack.Screen
+          name="share/recap/[month]"
+          options={{ headerShown: true, presentation: 'modal', title: 'Share recap' }}
+        />
+        <Stack.Screen
+          name="share/strength"
+          options={{ headerShown: true, presentation: 'modal', title: 'Share Strength Score' }}
         />
       </Stack.Protected>
     </Stack>

@@ -309,6 +309,21 @@ export type Database = {
         Update: { name?: string; muscle_group?: MG; equipment?: EQ | null; load_type?: LT };
         Relationships: [];
       };
+      /** Migration 0062: each import call, for its rate limits. Written by rpc_import_workouts. */
+      workout_import_calls: {
+        Row: {
+          id: string;
+          user_id: string;
+          called_at: string;
+          source: string;
+          workouts_sent: number;
+          workouts_added: number;
+          sets_added: number;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       workouts: {
         Row: {
           id: string;
@@ -318,6 +333,15 @@ export type Database = {
           note: string | null;
           name: string | null;
           created_at: string;
+          /**
+           * Migration 0062: where an imported workout came from; null for one
+           * logged in the app. Written only by rpc_import_workouts and never
+           * changed after, so not in Insert or Update. Optional until 0062 is
+           * on the server.
+           */
+          import_source?: 'strong' | 'hevy' | 'rust_strength' | null;
+          /** Migration 0062: what makes importing the same workout twice add nothing. */
+          import_key?: string | null;
         };
         Insert: {
           id?: string;
@@ -569,6 +593,52 @@ export type Database = {
             referencedColumns: ['id'];
           },
         ];
+      };
+      /** Migration 0064: the program an account follows (src/domain/programs). One row per account. */
+      user_programs: {
+        Row: {
+          user_id: string;
+          program_id: string;
+          status: 'active' | 'paused';
+          /** Weekdays, Sunday = 0. */
+          training_days: number[];
+          started_on: string;
+          completed: number;
+          last_session_on: string | null;
+          current_workout_id: string | null;
+          last_workout_id: string | null;
+          unit: Database['public']['Enums']['weight_unit'];
+          /** By program exercise key: LiftTarget in src/domain/programs/plan.ts. */
+          targets: Json;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          user_id: string;
+          program_id: string;
+          status?: 'active' | 'paused';
+          training_days: number[];
+          started_on: string;
+          completed?: number;
+          last_session_on?: string | null;
+          current_workout_id?: string | null;
+          last_workout_id?: string | null;
+          unit: Database['public']['Enums']['weight_unit'];
+          targets?: Json;
+        };
+        Update: {
+          program_id?: string;
+          status?: 'active' | 'paused';
+          training_days?: number[];
+          started_on?: string;
+          completed?: number;
+          last_session_on?: string | null;
+          current_workout_id?: string | null;
+          last_workout_id?: string | null;
+          unit?: Database['public']['Enums']['weight_unit'];
+          targets?: Json;
+        };
+        Relationships: [];
       };
       user_blocks: {
         Row: { id: string; blocker_id: string; blocked_id: string; created_at: string };
@@ -889,6 +959,43 @@ export type Database = {
         Update: { kg?: number };
         Relationships: [];
       };
+      /** Migration 0065: one value of each kind a day, in cm (a percentage for body_fat). Only the owner reads or writes. */
+      body_measurements: {
+        Row: {
+          id: string;
+          user_id: string;
+          measured_on: string;
+          kind: BodyMeasurementKind;
+          value: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          measured_on: string;
+          kind: BodyMeasurementKind;
+          value: number;
+          created_at?: string;
+        };
+        Update: { value?: number };
+        Relationships: [];
+      };
+      /** Migration 0065: private progress photos, seen only by the owner. Written only by rpc_save_progress_photo; the owner can read and delete. */
+      progress_photos: {
+        Row: {
+          id: string;
+          user_id: string;
+          taken_on: string;
+          pose: 'front' | 'side' | 'back';
+          object_path: string;
+          width: number;
+          height: number;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
       nutrition_goals: {
         Row: {
           id: string;
@@ -941,6 +1048,9 @@ export type Database = {
           activity_level: 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active' | null;
           goal_weight_kg: number | null;
           weekly_change_kg: number | null;
+          /** Migration 0066: adaptive goals and the check-in weekday (0 is Sunday). */
+          goal_mode: 'fixed' | 'adaptive';
+          checkin_weekday: number;
           updated_at: string;
         };
         Insert: {
@@ -956,9 +1066,54 @@ export type Database = {
           activity_level?: 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active' | null;
           goal_weight_kg?: number | null;
           weekly_change_kg?: number | null;
+          goal_mode?: 'fixed' | 'adaptive';
+          checkin_weekday?: number;
           updated_at?: string;
         };
         Update: Partial<Database['public']['Tables']['nutrition_settings']['Insert']>;
+        Relationships: [];
+      };
+      /** Migration 0066: the weekly adaptive-goal check-ins. */
+      calorie_checkins: {
+        Row: {
+          id: string;
+          user_id: string;
+          checkin_on: string;
+          decision: 'accepted' | 'kept';
+          status: 'suggestion' | 'not_enough_data' | 'inconsistent';
+          previous_kcal: number | null;
+          suggested_kcal: number | null;
+          expenditure_kcal: number | null;
+          avg_intake_kcal: number | null;
+          trend_kg_per_week: number | null;
+          logged_days: number;
+          weigh_ins: number;
+          rate_kg_per_week: number;
+          confidence: number;
+          notes: string[];
+          explanation: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          checkin_on: string;
+          decision: 'accepted' | 'kept';
+          status: 'suggestion' | 'not_enough_data' | 'inconsistent';
+          previous_kcal?: number | null;
+          suggested_kcal?: number | null;
+          expenditure_kcal?: number | null;
+          avg_intake_kcal?: number | null;
+          trend_kg_per_week?: number | null;
+          logged_days?: number;
+          weigh_ins?: number;
+          rate_kg_per_week?: number;
+          confidence?: number;
+          notes?: string[];
+          explanation?: string;
+          created_at?: string;
+        };
+        Update: Partial<Database['public']['Tables']['calorie_checkins']['Insert']>;
         Relationships: [];
       };
     };
@@ -982,6 +1137,10 @@ export type Database = {
           best_weight: number | null;
           best_reps: number | null;
           best_set_volume: number | null;
+          /** Migration 0062: bests from workouts logged in the app only (null if only imported). */
+          earned_best_e1rm?: number | null;
+          earned_best_weight?: number | null;
+          earned_best_reps?: number | null;
         };
         Relationships: [];
       };
@@ -993,6 +1152,12 @@ export type Database = {
           total_sets: number | null;
           total_workouts: number | null;
           total_seconds: number | null;
+          /** Migration 0062: the same totals without imported workouts (XP, level, trophies). */
+          earned_volume?: number | null;
+          earned_reps?: number | null;
+          earned_sets?: number | null;
+          earned_workouts?: number | null;
+          earned_seconds?: number | null;
         };
         Relationships: [];
       };
@@ -1021,6 +1186,13 @@ export type Database = {
       rpc_report_workout_photo: {
         Args: { p_workout_id: string; p_object_path: string; p_details?: string | null };
         Returns: undefined;
+      };
+      /** Migration 0065: you say you're 18 or older, for photos (sets photo_adult_at). */
+      rpc_confirm_photo_adult: { Args: { p_adult: boolean }; Returns: string | null };
+      /** Migration 0065: puts an uploaded progress photo on a day and pose; returns the file it replaced, for the app to delete. */
+      rpc_save_progress_photo: {
+        Args: { p_taken_on: string; p_pose: 'front' | 'side' | 'back'; p_object_path: string; p_width: number; p_height: number };
+        Returns: string | null;
       };
       /** Migration 0053: consent taken back and every coach message deleted, in one locked step. */
       rpc_coach_turn_off: { Args: Record<string, never>; Returns: undefined };
@@ -1355,6 +1527,16 @@ export type Database = {
           is_e1rm_pr: boolean;
         }[];
       };
+      /** Migration 0063: each exercise's bests from workouts started before a time (imported ones up to another). */
+      rpc_bests_before: {
+        Args: { p_before: string; p_exercise_ids: string[]; p_imported_before?: string | null };
+        Returns: { exercise_id: string; best_weight: number | null; best_e1rm: number | null }[];
+      };
+      /** Migration 0066: a check-in's answer and, when accepted, its goal, together. */
+      rpc_answer_calorie_checkin: {
+        Args: { p_checkin: Json; p_goal?: Json | null };
+        Returns: undefined;
+      };
       rpc_search_foods: {
         Args: { p_query: string; p_limit?: number };
         Returns: Database['public']['Tables']['foods']['Row'][];
@@ -1362,6 +1544,18 @@ export type Database = {
       import_usda_foods: {
         Args: { p_foods: Json };
         Returns: number;
+      };
+      /**
+       * Migration 0062: one chunk of imported workouts (at most 50, 3000 sets),
+       * in one transaction. Workouts already there count as duplicates.
+       */
+      rpc_import_workouts: {
+        Args: {
+          p_source: 'strong' | 'hevy' | 'rust_strength';
+          p_unit: 'lb' | 'kg';
+          p_workouts: Json;
+        };
+        Returns: { added: number; duplicates: number; sets_added: number }[];
       };
       rpc_save_meal: {
         Args: { p_id: string; p_name: string; p_items: Json };
@@ -1458,6 +1652,20 @@ export type Database = {
 
 // --- Convenience aliases used throughout the app ---------------------------
 
+/** Migration 0065: the kinds of body measurement (src/domain/bodyMeasurements.ts). */
+export type BodyMeasurementKind =
+  | 'waist'
+  | 'chest'
+  | 'hips'
+  | 'arm_left'
+  | 'arm_right'
+  | 'thigh_left'
+  | 'thigh_right'
+  | 'calf'
+  | 'neck'
+  | 'shoulders'
+  | 'body_fat';
+
 export type MuscleGroup = Database['public']['Enums']['muscle_group'];
 export type WeightUnit = Database['public']['Enums']['weight_unit'];
 export type EquipmentKind = Database['public']['Enums']['equipment_kind'];
@@ -1473,6 +1681,7 @@ export type PlannedSession = Database['public']['Tables']['planned_sessions']['R
 export type WorkoutTemplate = Database['public']['Tables']['workout_templates']['Row'];
 export type TemplateExercise = Database['public']['Tables']['template_exercises']['Row'];
 export type WorkoutExercise = Database['public']['Tables']['workout_exercises']['Row'];
+export type UserProgramRow = Database['public']['Tables']['user_programs']['Row'];
 export type ActivityRow = Database['public']['Tables']['activities']['Row'];
 export type RestDay = Database['public']['Tables']['rest_days']['Row'];
 export type Friendship = Database['public']['Tables']['friendships']['Row'];
@@ -1489,8 +1698,12 @@ export type DiaryEntryInsert = Database['public']['Tables']['diary_entries']['In
 export type DiaryDayRow = Database['public']['Tables']['diary_days']['Row'];
 export type WaterLogRow = Database['public']['Tables']['water_logs']['Row'];
 export type BodyWeightRow = Database['public']['Tables']['body_weights']['Row'];
+export type BodyMeasurementRow = Database['public']['Tables']['body_measurements']['Row'];
+export type ProgressPhotoRow = Database['public']['Tables']['progress_photos']['Row'];
 export type NutritionGoalRow = Database['public']['Tables']['nutrition_goals']['Row'];
 export type NutritionSettingsRow = Database['public']['Tables']['nutrition_settings']['Row'];
+export type CalorieCheckinRow = Database['public']['Tables']['calorie_checkins']['Row'];
+export type CalorieCheckinInsert = Database['public']['Tables']['calorie_checkins']['Insert'];
 export type SavedMealRow = Database['public']['Tables']['saved_meals']['Row'];
 export type SavedMealItemRow = Database['public']['Tables']['saved_meal_items']['Row'];
 export type RecipeItemRow = Database['public']['Tables']['recipe_items']['Row'];

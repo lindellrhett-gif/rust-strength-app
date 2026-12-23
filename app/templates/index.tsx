@@ -42,6 +42,17 @@ export default function TemplatesScreen() {
       <Stack.Screen options={{ title: 'Presets' }} />
 
       <ScrollView contentContainerStyle={styles.content}>
+        <Pressable
+          onPress={() => router.push('/programs')}
+          style={({ pressed }) => [styles.programs, pressed && styles.programsPressed]}
+          accessibilityRole="button"
+        >
+          <View style={styles.cardTitle}>
+            <Text style={text.heading}>Programs</Text>
+            <Text style={text.caption}>Multi-week plans whose weights go up as you get the reps.</Text>
+          </View>
+          <Text style={styles.edit}>›</Text>
+        </Pressable>
         {list.length === 0 ? (
           <View style={styles.emptyWrap}>
             <Text style={text.heading}>No presets yet</Text>
@@ -101,6 +112,18 @@ export default function TemplatesScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.lg, gap: spacing.md },
+  programs: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    padding: spacing.lg,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceRaised,
+  },
+  programsPressed: { backgroundColor: colors.border },
   emptyWrap: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xxl },
   emptyMsg: { textAlign: 'center' },
   card: {

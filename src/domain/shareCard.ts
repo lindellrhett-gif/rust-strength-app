@@ -11,11 +11,38 @@
 import { GROUP_LABEL } from './bodyChart';
 import { formatClock, formatDurationShort } from './duration';
 import { formatHold } from './loadType';
+import {
+  monthName,
+  shiftMonth,
+  signedCount,
+  signedPercent,
+  daysInMonth,
+  type MonthChange,
+  type MonthlyRecap,
+} from './monthlyRecap';
 import { EFFORT_KEYS, EFFORT_LABEL, type BestEfforts, type EffortKey } from './running/bestEfforts';
 import type { RunSplit } from './running/detail';
 import { haversine, type LatLon } from './running/geo';
-import { formatElevation, formatPaceValue, METERS_PER, paceSeconds, toUnit, type RunDistanceUnit } from './running/units';
+import {
+  formatDistance,
+  formatElevation,
+  formatPaceValue,
+  METERS_PER,
+  paceSeconds,
+  runUnitFor,
+  toUnit,
+  type RunDistanceUnit,
+} from './running/units';
 import type { MuscleGroup } from './stats';
+import {
+  FAMILY_LABEL,
+  LEVEL_LABEL,
+  formatMultiple,
+  formatScore,
+  scoreLabel,
+  type StrengthLevel,
+  type StrengthScore,
+} from './strengthScore';
 import { topSetOf, type ExerciseTopSets, type WorkoutSummary } from './workoutSummary';
 
 /** Pixel size the cards are exported at: an Instagram story, 9:16. */
@@ -319,5 +346,221 @@ export function buildRunCard(input: RunCardInput): RunCard {
     highlights,
     longest: input.longest,
     outline: input.showRoute ? sharedOutline(input.route, input.zones) : [],
+  };
+}
+
+// --- Monthly recap ---------------------------------------------------------
+
+export interface RecapCardInput {
+  recap: MonthlyRecap;
+  change: MonthChange;
+  unit: 'lb' | 'kg';
+  /** How many records fit; the rest are counted. */
+  maxRecords?: number;
+}
+
+export interface RecapBestLift {
+  name: string;
+  /** "315 × 5". */
+  value: string;
+  /** "Est. 1RM 367 lb". */
+  detail: string;
+}
+
+export interface RecapCard {
+  /** "November". */
+  title: string;
+  /** "November 2026", top right. */
+  subtitle: string;
+  /** The big number: volume, or for a month without lifting the distance run or the time. */
+  hero: string;
+  heroLabel: string;
+  comparison: string | null;
+  /** "+12% volume · +3 workouts vs October": what went up, or null when nothing did. */
+  changeLine: string | null;
+  stats: CardStat[];
+  records: CardRecord[];
+  moreRecords: number;
+  bestLift: RecapBestLift | null;
+  /** Working sets per muscle group, scaled to an average week, for the body figure. */
+  muscles: Partial<Record<MuscleGroup, number>>;
+  /** "Most trained: Chest". */
+  muscleLine: string | null;
+  /** "4 runs · 18.6 mi". */
+  runLine: string | null;
+}
+
+/**
+ * The monthly recap's card. Its body figure is graded like the weekly one,
+ * so the month's sets are scaled to an average week first: a month of three
+ * chest sets a week reads the same as a week of them. A bodyweight lift's
+ * weight is the person's bodyweight give or take, so its record shows BW, it
+ * is never the best lift, and its volume is left out (as friends see it,
+ * migration 0037).
+ */
+export function buildRecapCard(input: RecapCardInput): RecapCard {
+  const { recap, change, unit } = input;
+  const maxRecords = input.maxRecords ?? 3;
+  const bodyweight = new Set(recap.bodyweightExercises);
+
+  const records = recap.records.map<CardRecord>((r) =>
+    bodyweight.has(r.exerciseId)
+      ? { name: r.exerciseName, value: 'BW', detail: 'Bodyweight, new best' }
+      : {
+          name: r.exerciseName,
+          value: `${trim1(r.value)} ${unit}`,
+          detail: `${r.kind === 'weight' ? 'Heaviest set' : 'Best estimated 1RM'}${
+            r.previous == null ? ', first time' : `, +${trim1(r.delta ?? 0)} ${unit}`
+          }`,
+        },
+  );
+
+  // Only what went up: the card is for showing off, and the screen has the rest.
+  const changes: string[] = [];
+  // Volume as the card shows it, without bodyweight lifts.
+  const volumeChange = change.volumeWithoutBodyweight;
+  if (volumeChange != null && Math.round(volumeChange * 100) > 0) {
+    changes.push(`${signedPercent(volumeChange)} volume`);
+  }
+  if (change.workouts != null && change.workouts > 0) {
+    changes.push(`${signedCount(change.workouts)} workout${change.workouts === 1 ? '' : 's'}`);
+  }
+
+  const weekScale = 7 / daysInMonth(recap.month);
+  const muscles: Partial<Record<MuscleGroup, number>> = {};
+  for (const g of Object.keys(recap.setsByMuscle) as MuscleGroup[]) {
+    const sets = recap.setsByMuscle[g] ?? 0;
+    // Never rounded down to nothing: one set is still a group trained.
+    if (sets > 0) muscles[g] = Math.max(1, Math.round(sets * weekScale));
+  }
+
+  const runUnit = runUnitFor(unit);
+  // A month of runs alone shouldn't lead with "0 lb lifted".
+  // Bodyweight lifts left out of it: a month of pull-ups would give the weight away.
+  const volume = recap.volumeWithoutBodyweight;
+  const hero =
+    volume > 0
+      ? { hero: Math.round(volume).toLocaleString('en-US'), heroLabel: `${unit} lifted` }
+      : recap.runDistanceM > 0
+        ? {
+            hero: toUnit(recap.runDistanceM, runUnit).toFixed(1),
+            heroLabel: `${runUnit === 'mi' ? 'miles' : 'kilometres'} run`,
+          }
+        : { hero: formatDurationShort(recap.trainingSeconds), heroLabel: 'training' };
+  const firstStat: CardStat =
+    recap.workouts === 0 && recap.runs > 0
+      ? { value: String(recap.runs), label: recap.runs === 1 ? 'run' : 'runs' }
+      : { value: String(recap.workouts), label: recap.workouts === 1 ? 'workout' : 'workouts' };
+  const runLine =
+    recap.runs > 0
+      ? `${recap.runs} run${recap.runs === 1 ? '' : 's'}${
+          recap.runDistanceM > 0 ? ` · ${formatDistance(recap.runDistanceM, runUnit, 1)}` : ''
+        }`
+      : null;
+
+  return {
+    title: monthName(recap.month),
+    subtitle: `${monthName(recap.month)} ${recap.month.slice(0, 4)}`,
+    ...hero,
+    comparison: volumeComparison(volume, unit),
+    changeLine: changes.length > 0 ? `${changes.join(' · ')} vs ${monthName(shiftMonth(recap.month, -1))}` : null,
+    stats: [
+      firstStat,
+      { value: formatDurationShort(recap.trainingSeconds), label: 'training' },
+      { value: String(recap.daysTrained), label: recap.daysTrained === 1 ? 'day' : 'days' },
+    ],
+    records: records.slice(0, maxRecords),
+    moreRecords: Math.max(0, records.length - maxRecords),
+    bestLift: recap.bestLift
+      ? {
+          name: recap.bestLift.exerciseName,
+          value: `${trim1(recap.bestLift.weight)} × ${recap.bestLift.reps}`,
+          detail: `Est. 1RM ${trim1(recap.bestLift.e1rm)} ${unit}`,
+        }
+      : null,
+    muscles,
+    muscleLine: recap.topMuscle ? `Most trained: ${GROUP_LABEL[recap.topMuscle]}` : null,
+    runLine,
+  };
+}
+
+// --- Strength Score --------------------------------------------------------
+
+export interface StrengthCardInput {
+  score: StrengthScore;
+  /**
+   * Show each lift's estimated max and the total. Off by default: with the
+   * score, the lifts let anyone work out the bodyweight.
+   */
+  showLifts: boolean;
+}
+
+export interface StrengthCardLift {
+  name: string;
+  /** Null without a DOTS table: there are no levels then. */
+  level: StrengthLevel | null;
+  levelLabel: string | null;
+  /** "315 lb" with lifts shown (never for pull-ups); else "1.75× BW" for a lift without a level; else null. */
+  value: string | null;
+}
+
+export interface StrengthCard {
+  /** "All-time best lifts": imports count, so nothing claims they're recent or from the app. */
+  subtitle: string;
+  /** "412", "4.6×", or null until squat, bench and deadlift are all in. */
+  hero: string | null;
+  heroLabel: string | null;
+  /** What the hero is worked out from, in a line. */
+  heroNote: string | null;
+  lifts: StrengthCardLift[];
+  /** "Total 1,150 lb", with lifts shown and all three in. */
+  totalLine: string | null;
+  footnote: string;
+}
+
+/**
+ * The Strength Score's card. Never the bodyweight: the score, and each
+ * lift's level. A lift's bodyweight multiple appears only while its weight
+ * doesn't, since the two together are the bodyweight. Which DOTS table was
+ * used isn't printed either.
+ */
+export function buildStrengthCard(input: StrengthCardInput): StrengthCard {
+  const { score, showLifts } = input;
+  const { unit } = score;
+  const value = score.score;
+
+  const lifts = score.lifts.map<StrengthCardLift>((l) => ({
+    name: FAMILY_LABEL[l.family],
+    level: l.level?.level ?? null,
+    levelLabel: l.level ? LEVEL_LABEL[l.level.level] : null,
+    // A pull-up's load is the bodyweight plus anything added, so its weight
+    // would all but print the bodyweight: never shown.
+    value:
+      showLifts && l.family !== 'pullup'
+        ? `${Math.round(l.e1rm).toLocaleString('en-US')} ${unit}`
+        : !l.level && l.multiple != null
+          ? `${formatMultiple(l.multiple)} BW`
+          : null,
+  }));
+
+  const hasLevels = lifts.some((l) => l.level != null);
+  const notes = [
+    showLifts ? 'Lifts are estimated one-rep maxes.' : null,
+    hasLevels ? 'Levels are rough guides by bodyweight multiple.' : null,
+  ].filter(Boolean);
+
+  return {
+    subtitle: 'All-time best lifts',
+    hero: value ? formatScore(value) : null,
+    heroLabel: value ? scoreLabel(value) : null,
+    heroNote: value
+      ? value.kind === 'dots'
+        ? 'Squat, bench and deadlift, scored for bodyweight'
+        : 'Squat + bench + deadlift, over bodyweight'
+      : null,
+    lifts,
+    totalLine:
+      showLifts && score.total != null ? `Total ${Math.round(score.total).toLocaleString('en-US')} ${unit}` : null,
+    footnote: notes.join(' '),
   };
 }

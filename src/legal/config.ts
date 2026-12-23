@@ -169,12 +169,46 @@ export const LEGAL = {
   // turns the coach on to try it; and workout and streak reminders: local
   // notifications the phone schedules, like the rest alert, with nothing sent
   // to us and no push token. A patch, so nobody is asked to accept again.
-  version: '1.9.2',
+  // 1.9.3 (app 1.6, the Q1 features): importing workouts from a Strong, Hevy
+  // or Rust Strength CSV (migration 0062): the file is read on the phone and
+  // not uploaded, what is stored (the workouts and sets, import_source and
+  // import_key, the workout_import_calls record, kept while the account
+  // exists), and that imports count for your own history, records,
+  // suggestions and the coach but never for the feed, streaks, XP, levels,
+  // trophies, the leaderboard, what friends see or a referral (Terms: the 3
+  // workouts must be finished in the App). Exporting workouts as a CSV
+  // through the share sheet, under access and portability; the monthly
+  // recap and its share card; the files the app leaves in its temporary
+  // storage. A patch, so nobody is asked to accept again: optional features
+  // the person starts, of the same kind of training data the documents
+  // already list, sent to nobody new, and the referral line only says that
+  // a workout must be done in the App to count. Publish it with app 1.6, not
+  // with 1.5.0: 1.9.2 goes live alone first.
+  // 1.10.0 (the Q2 features): programs (0064: the program, training days,
+  // place in it and target weights, as training data); body measurements and
+  // private progress photos (0065: 18+, Pro, US-only to add, a private
+  // bucket, never shared, never checked, never sent to the coach or
+  // Anthropic, deleted at once and swept by photo-cleanup, listed in the
+  // export, and the photo rules in the Terms); adaptive calorie goals (0066:
+  // the estimate, suggestion and decision of each check-in, no deficit under
+  // 18 or without a birth year, not read by the coach); the Strength Score
+  // (worked out on the phone, the DOTS table choice kept on the phone, a
+  // share card without bodyweight); and Apple Health / Health Connect sync
+  // (what is written and read, weigh-ins read reaching the account and the
+  // coach, no iCloud storage of the app's own, Google's Limited Use statement). A minor bump,
+  // so everyone accepts again: measurements and body photos are new kinds of
+  // health data, the Health Data policy promises separate consent before
+  // health data is collected or shared in a way it doesn't describe, Apple
+  // Health and Health Connect are new places health data goes, and a
+  // weigh-in read from them can reach Anthropic. The Terms gain new rules
+  // for progress photos too. Publish it with the app version that ships
+  // these features, not before.
+  version: '1.10.0',
 
   /** Last substantive edit to the documents. */
-  lastUpdated: 'December 14, 2026',
+  lastUpdated: 'December 21, 2026',
   /** The same date, as the French translations write it. A test keeps the two in step. */
-  lastUpdatedFr: '14 décembre 2026',
+  lastUpdatedFr: '21 décembre 2026',
 
   /** Where the app is offered. Drives which privacy laws the documents address. */
   region: 'United States, New Zealand, Australia, Canada, the United Kingdom and the European Economic Area',

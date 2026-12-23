@@ -24,6 +24,7 @@
   "dependencies": {
     "@bacons/apple-targets": "5.0.0",
     "@expo/vector-icons": "^15.0.3",
+    "@kingstinct/react-native-healthkit": "16.2.0",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-community/netinfo": "12.0.1",
     "@react-native-google-signin/google-signin": "~16.1.5",
@@ -41,6 +42,8 @@
     "expo-constants": "~57.0.17",
     "expo-crypto": "~57.0.3",
     "expo-dev-client": "~57.0.19",
+    "expo-document-picker": "~57.0.2",
+    "expo-file-system": "~57.0.7",
     "expo-font": "~57.0.4",
     "expo-image": "~57.0.5",
     "expo-image-manipulator": "~57.0.23",
@@ -66,7 +69,9 @@
     "react-hook-form": "^7.53.0",
     "react-native": "0.86.3",
     "react-native-gesture-handler": "~2.32.0",
+    "react-native-health-connect": "5.2.0",
     "react-native-maps": "1.27.2",
+    "react-native-nitro-modules": "0.37.2",
     "react-native-purchases": "10.15.1",
     "react-native-purchases-ui": "10.15.1",
     "react-native-safe-area-context": "~5.7.0",
@@ -113,7 +118,15 @@
       "ios": {
         "exclude": [
           "@bacons/apple-targets",
-          "expo-system-ui"
+          "expo-system-ui",
+          "react-native-health-connect"
+        ]
+      },
+      "android": {
+        "exclude": [
+          "@kingstinct/react-native-healthkit",
+          "@react-native-healthkit/core",
+          "react-native-nitro-modules"
         ]
       }
     }

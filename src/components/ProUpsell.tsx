@@ -1,11 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from './Button';
 import { Card } from './Card';
 import { ProLinks, showPaywallResult } from './ProCard';
 import { useProStatus, useShowPaywall, useTrialOffer } from '@/data/subscription';
-import { promoFinePrint, upsellButtonLabel, upsellFeatures } from '@/domain/proPromo';
+import { promoFinePrint, trialTimeline, upsellButtonLabel, upsellFeatures } from '@/domain/proPromo';
 import { PRO_FEATURE_LIST } from '@/domain/subscription';
 import { usePhotosOfferedHere } from '@/lib/photosHere';
 import { colors } from '@/theme/colors';
@@ -16,7 +16,8 @@ import { spacing, text } from '@/theme/typography';
  * everything Pro includes (the feature they tapped into first, and workout
  * photos only where photos are offered), one "Try one month free" button
  * while the store offers the trial ("See plans" otherwise) that opens
- * RevenueCat's paywall, the price after the trial, and Restore / Redeem code.
+ * RevenueCat's paywall, a day-by-day view of the trial (today, the cancel
+ * deadline, the first charge), the price after it, and Restore / Redeem code.
  */
 export function ProUpsell({ first }: { first?: string }) {
   const status = useProStatus();
@@ -26,6 +27,8 @@ export function ProUpsell({ first }: { first?: string }) {
   const photosHere = usePhotosOfferedHere();
   const trial = offer.data ?? null;
   const finePrint = promoFinePrint(trial);
+  // How the free month plays out, day by day, while the store offers it.
+  const timeline = trialTimeline(trial, new Date(), Platform.OS);
   const features = upsellFeatures(PRO_FEATURE_LIST, photosHere, first);
 
   return (
@@ -40,6 +43,16 @@ export function ProUpsell({ first }: { first?: string }) {
           </View>
         ))}
       </View>
+      {timeline ? (
+        <View style={styles.timeline} accessibilityRole="list">
+          {timeline.map((step) => (
+            <View key={step.when} style={styles.step}>
+              <Text style={styles.when}>{step.when}</Text>
+              <Text style={[text.body, styles.itemText]}>{step.what}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
       <Button
         label={upsellButtonLabel(trial)}
         onPress={() =>
@@ -63,4 +76,12 @@ const styles = StyleSheet.create({
   icon: { marginTop: 1 },
   itemText: { flex: 1 },
   featureTitle: { color: colors.text, fontWeight: '600' },
+  timeline: {
+    gap: spacing.sm,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  step: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' },
+  when: { width: 84, color: colors.primary, fontSize: 15, fontWeight: '700' },
 });

@@ -352,7 +352,11 @@ export function useSaveDiaryDay() {
     mutationKey: mk.saveDiaryDay,
     scope: ms.diary,
     mutationFn: saveDiaryDayRow,
-    onSettled: (_d, _e, row) => client.invalidateQueries({ queryKey: qk.diaryDay(row.day) }),
+    onSettled: (_d, _e, row) => {
+      void client.invalidateQueries({ queryKey: qk.diaryDay(row.day) });
+      // The adaptive goal counts days marked complete (calorieCheckins.ts).
+      void client.invalidateQueries({ queryKey: ['diary', 'completed'] });
+    },
   });
 
   const save = useCallback(

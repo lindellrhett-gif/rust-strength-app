@@ -204,6 +204,9 @@ export const persistOptions: Omit<PersistQueryClientOptions, 'queryClient'> = {
       defaultShouldDehydrateQuery(query) &&
       Date.now() - query.state.dataUpdatedAt <= CACHE_MAX_AGE &&
       !isTypedSearch(query.queryKey) &&
+      // Private progress photos: their links open the pictures for an hour,
+      // so they stay in memory only.
+      !(query.queryKey[0] === 'body' && query.queryKey[1] === 'photos') &&
       // The store's trial quote: a stale copy could promise a free month the
       // store no longer offers this person, so it is always asked afresh.
       !(query.queryKey[0] === 'subscription' && query.queryKey[1] === 'trial-offer'),
@@ -259,7 +262,15 @@ export const mk = {
   saveWeighIn: ['mutation', 'save-weigh-in'] as const,
   deleteWeighIn: ['mutation', 'delete-weigh-in'] as const,
   saveDiaryDay: ['mutation', 'save-diary-day'] as const,
+  // Body measurements (0065), often taken at home or the gym with no signal.
+  saveMeasurement: ['mutation', 'save-measurement'] as const,
+  deleteMeasurement: ['mutation', 'delete-measurement'] as const,
   updateProfile: ['mutation', 'update-profile'] as const,
+  /** A program session's exercises, written onto the workout it starts (behind the workout's start). */
+  addSlots: ['mutation', 'add-slots'] as const,
+  /** The program followed (migration 0064): started, moved on, paused, or stopped. */
+  saveProgram: ['mutation', 'save-program'] as const,
+  stopProgram: ['mutation', 'stop-program'] as const,
 };
 
 /**
@@ -277,7 +288,9 @@ export const ms = {
    */
   workout: { id: 'workout' },
   diary: { id: 'diary' },
+  body: { id: 'body' },
   profile: { id: 'profile' },
+  program: { id: 'program' },
 } as const;
 
 /** Central place for query keys so invalidation stays consistent. */
@@ -297,9 +310,19 @@ export const qk = {
   machineHistory: ['sets', 'machines'] as const,
   totals: ['stats', 'totals'] as const,
   prs: ['stats', 'prs'] as const,
+  /** The main lifts' heaviest sets, for the Strength Score (src/data/strengthScore.ts). Under 'stats', so a finished, imported or edited workout refreshes it. */
+  strengthSets: ['stats', 'strength-sets'] as const,
   workoutDates: ['stats', 'workout-dates'] as const,
   weeklyCoverage: (weekStart: string) => ['stats', 'coverage', weekStart] as const,
+  /** A month's workouts, sets and earlier bests, for its recap. Under 'stats', so a finished or edited workout, or a set changed, refreshes it. */
+  monthTraining: (month: string) => ['stats', 'month', month] as const,
+  /** A month's activities, for its recap. Under 'activities', so logging one refreshes it. */
+  monthActivities: (month: string) => ['activities', 'month', month] as const,
   planned: ['planned'] as const,
+  /** The program followed (src/data/programs.ts). */
+  program: ['program'] as const,
+  /** Recent working sets of a program's lifts, for its starting weights. */
+  programHistory: (programId: string) => ['sets', 'program', programId] as const,
   friendships: ['friendships'] as const,
   referrals: ['referrals'] as const,
   userSearch: ['user-search'] as const,
@@ -338,6 +361,10 @@ export const qk = {
   diaryDay: (day: string) => ['diary', 'day', day] as const,
   water: (day: string) => ['diary', 'water', day] as const,
   weighIns: ['weigh-ins'] as const,
+  /** Migration 0065: your body measurements. */
+  measurements: ['body', 'measurements'] as const,
+  /** Migration 0065: your private progress photos, with links. Never written to the phone's cache. */
+  progressPhotos: ['body', 'photos'] as const,
   // The AI coach (migration 0040). Everything under 'coach', so turning it
   // off or deleting the history clears it all at once.
   coachChat: ['coach', 'chat'] as const,
@@ -351,6 +378,10 @@ export const qk = {
   coachSavedAll: ['coach', 'saved'] as const,
   nutritionSettings: ['nutrition', 'settings'] as const,
   nutritionGoals: ['nutrition', 'goals'] as const,
+  /** The adaptive goal's weekly check-ins (migration 0066). */
+  calorieCheckins: ['nutrition', 'checkins'] as const,
+  /** Days marked complete in a range, for the adaptive estimate. Under 'diary', so diary writes refresh it. */
+  completedDays: (from: string, to: string) => ['diary', 'completed', from, to] as const,
   foodSearch: (query: string) => ['foods', 'search', query] as const,
   food: (id: string) => ['foods', id] as const,
   /** An Open Food Facts product, by its barcode. */

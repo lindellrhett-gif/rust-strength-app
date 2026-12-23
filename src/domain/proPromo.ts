@@ -147,6 +147,55 @@ export function upsellButtonLabel(offer: TrialOffer | null): string {
   return `Try ${offer.free.replace(/^1 /, 'one ')} free`;
 }
 
+/** One line of the trial timeline: when, and what happens then. */
+export interface TrialStep {
+  when: string;
+  what: string;
+}
+
+const MONTH_WORDS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/**
+ * The day the free time runs out, from the offer's "1 month" / "7 days".
+ * Months and years keep the day of the month, or the month's last day when
+ * it has none (Jan 31 + 1 month = Feb 28), as the stores count them.
+ * Null for wording it can't read.
+ */
+export function trialEndDate(free: string, now: Date): Date | null {
+  const m = /^(\d+) (day|week|month|year)s?$/.exec(free);
+  if (!m) return null;
+  const n = Number(m[1]);
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (m[2] === 'day' || m[2] === 'week') {
+    end.setDate(end.getDate() + n * (m[2] === 'week' ? 7 : 1));
+    return end;
+  }
+  const months = m[2] === 'year' ? 12 * n : n;
+  const target = new Date(end.getFullYear(), end.getMonth() + months, 1);
+  const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+  target.setDate(Math.min(end.getDate(), lastDay));
+  return target;
+}
+
+/**
+ * A day-by-day view of the free trial for the Pro page: what happens today,
+ * how to cancel and by when, and the day the price starts. Both stores renew
+ * unless the trial is cancelled at least 24 hours before it ends, hence "a
+ * day before". Null without a free trial to describe.
+ */
+export function trialTimeline(offer: TrialOffer | null, now: Date, platform: string): TrialStep[] | null {
+  if (!offer?.free) return null;
+  const end = trialEndDate(offer.free, now);
+  if (!end) return null;
+  const day = `${MONTH_WORDS[end.getMonth()]} ${end.getDate()}`;
+  const store = platform === 'ios' ? 'App Store' : 'Google Play';
+  return [
+    { when: 'Today', what: 'Everything in Pro unlocks. Nothing to pay today.' },
+    { when: `By ${day}`, what: `Cancel at least a day before in your ${store} subscriptions and you pay nothing.` },
+    { when: day, what: `Pro Monthly starts at ${offer.price} a ${offer.per}.` },
+  ];
+}
+
 /** How a feature reads inside a sentence. */
 const IN_A_SENTENCE: Partial<Record<string, string>> = {
   nutrition: 'the food diary',

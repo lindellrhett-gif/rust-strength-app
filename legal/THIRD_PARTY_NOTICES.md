@@ -12,7 +12,7 @@
 
 ## Open-source software
 
-Rust Strength is built with 117 open-source packages and libraries. Each is used under its licence, reproduced below with the copyright notices its authors give.
+Rust Strength is built with 119 open-source packages and libraries. Each is used under its licence, reproduced below with the copyright notices its authors give.
 
 ### MIT License
 
@@ -62,6 +62,8 @@ Rust Strength is built with 117 open-source packages and libraries. Each is used
 - expo-camera 57.0.6 (Copyright (c) 2015-present 650 Industries, Inc. (aka Expo))
 - expo-constants 57.0.19 (Copyright (c) 2015-present 650 Industries, Inc. (aka Expo))
 - expo-crypto 57.0.3 (Copyright (c) 2015-present 650 Industries, Inc. (aka Expo))
+- expo-document-picker 57.0.3 (Copyright (c) 2015-present 650 Industries, Inc. (aka Expo))
+- expo-file-system 57.0.7 (Copyright (c) 2015-present 650 Industries, Inc. (aka Expo))
 - expo-font 57.0.4 (Copyright (c) 2015-present 650 Industries, Inc. (aka Expo))
 - expo-glass-effect 57.0.3 (Copyright (c) 2015-present 650 Industries, Inc. (aka Expo))
 - expo-image 57.0.5 (Copyright (c) 2015-present 650 Industries, Inc. (aka Expo))

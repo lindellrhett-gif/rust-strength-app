@@ -14,11 +14,14 @@ import {
 } from '@/components/profile/ProfileSheets';
 import { SettingGroup, SettingRow, type HelpContent } from '@/components/SettingRow';
 import { useMyLevel } from '@/data/level';
+import { useProgram } from '@/data/programs';
 import { bodyWeightPatch, useChangeUnit, useProfile, useUpdateProfile, type ProfileUpdate } from '@/data/profile';
 import { useRestDays } from '@/data/restDays';
 import { useTrainedDates } from '@/data/stats';
 import { useSetStepGoal, useStepGoal } from '@/data/stepGoal';
 import { useSetShareSteps } from '@/data/trophies';
+import { useExportWorkoutsCsv } from '@/data/workoutImport';
+import { healthSyncOn } from '@/domain/healthSync';
 import {
   consistency,
   refreshFeatured,
@@ -34,13 +37,17 @@ import { currentStreak } from '@/domain/stats';
 import { STEP_GOAL_MAX, STEP_GOAL_MIN, cleanStepGoal } from '@/domain/todayTiles';
 import { LEGAL } from '@/legal/config';
 import { todayLocal } from '@/lib/dates';
+import { healthStoreName } from '@/lib/health';
+import { useHealthSettings } from '@/lib/healthSettings';
+import { setLogbookMode, useLogbookMode } from '@/lib/logbookMode';
+import { useIsOnline } from '@/lib/network';
 import { subscriptionsOn } from '@/lib/purchases';
 import { useAuth } from '@/providers/AuthProvider';
 import { useOnboardingControls } from '@/providers/OnboardingProvider';
 import { colors } from '@/theme/colors';
 import { radius, spacing, text } from '@/theme/typography';
 
-const HELP: Record<'bodyweight' | 'repRange' | 'stepGoal' | 'sharing', HelpContent> = {
+const HELP: Record<'bodyweight' | 'repRange' | 'stepGoal' | 'sharing' | 'logbook' | 'yourData', HelpContent> = {
   bodyweight: {
     title: 'Bodyweight',
     body: 'Used by the BW button when logging pull-ups, dips, push-ups and other bodyweight movements.',
@@ -56,14 +63,26 @@ const HELP: Record<'bodyweight' | 'repRange' | 'stepGoal' | 'sharing', HelpConte
   sharing: {
     title: 'Sharing with friends',
     body: [
-      'Show my sessions in the feed: friends you have accepted see a summary of each workout and activity, including ones you logged earlier, in their feed and on your profile: its name, time, volume, sets, reps, records and which exercises you did. Individual sets are never shared. Turn this off and your sessions stop appearing for everyone.',
+      'Show my sessions in the feed: friends you have accepted see a summary of each workout and activity, including ones you logged earlier, in their feed and on your profile: its name, time, volume, sets, reps, records and which exercises you did. Individual sets are never shared. Workouts imported from another app are never shown. Turn this off and your sessions stop appearing for everyone.',
       'Share daily steps: puts you on the steps leaderboard and counts toward the Steps trophy. Friends see your step totals, nothing else. Turning this off deletes the totals already shared.',
     ],
+  },
+  yourData: {
+    title: 'Your data',
+    body: [
+      'Import workouts: bring your history from Strong or Hevy, or a file exported from here. It goes into your history, charts and weight suggestions. Imported workouts aren’t posted to the feed and don’t count toward streaks, XP, trophies or the leaderboard.',
+      'Export workouts: every set you’ve logged, as a CSV file for a spreadsheet or another app. It can be imported back here.',
+      'Apple Health or Health Connect: save your workouts and runs there, and bring in your body weight (and on Android, steps). Off until you turn it on.',
+    ],
+  },
+  logbook: {
+    title: 'Hide the Friends tab',
+    body: 'For a plain training log. The tab goes away on this phone only. What friends can see is still set by the two switches above.',
   },
 };
 
 export default function ProfileScreen() {
-  const { signOut } = useAuth();
+  const { signOut, userId } = useAuth();
   const router = useRouter();
   const onboarding = useOnboardingControls();
   const profile = useProfile();
@@ -72,8 +91,14 @@ export default function ProfileScreen() {
   const dates = useTrainedDates();
   const restDays = useRestDays();
   const shareSteps = useSetShareSteps();
+  const logbook = useLogbookMode();
   const stepGoal = useStepGoal().data ?? cleanStepGoal(null);
   const saveStepGoal = useSetStepGoal();
+  const exportWorkouts = useExportWorkoutsCsv();
+  const online = useIsOnline();
+  const followed = useProgram();
+  const healthStore = healthStoreName();
+  const healthSettings = useHealthSettings(userId);
 
   const bodyweightField = useRef<TextInput>(null);
   const stepGoalField = useRef<TextInput>(null);
@@ -189,6 +214,11 @@ export default function ProfileScreen() {
       </SettingGroup>
 
       <SettingGroup title="Training">
+        <SettingRow
+          label="Program"
+          value={followed.program ? followed.program.name : 'None'}
+          onPress={() => router.push('/programs')}
+        />
         {onboarding && profileHasTrainingGoal(p) ? (
           <SettingRow
             label="Your goal"
@@ -300,6 +330,47 @@ export default function ProfileScreen() {
             accessibilityLabel="Share daily steps"
           />
         </SettingRow>
+        <SettingRow label="Hide the Friends tab" help={HELP.logbook}>
+          <Switch
+            value={logbook}
+            onValueChange={setLogbookMode}
+            trackColor={{ true: colors.primary, false: colors.border }}
+            accessibilityLabel="Hide the Friends tab"
+          />
+        </SettingRow>
+      </SettingGroup>
+
+      <SettingGroup title="Your data" help={HELP.yourData}>
+        <SettingRow
+          label="Import workouts"
+          onPress={() =>
+            online
+              ? router.push('/import')
+              : Alert.alert('No connection', 'Importing needs a connection. Connect and try again.')
+          }
+        />
+        {healthStore ? (
+          <SettingRow
+            label={healthStore}
+            value={healthSettings && healthSyncOn(healthSettings) ? 'On' : 'Off'}
+            onPress={() => router.push('/health')}
+          />
+        ) : null}
+        <SettingRow
+          label="Export workouts (CSV)"
+          value={exportWorkouts.isPending ? 'Preparing…' : undefined}
+          onPress={() => {
+            if (exportWorkouts.isPending) return;
+            if (!online) {
+              Alert.alert('No connection', 'Exporting needs a connection. Connect and try again.');
+              return;
+            }
+            exportWorkouts.mutate(undefined, {
+              onError: (e) =>
+                Alert.alert('Export failed', e instanceof Error && e.message ? e.message : 'Please try again.'),
+            });
+          }}
+        />
       </SettingGroup>
 
       <SettingGroup title="More">

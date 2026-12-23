@@ -8,7 +8,9 @@ import {
   promoHeadline,
   proPitch,
   shouldShowPromo,
+  trialEndDate,
   trialOffer,
+  trialTimeline,
   upsellButtonLabel,
   upsellFeatures,
   type PromoPackageLike,
@@ -181,5 +183,34 @@ describe('parsePromoHistory', () => {
     expect(parsePromoHistory('not json')).toEqual(NO_PROMO_HISTORY);
     expect(parsePromoHistory(null)).toEqual(NO_PROMO_HISTORY);
     expect(parsePromoHistory('null')).toEqual(NO_PROMO_HISTORY);
+  });
+});
+
+describe('trial timeline', () => {
+  const offer = { free: '1 month', price: '$5.99', per: 'month' };
+
+  it('counts months the way the stores do', () => {
+    expect(trialEndDate('1 month', new Date(2027, 0, 15))).toEqual(new Date(2027, 1, 15));
+    expect(trialEndDate('1 month', new Date(2027, 0, 31))).toEqual(new Date(2027, 1, 28));
+    expect(trialEndDate('1 month', new Date(2027, 11, 20))).toEqual(new Date(2028, 0, 20));
+    expect(trialEndDate('7 days', new Date(2027, 0, 28))).toEqual(new Date(2027, 1, 4));
+    expect(trialEndDate('2 weeks', new Date(2027, 0, 1))).toEqual(new Date(2027, 0, 15));
+    expect(trialEndDate('1 year', new Date(2028, 1, 29))).toEqual(new Date(2029, 1, 28));
+    expect(trialEndDate('a while', new Date(2027, 0, 1))).toBeNull();
+  });
+
+  it('says today, the cancel deadline and the first charge', () => {
+    const steps = trialTimeline(offer, new Date(2027, 0, 15, 21, 30), 'ios');
+    expect(steps).toEqual([
+      { when: 'Today', what: 'Everything in Pro unlocks. Nothing to pay today.' },
+      { when: 'By Feb 15', what: 'Cancel at least a day before in your App Store subscriptions and you pay nothing.' },
+      { when: 'Feb 15', what: 'Pro Monthly starts at $5.99 a month.' },
+    ]);
+    expect(trialTimeline(offer, new Date(2027, 0, 15), 'android')?.at(1)?.what).toContain('Google Play');
+  });
+
+  it('shows nothing without a free trial', () => {
+    expect(trialTimeline(null, new Date(), 'ios')).toBeNull();
+    expect(trialTimeline({ ...offer, free: null }, new Date(), 'ios')).toBeNull();
   });
 });

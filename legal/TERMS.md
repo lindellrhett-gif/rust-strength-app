@@ -1,6 +1,6 @@
 # Terms of Service
 
-**Last updated: December 14, 2026**
+**Last updated: December 21, 2026**
 
 These Terms are an agreement between you and Bluestem Software LLC ("we", "us") covering your use of Rust Strength (the "App"). By creating an account you agree to them.
 
@@ -13,10 +13,13 @@ Rust Strength is a logging and calculation tool. It is **not** a medical device,
 - The weight suggestions are produced by a **mathematical formula** applied to numbers you type in. They are estimates, not a prescription.
 - The estimated one-rep max is an **estimate**, not a measurement, and not a safe target.
 - Generated workouts are **general suggestions** built from your equipment and history, not a program designed for you by a professional.
-- Distance, pace, elevation, steps and calories from a recorded run are **estimates** from your phone's GPS and motion sensors, which can be wrong, especially near tall buildings, under trees or in tunnels.
+- Programs are **general plans** from the App's library. Their weights come from a formula applied to what you log, and they are not designed for you by a professional.
+- Distance, pace, elevation, steps and calories from a recorded run are **estimates** from your phone's GPS and motion sensors, which can be wrong, especially near tall buildings, under trees or in tunnels. So are the distance and active calories the App saves to Apple Health or Health Connect.
+- The Strength Score and lift levels are **estimates** from a public formula (DOTS) and the App's own rough guides by bodyweight multiple. They are not a standard, a test result or a measure of your health.
 - Trophies and streaks are for motivation. Nothing in the App is a recommendation to train through pain, injury, or exhaustion.
 - Calories and nutrients in the food diary come from food labels, USDA FoodData Central, Open Food Facts (whose entries are added by its users) and what you type in. They can be wrong or missing. Check the label when it matters to you.
 - The calorie goal is an **estimate** from a standard equation (Mifflin-St Jeor) and the numbers you enter. It is not a diet plan or nutrition advice. Weight-loss goals are offered only to adults, going by the birth year you enter.
+- The adaptive calorie goal is an **estimate** from the food, exercise and weigh-ins you log and the goal calculator's answers, and is only as good as your logging. It is not a measurement, a diet plan or medical advice. It suggests weight-loss goals only to adults, going by the birth year you enter.
 
 **The AI coach.** The coach's answers, workout notes and check-ins are written by artificial intelligence from the information you log. They can be wrong or incomplete, and they are not medical, nutritional or professional advice. The coach is not a person, a therapist or a counsellor. Don't use it in place of a doctor, physiotherapist, dietitian or qualified coach, and stop and get help if something hurts. You are responsible for what you decide to do. If you are thinking about hurting yourself, contact a crisis line or emergency services, not the coach: how the coach responds to those messages is set out at https://bluestemsoftware.com/rust-strength/coach-safety.html
 
@@ -54,7 +57,7 @@ The App has a social layer where other users can see your username, display name
 - Use the App to build a competing product
 - Try to make the AI coach produce harmful content, get around its limits or safety rules, or use it for anything other than your own training
 
-**Photos (in versions of the App that offer them).** You must be 18 or older to add photos. Only post photos you took or have the right to share. Don't post nudity or sexual content, anything sexualising someone under 18, violence or graphic injury, self-harm, hate symbols, illegal drug use, threatening weapons, or anyone's private documents. Photos are checked automatically before they're shown, and we remove photos and suspend accounts that break these rules. We report child sexual abuse material to the authorities.
+**Photos (in versions of the App that offer them).** You must be 18 or older to add photos, whether workout photos or private progress photos. Only post photos you took or have the right to share, and add only photos of yourself as progress photos. Don't post nudity or sexual content, anything sexualising someone under 18, violence or graphic injury, self-harm, hate symbols, illegal drug use, threatening weapons, or anyone's private documents. These rules apply to progress photos too, even though nobody else sees them. Workout photos are checked automatically before they're shown, and we remove photos and suspend accounts that break these rules. Progress photos are not checked automatically or reviewed, because only you can see them, but if we learn that one breaks these rules, we may delete it and suspend your account. We report child sexual abuse material to the authorities.
 
 ## 5. Content you create
 
@@ -103,7 +106,7 @@ The App's core features are free. Rust Strength Pro is an optional upgrade that 
 Where the App offers it, you can earn free months of Rust Strength Pro by inviting friends.
 
 - **Who gets the reward.** Only the person who invited the friend. The invited friend gets nothing for joining.
-- **When a friend counts.** The friend must create a new account, enter your username when the App asks who invited them (within their first 7 days), become your friend in the App, and, within their first 14 days, finish 3 workouts with at least 3 working sets each, started on at least 2 different calendar days in Coordinated Universal Time (UTC). We check about once an hour. A friend who still hasn't counted at the first check after 21 days from entering your username can no longer count, so a step finished just before then may be too late. A friend counts only once, and only for one person.
+- **When a friend counts.** The friend must create a new account, enter your username when the App asks who invited them (within their first 7 days), become your friend in the App, and, within their first 14 days, finish 3 workouts in the App with at least 3 working sets each, started on at least 2 different calendar days in Coordinated Universal Time (UTC). Workouts imported from a file don't count. We check about once an hour. A friend who still hasn't counted at the first check after 21 days from entering your username can no longer count, so a step finished just before then may be too late. A friend counts only once, and only for one person.
 - **What you earn.** One free month (30 days) of Pro when your first friend counts, another at 4 friends, another at 9, and another for every 5 after that. You can earn at most 6 free months in any 365 days. A month usually arrives within a few hours, and starts after any free month already running.
 - **If you already pay.** If you pay for Pro through the App Store or Google Play, a month you earn is kept and starts when your paid plan ends; it does not pause or reduce your billing. Lifetime members don't earn months.
 - **No cash value.** Free months can't be exchanged for money or transferred to someone else, and they end if your account is deleted.
@@ -114,7 +117,7 @@ Where the App offers it, you can earn free months of Rust Strength Pro by inviti
 
 We may change, suspend or discontinue any part of the App at any time. We do not guarantee it will be available, uninterrupted, or error-free. We may impose limits on storage or usage.
 
-**Keep your own records of anything important to you.** Use the data export tool in the App to download a copy.
+**Keep your own records of anything important to you.** Use the data export tool in the App to download a copy, or export your workouts as a CSV file.
 
 ## 11. Ending your account
 

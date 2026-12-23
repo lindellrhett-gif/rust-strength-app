@@ -30,17 +30,40 @@ export function useOpenWorkout() {
   });
 }
 
+/** PostgREST hands back at most this many rows a request. */
+const PAGE = 1000;
+
+/** Every row a query has, a page at a time. `fetchPage` must order by a unique key. */
+export async function allPages<T>(
+  fetchPage: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
+): Promise<T[]> {
+  const out: T[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await fetchPage(from, from + PAGE - 1);
+    if (error) throw new Error((error as { message?: string }).message || 'Couldn’t load your workouts.');
+    out.push(...(data ?? []));
+    if (!data || data.length < PAGE) return out;
+  }
+}
+
+/** A workout as the history list and calendar show it. */
+export type WorkoutListItem = Pick<Workout, 'id' | 'name' | 'started_at' | 'ended_at'>;
+
 export function useWorkouts() {
   return useQuery({
     queryKey: qk.workouts,
-    queryFn: async (): Promise<Workout[]> => {
-      const { data, error } = await supabase
-        .from('workouts')
-        .select('*')
-        .order('started_at', { ascending: false });
-      if (error) throw error;
-      return data ?? [];
-    },
+    // Paged: an imported history can run to thousands of workouts, more than
+    // one response holds, and the calendar and history should show them all.
+    // Only the columns they show, since this list is kept on the phone too.
+    queryFn: (): Promise<WorkoutListItem[]> =>
+      allPages<WorkoutListItem>((from, to) =>
+        supabase
+          .from('workouts')
+          .select('id, name, started_at, ended_at')
+          .order('started_at', { ascending: false })
+          .order('id', { ascending: false })
+          .range(from, to),
+      ),
   });
 }
 
@@ -168,6 +191,8 @@ export function useEndWorkout() {
       client.invalidateQueries({ queryKey: qk.workout(input.id) });
       client.invalidateQueries({ queryKey: qk.totals });
       client.invalidateQueries({ queryKey: qk.workoutDates });
+      // This month's recap.
+      client.invalidateQueries({ queryKey: ['stats', 'month'] });
       // The finished session is now a post of its own.
       client.invalidateQueries({ queryKey: qk.feed });
       // The summary can open before a session logged offline reaches the
