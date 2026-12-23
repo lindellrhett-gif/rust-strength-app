@@ -47,7 +47,7 @@ export function TurnBar({
             <Text style={text.caption}>
               {draft.is_commissioner
                 ? `${mine ? 'You pick' : `${name} picks`} next, once you resume.`
-                : `${mine ? 'You pick' : `${name} picks`} next, once the commissioner resumes.`}
+                : `${mine ? 'You pick' : `${name} picks`} next, once the draft resumes.`}
             </Text>
           </View>
         </View>

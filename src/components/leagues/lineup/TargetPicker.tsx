@@ -25,6 +25,14 @@ export function usualLine(option: Pick<GoalOption, 'kind' | 'usual'>, unit: RunD
     : `Your usual: ${formatGoalAmount(option.kind, option.usual, unit)} a week`;
 }
 
+/**
+ * What a level without an amount says. With small numbers, like 2 workout days, one more is already Stretch
+ * and there's nothing in between for Push.
+ */
+function missingAmount(option: GoalOption, level: GoalLevel): string {
+  return level === 'push' && option.stretch != null ? 'One step up is already Stretch' : 'More than this week allows';
+}
+
 /** How much of one kind of goal: three ready-made amounts, and a stepper for anything between. */
 export function TargetPicker({
   option,
@@ -59,7 +67,7 @@ export function TargetPicker({
         {levels.map((l) => {
           const preset = option[l];
           const on = l === chosen;
-          const amount = preset == null ? 'More than this week allows' : goalTargetLine(option.kind, preset, unit);
+          const amount = preset == null ? missingAmount(option, l) : goalTargetLine(option.kind, preset, unit);
           const points = `up to ${maxGoalPoints(preset == null ? l : levelAt(preset))}`;
           return (
             <Pressable

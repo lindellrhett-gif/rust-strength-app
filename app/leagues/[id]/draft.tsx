@@ -91,7 +91,7 @@ export default function DraftScreen() {
                   </Text>
                   <Text style={text.bodyMuted}>
                     {draft.status === 'forming'
-                      ? 'It starts when the commissioner says so, once everyone has joined.'
+                      ? 'It starts when whoever runs the league says so, once everyone has joined.'
                       : 'Its draft ended with it.'}
                   </Text>
                   <Button label="Back to the league" variant="secondary" onPress={toLeague} />

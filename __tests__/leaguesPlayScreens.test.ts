@@ -707,6 +707,24 @@ describe('the lineup', () => {
     expect(control(tree, 'Target').props.accessibilityValue.text).toBe('Train on 5 days. Stretch · up to 26 points');
   });
 
+  test('small numbers have no Push, and the sheet says why', () => {
+    const with2 = (more: Partial<ReturnType<typeof option>>) =>
+      lineup({
+        options: lineup().options.map((o) =>
+          o.kind === 'workouts' ? option('workouts', { usual: 2, min: 2, max: 3, steady: 2, push: null, stretch: 3, ...more }) : o,
+        ),
+      });
+    mockLineup = with2({});
+    let tree = render(LineupScreen);
+    press(tree, /^Goal 1: Workout days/);
+    expect(control(tree, 'Push: One step up is already Stretch').props.disabled).toBe(true);
+
+    mockLineup = with2({ usual: 6, min: 6, max: 6, steady: 6, stretch: null });
+    tree = render(LineupScreen);
+    press(tree, /^Goal 1: Workout days/);
+    expect(control(tree, 'Push: More than this week allows').props.disabled).toBe(true);
+  });
+
   test('kinds: distance in your unit, steps off with where to turn them on, used ones off', () => {
     const tree = render(LineupScreen);
     press(tree, /^Goal 1: Workout days/);
