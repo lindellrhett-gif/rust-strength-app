@@ -35,16 +35,18 @@ function Host() {
   return element;
 }
 
+const mockFocus = jest.fn();
 function render(): ReactTestRenderer {
   let tree!: ReactTestRenderer;
   act(() => {
-    tree = create(createElement(Host));
+    tree = create(createElement(Host), { createNodeMock: () => ({ focus: mockFocus }) });
   });
   return tree;
 }
 
 beforeEach(() => {
   mockPrompt.mockReset();
+  mockFocus.mockClear();
   mockPlatform.OS = 'ios';
 });
 
@@ -73,6 +75,25 @@ test('Android shows a sheet that starts from the given value and saves what was 
   act(() => save.props.onPress());
   expect(onSubmit).toHaveBeenCalledWith('Big breakfast');
   expect(tree.toJSON()).toBeNull();
+});
+
+test('Android brings the keyboard up once the sheet is there to have it', () => {
+  jest.useFakeTimers();
+  mockPlatform.OS = 'android';
+  const tree = render();
+  act(() => ask({ title: 'Team name', onSubmit: jest.fn() }));
+  expect(tree.root.findByType('Field' as never).props.autoFocus).toBeUndefined();
+  act(() => tree.root.findByType('Modal' as never).props.onShow());
+  jest.runAllTimers();
+  expect(mockFocus).toHaveBeenCalledTimes(1);
+
+  // Closed again before that: nothing left to focus.
+  act(() => ask({ title: 'Team name', onSubmit: jest.fn() }));
+  act(() => tree.root.findByType('Modal' as never).props.onShow());
+  act(() => tree.root.findByType('Modal' as never).props.onRequestClose());
+  jest.runAllTimers();
+  expect(mockFocus).toHaveBeenCalledTimes(1);
+  jest.useRealTimers();
 });
 
 test('Android won’t save an empty name, and Cancel closes without saving', () => {

@@ -31,7 +31,8 @@ export default function LeagueSettingsScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['left', 'right', 'bottom']}>
-      <ScrollView contentContainerStyle={styles.content}>
+      {/* The name prompt opens from in here, and without this its first tap would only close the keyboard. */}
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {data ? (
           <Settings league={data} />
         ) : (
