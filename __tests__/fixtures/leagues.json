@@ -1,0 +1,6871 @@
+{
+ "forming": {
+  "id": "00000000-0000-4000-8000-000000000001",
+  "name": "Iron Friends",
+  "cheers": [],
+  "status": "forming",
+  "invites": [
+   {
+    "mine": true,
+    "user_id": "00000000-0000-4000-8000-000000000002",
+    "username": "fay_83"
+   }
+  ],
+  "members": [
+   {
+    "is_me": true,
+    "roster": [],
+    "status": "active",
+    "user_id": "00000000-0000-4000-8000-000000000003",
+    "username": "ann_78",
+    "week_off": null,
+    "member_id": "00000000-0000-4000-8000-000000000004",
+    "team_name": "Rack City",
+    "final_rank": null,
+    "is_commissioner": true
+   },
+   {
+    "is_me": false,
+    "roster": [],
+    "status": "active",
+    "user_id": "00000000-0000-4000-8000-000000000005",
+    "username": "bob_79",
+    "week_off": null,
+    "member_id": "00000000-0000-4000-8000-000000000006",
+    "team_name": "Team 2",
+    "final_rank": null,
+    "is_commissioner": false
+   },
+   {
+    "is_me": false,
+    "roster": [],
+    "status": "active",
+    "user_id": "00000000-0000-4000-8000-000000000007",
+    "username": "cat_80",
+    "week_off": null,
+    "member_id": "00000000-0000-4000-8000-000000000008",
+    "team_name": "Team 3",
+    "final_rank": null,
+    "is_commissioner": false
+   },
+   {
+    "is_me": false,
+    "roster": [],
+    "status": "active",
+    "user_id": "00000000-0000-4000-8000-000000000009",
+    "username": "dan_81",
+    "week_off": null,
+    "member_id": "00000000-0000-4000-8000-000000000010",
+    "team_name": "Team 4",
+    "final_rank": null,
+    "is_commissioner": false
+   },
+   {
+    "is_me": false,
+    "roster": [],
+    "status": "active",
+    "user_id": "00000000-0000-4000-8000-000000000011",
+    "username": "eli_82",
+    "week_off": null,
+    "member_id": "00000000-0000-4000-8000-000000000012",
+    "team_name": "Team 5",
+    "final_rank": null,
+    "is_commissioner": false
+   }
+  ],
+  "schedule": [],
+  "week_off": {
+   "week": null,
+   "can_take": false,
+   "can_undo": false
+  },
+  "join_code": "ZSBNW9BG",
+  "standings": [],
+  "created_at": "2027-01-06T15:00:00+00:00",
+  "server_now": "2027-01-06T15:00:00+00:00",
+  "start_date": null,
+  "cheers_left": 0,
+  "finished_at": null,
+  "total_weeks": 6,
+  "current_week": null,
+  "draft_rounds": 3,
+  "my_member_id": "00000000-0000-4000-8000-000000000004",
+  "pick_seconds": 28800,
+  "season_weeks": 4,
+  "playoff_weeks": 2,
+  "swap_available": false,
+  "is_commissioner": true
+ },
+ "invited": {
+  "invites": [
+   {
+    "name": "Iron Friends",
+    "members": 5,
+    "league_id": "00000000-0000-4000-8000-000000000001",
+    "created_at": "2027-01-06T15:00:00+00:00",
+    "invited_by": "ann_78",
+    "draft_rounds": 3,
+    "pick_seconds": 28800,
+    "season_weeks": 4
+   }
+  ],
+  "leagues": [],
+  "server_now": "2027-01-06T15:00:00+00:00"
+ },
+ "preview": {
+  "id": "00000000-0000-4000-8000-000000000001",
+  "full": false,
+  "name": "Iron Friends",
+  "teams": [
+   {
+    "username": "ann_78",
+    "team_name": "Rack City"
+   },
+   {
+    "username": "bob_79",
+    "team_name": "Team 2"
+   },
+   {
+    "username": "cat_80",
+    "team_name": "Team 3"
+   },
+   {
+    "username": "dan_81",
+    "team_name": "Team 4"
+   },
+   {
+    "username": "eli_82",
+    "team_name": "Team 5"
+   }
+  ],
+  "already_in": false,
+  "commissioner": "ann_78",
+  "draft_rounds": 3,
+  "pick_seconds": 28800,
+  "season_weeks": 4,
+  "commissioner_id": "00000000-0000-4000-8000-000000000003"
+ },
+ "drafting": {
+  "name": "Iron Friends",
+  "picks": [
+   {
+    "auto": false,
+    "item": "act:run",
+    "name": "Run",
+    "pick": 1,
+    "member_id": "00000000-0000-4000-8000-000000000012"
+   },
+   {
+    "auto": false,
+    "item": "act:yoga",
+    "name": "Yoga",
+    "pick": 2,
+    "member_id": "00000000-0000-4000-8000-000000000008"
+   },
+   {
+    "auto": false,
+    "item": "act:swim",
+    "name": "Swim",
+    "pick": 3,
+    "member_id": "00000000-0000-4000-8000-000000000004"
+   },
+   {
+    "auto": false,
+    "item": "act:cycle",
+    "name": "Cycle",
+    "pick": 4,
+    "member_id": "00000000-0000-4000-8000-000000000010"
+   },
+   {
+    "auto": false,
+    "item": "act:hike",
+    "name": "Hike",
+    "pick": 5,
+    "member_id": "00000000-0000-4000-8000-000000000006"
+   },
+   {
+    "auto": false,
+    "item": "act:row",
+    "name": "Row",
+    "pick": 6,
+    "member_id": "00000000-0000-4000-8000-000000000006"
+   }
+  ],
+  "queue": [
+   {
+    "item": "ex:00000000-0000-4000-8000-000000000013",
+    "name": "Plank"
+   },
+   {
+    "item": "act:golf",
+    "name": "Golf"
+   }
+  ],
+  "teams": [
+   {
+    "left": false,
+    "is_me": false,
+    "position": 1,
+    "username": "eli_82",
+    "autopilot": false,
+    "member_id": "00000000-0000-4000-8000-000000000012",
+    "team_name": "Team 5"
+   },
+   {
+    "left": false,
+    "is_me": false,
+    "position": 2,
+    "username": "cat_80",
+    "autopilot": false,
+    "member_id": "00000000-0000-4000-8000-000000000008",
+    "team_name": "Team 3"
+   },
+   {
+    "left": false,
+    "is_me": true,
+    "position": 3,
+    "username": "ann_78",
+    "autopilot": false,
+    "member_id": "00000000-0000-4000-8000-000000000004",
+    "team_name": "Rack City"
+   },
+   {
+    "left": false,
+    "is_me": false,
+    "position": 4,
+    "username": "dan_81",
+    "autopilot": false,
+    "member_id": "00000000-0000-4000-8000-000000000010",
+    "team_name": "Team 4"
+   },
+   {
+    "left": false,
+    "is_me": false,
+    "position": 5,
+    "username": "bob_79",
+    "autopilot": false,
+    "member_id": "00000000-0000-4000-8000-000000000006",
+    "team_name": "Team 2"
+   }
+  ],
+  "paused": false,
+  "rounds": 3,
+  "status": "drafting",
+  "deadline": "2027-01-06T23:00:00+00:00",
+  "on_clock": "00000000-0000-4000-8000-000000000010",
+  "league_id": "00000000-0000-4000-8000-000000000001",
+  "server_now": "2027-01-06T15:00:00+00:00",
+  "total_picks": 15,
+  "current_pick": 7,
+  "my_member_id": "00000000-0000-4000-8000-000000000004",
+  "pick_seconds": 28800,
+  "is_commissioner": true
+ },
+ "draftingHub": {
+  "id": "00000000-0000-4000-8000-000000000001",
+  "name": "Iron Friends",
+  "cheers": [],
+  "status": "drafting",
+  "invites": [],
+  "members": [
+   {
+    "is_me": false,
+    "roster": [
+     {
+      "item": "act:run",
+      "name": "Run"
+     }
+    ],
+    "status": "active",
+    "user_id": "00000000-0000-4000-8000-000000000011",
+    "username": "eli_82",
+    "week_off": null,
+    "member_id": "00000000-0000-4000-8000-000000000012",
+    "team_name": "Team 5",
+    "final_rank": null,
+    "is_commissioner": false
+   },
+   {
+    "is_me": false,
+    "roster": [
+     {
+      "item": "act:yoga",
+      "name": "Yoga"
+     }
+    ],
+    "status": "active",
+    "user_id": "00000000-0000-4000-8000-000000000007",
+    "username": "cat_80",
+    "week_off": null,
+    "member_id": "00000000-0000-4000-8000-000000000008",
+    "team_name": "Team 3",
+    "final_rank": null,
+    "is_commissioner": false
+   },
+   {
+    "is_me": true,
+    "roster": [
+     {
+      "item": "act:swim",
+      "name": "Swim"
+     }
+    ],
+    "status": "active",
+    "user_id": "00000000-0000-4000-8000-000000000003",
+    "username": "ann_78",
+    "week_off": null,
+    "member_id": "00000000-0000-4000-8000-000000000004",
+    "team_name": "Rack City",
+    "final_rank": null,
+    "is_commissioner": true
+   },
+   {
+    "is_me": false,
+    "roster": [
+     {
+      "item": "act:cycle",
+      "name": "Cycle"
+     }
+    ],
+    "status": "active",
+    "user_id": "00000000-0000-4000-8000-000000000009",
+    "username": "dan_81",
+    "week_off": null,
+    "member_id": "00000000-0000-4000-8000-000000000010",
+    "team_name": "Team 4",
+    "final_rank": null,
+    "is_commissioner": false
+   },
+   {
+    "is_me": false,
+    "roster": [
+     {
+      "item": "act:hike",
+      "name": "Hike"
+     },
+     {
+      "item": "act:row",
+      "name": "Row"
+     }
+    ],
+    "status": "active",
+    "user_id": "00000000-0000-4000-8000-000000000005",
+    "username": "bob_79",
+    "week_off": null,
+    "member_id": "00000000-0000-4000-8000-000000000006",
+    "team_name": "Team 2",
+    "final_rank": null,
+    "is_commissioner": false
+   }
+  ],
+  "schedule": [],
+  "week_off": {
+   "week": null,
+   "can_take": false,
+   "can_undo": false
+  },
+  "join_code": null,
+  "standings": [
+   {
+    "rank": 1,
+    "ties": 0,
+    "wins": 0,
+    "losses": 0,
+    "points": 0,
+    "member_id": "00000000-0000-4000-8000-000000000004"
+   },
+   {
+    "rank": 2,
+    "ties": 0,
+    "wins": 0,
+    "losses": 0,
+    "points": 0,
+    "member_id": "00000000-0000-4000-8000-000000000006"
+   },
+   {
+    "rank": 3,
+    "ties": 0,
+    "wins": 0,
+    "losses": 0,
+    "points": 0,
+    "member_id": "00000000-0000-4000-8000-000000000008"
+   },
+   {
+    "rank": 4,
+    "ties": 0,
+    "wins": 0,
+    "losses": 0,
+    "points": 0,
+    "member_id": "00000000-0000-4000-8000-000000000010"
+   },
+   {
+    "rank": 5,
+    "ties": 0,
+    "wins": 0,
+    "losses": 0,
+    "points": 0,
+    "member_id": "00000000-0000-4000-8000-000000000012"
+   }
+  ],
+  "created_at": "2027-01-06T15:00:00+00:00",
+  "server_now": "2027-01-06T15:00:00+00:00",
+  "start_date": null,
+  "cheers_left": 0,
+  "finished_at": null,
+  "total_weeks": 6,
+  "current_week": null,
+  "draft_rounds": 3,
+  "my_member_id": "00000000-0000-4000-8000-000000000004",
+  "pick_seconds": 28800,
+  "season_weeks": 4,
+  "playoff_weeks": 2,
+  "swap_available": false,
+  "is_commissioner": true
+ },
+ "draftingMine": {
+  "invites": [],
+  "leagues": [
+   {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "name": "Iron Friends",
+    "ties": 0,
+    "week": null,
+    "wins": 0,
+    "losses": 0,
+    "status": "drafting",
+    "matchup": null,
+    "members": 5,
+    "my_rank": null,
+    "my_team": "Team 4",
+    "my_turn": true,
+    "champion": null,
+    "start_date": null,
+    "finished_at": null,
+    "total_weeks": 6,
+    "needs_lineup": false,
+    "season_weeks": 4,
+    "pick_deadline": "2027-01-06T23:00:00+00:00",
+    "is_commissioner": false
+   }
+  ],
+  "server_now": "2027-01-06T15:00:00+00:00"
+ },
+ "pool": [
+  {
+   "item": "ex:00000000-0000-4000-8000-000000000014",
+   "name": "Barbell Bench Press",
+   "type": "exercise",
+   "muscle": "chest",
+   "sessions": 1,
+   "equipment": null
+  },
+  {
+   "item": "ex:00000000-0000-4000-8000-000000000013",
+   "name": "Plank",
+   "type": "exercise",
+   "muscle": "core",
+   "sessions": 1,
+   "equipment": "bodyweight"
+  },
+  {
+   "item": "act:run",
+   "name": "Run",
+   "type": "activity",
+   "muscle": null,
+   "sessions": 1,
+   "equipment": null
+  },
+  {
+   "item": "ex:00000000-0000-4000-8000-000000000015",
+   "name": "Ab Wheel Rollout",
+   "type": "exercise",
+   "muscle": "core",
+   "sessions": 0,
+   "equipment": "bodyweight"
+  },
+  {
+   "item": "ex:00000000-0000-4000-8000-000000000016",
+   "name": "Arnold Press",
+   "type": "exercise",
+   "muscle": "shoulders",
+   "sessions": 0,
+   "equipment": "dumbbell"
+  },
+  {
+   "item": "ex:00000000-0000-4000-8000-000000000017",
+   "name": "Assisted Chest Dip",
+   "type": "exercise",
+   "muscle": "chest",
+   "sessions": 0,
+   "equipment": "machine"
+  },
+  {
+   "item": "ex:00000000-0000-4000-8000-000000000018",
+   "name": "Assisted Chin-Up",
+   "type": "exercise",
+   "muscle": "back",
+   "sessions": 0,
+   "equipment": "machine"
+  },
+  {
+   "item": "ex:00000000-0000-4000-8000-000000000019",
+   "name": "Assisted Dip",
+   "type": "exercise",
+   "muscle": "triceps",
+   "sessions": 0,
+   "equipment": "machine"
+  },
+  {
+   "item": "ex:00000000-0000-4000-8000-000000000020",
+   "name": "Assisted Pull-Up",
+   "type": "exercise",
+   "muscle": "back",
+   "sessions": 0,
+   "equipment": "machine"
+  },
+  {
+   "item": "ex:00000000-0000-4000-8000-000000000021",
+   "name": "Back Extension",
+   "type": "exercise",
+   "muscle": "back",
+   "sessions": 0,
+   "equipment": "bodyweight"
+  },
+  {
+   "item": "act:badminton",
+   "name": "Badminton",
+   "type": "activity",
+   "muscle": null,
+   "sessions": 0,
+   "equipment": null
+  },
+  {
+   "item": "ex:00000000-0000-4000-8000-000000000022",
+   "name": "Band Curl",
+   "type": "exercise",
+   "muscle": "biceps",
+   "sessions": 0,
+   "equipment": "bands"
+  }
+ ],
+ "drafted": {
+  "name": "Iron Friends",
+  "picks": [
+   {
+    "auto": false,
+    "item": "act:run",
+    "name": "Run",
+    "pick": 1,
+    "member_id": "00000000-0000-4000-8000-000000000012"
+   },
+   {
+    "auto": false,
+    "item": "act:yoga",
+    "name": "Yoga",
+    "pick": 2,
+    "member_id": "00000000-0000-4000-8000-000000000008"
+   },
+   {
+    "auto": false,
+    "item": "act:swim",
+    "name": "Swim",
+    "pick": 3,
+    "member_id": "00000000-0000-4000-8000-000000000004"
+   },
+   {
+    "auto": false,
+    "item": "act:cycle",
+    "name": "Cycle",
+    "pick": 4,
+    "member_id": "00000000-0000-4000-8000-000000000010"
+   },
+   {
+    "auto": false,
+    "item": "act:hike",
+    "name": "Hike",
+    "pick": 5,
+    "member_id": "00000000-0000-4000-8000-000000000006"
+   },
+   {
+    "auto": false,
+    "item": "act:row",
+    "name": "Row",
+    "pick": 6,
+    "member_id": "00000000-0000-4000-8000-000000000006"
+   },
+   {
+    "auto": true,
+    "item": "ex:00000000-0000-4000-8000-000000000023",
+    "name": "Barbell Back Squat",
+    "pick": 7,
+    "member_id": "00000000-0000-4000-8000-000000000010"
+   },
+   {
+    "auto": true,
+    "item": "ex:00000000-0000-4000-8000-000000000013",
+    "name": "Plank",
+    "pick": 8,
+    "member_id": "00000000-0000-4000-8000-000000000004"
+   },
+   {
+    "auto": true,
+    "item": "ex:00000000-0000-4000-8000-000000000014",
+    "name": "Barbell Bench Press",
+    "pick": 9,
+    "member_id": "00000000-0000-4000-8000-000000000008"
+   },
+   {
+    "auto": true,
+    "item": "ex:00000000-0000-4000-8000-000000000024",
+    "name": "Conventional Deadlift",
+    "pick": 10,
+    "member_id": "00000000-0000-4000-8000-000000000012"
+   },
+   {
+    "auto": true,
+    "item": "ex:00000000-0000-4000-8000-000000000025",
+    "name": "Lat Pulldown",
+    "pick": 11,
+    "member_id": "00000000-0000-4000-8000-000000000012"
+   },
+   {
+    "auto": true,
+    "item": "ex:00000000-0000-4000-8000-000000000026",
+    "name": "Overhead Press",
+    "pick": 12,
+    "member_id": "00000000-0000-4000-8000-000000000008"
+   },
+   {
+    "auto": true,
+    "item": "act:golf",
+    "name": "Golf",
+    "pick": 13,
+    "member_id": "00000000-0000-4000-8000-000000000004"
+   },
+   {
+    "auto": true,
+    "item": "ex:00000000-0000-4000-8000-000000000027",
+    "name": "Leg Press",
+    "pick": 14,
+    "member_id": "00000000-0000-4000-8000-000000000010"
+   },
+   {
+    "auto": true,
+    "item": "ex:00000000-0000-4000-8000-000000000028",
+    "name": "Bent-Over Barbell Row",
+    "pick": 15,
+    "member_id": "00000000-0000-4000-8000-000000000006"
+   }
+  ],
+  "queue": [],
+  "teams": [
+   {
+    "left": false,
+    "is_me": false,
+    "position": 1,
+    "username": "eli_82",
+    "autopilot": false,
+    "member_id": "00000000-0000-4000-8000-000000000012",
+    "team_name": "Team 5"
+   },
+   {
+    "left": false,
+    "is_me": false,
+    "position": 2,
+    "username": "cat_80",
+    "autopilot": false,
+    "member_id": "00000000-0000-4000-8000-000000000008",
+    "team_name": "Team 3"
+   },
+   {
+    "left": false,
+    "is_me": true,
+    "position": 3,
+    "username": "ann_78",
+    "autopilot": true,
+    "member_id": "00000000-0000-4000-8000-000000000004",
+    "team_name": "Rack City"
+   },
+   {
+    "left": false,
+    "is_me": false,
+    "position": 4,
+    "username": "dan_81",
+    "autopilot": false,
+    "member_id": "00000000-0000-4000-8000-000000000010",
+    "team_name": "Team 4"
+   },
+   {
+    "left": false,
+    "is_me": false,
+    "position": 5,
+    "username": "bob_79",
+    "autopilot": false,
+    "member_id": "00000000-0000-4000-8000-000000000006",
+    "team_name": "Team 2"
+   }
+  ],
+  "paused": false,
+  "rounds": 3,
+  "status": "active",
+  "deadline": null,
+  "on_clock": null,
+  "league_id": "00000000-0000-4000-8000-000000000001",
+  "server_now": "2027-01-06T15:00:00+00:00",
+  "total_picks": 15,
+  "current_pick": null,
+  "my_member_id": "00000000-0000-4000-8000-000000000004",
+  "pick_seconds": 28800,
+  "is_commissioner": true
+ },
+ "beforeWeek1": {
+  "id": "00000000-0000-4000-8000-000000000001",
+  "name": "Iron Friends",
+  "cheers": [],
+  "status": "active",
+  "invites": [],
+  "members": [
+   {
+    "is_me": false,
+    "roster": [
+     {
+      "item": "act:run",
+      "name": "Run"
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000024",
+      "name": "Conventional Deadlift"
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000025",
+      "name": "Lat Pulldown"
+     }
+    ],
+    "status": "active",
+    "user_id": "00000000-0000-4000-8000-000000000011",
+    "username": "eli_82",
+    "week_off": null,
+    "member_id": "00000000-0000-4000-8000-000000000012",
+    "team_name": "Team 5",
+    "final_rank": null,
+    "is_commissioner": false
+   },
+   {
+    "is_me": false,
+    "roster": [
+     {
+      "item": "act:yoga",
+      "name": "Yoga"
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000014",
+      "name": "Barbell Bench Press"
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000026",
+      "name": "Overhead Press"
+     }
+    ],
+    "status": "active",
+    "user_id": "00000000-0000-4000-8000-000000000007",
+    "username": "cat_80",
+    "week_off": null,
+    "member_id": "00000000-0000-4000-8000-000000000008",
+    "team_name": "Team 3",
+    "final_rank": null,
+    "is_commissioner": false
+   },
+   {
+    "is_me": true,
+    "roster": [
+     {
+      "item": "act:swim",
+      "name": "Swim"
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000013",
+      "name": "Plank"
+     },
+     {
+      "item": "act:golf",
+      "name": "Golf"
+     }
+    ],
+    "status": "active",
+    "user_id": "00000000-0000-4000-8000-000000000003",
+    "username": "ann_78",
+    "week_off": null,
+    "member_id": "00000000-0000-4000-8000-000000000004",
+    "team_name": "Rack City",
+    "final_rank": null,
+    "is_commissioner": true
+   },
+   {
+    "is_me": false,
+    "roster": [
+     {
+      "item": "act:cycle",
+      "name": "Cycle"
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000023",
+      "name": "Barbell Back Squat"
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000027",
+      "name": "Leg Press"
+     }
+    ],
+    "status": "active",
+    "user_id": "00000000-0000-4000-8000-000000000009",
+    "username": "dan_81",
+    "week_off": null,
+    "member_id": "00000000-0000-4000-8000-000000000010",
+    "team_name": "Team 4",
+    "final_rank": null,
+    "is_commissioner": false
+   },
+   {
+    "is_me": false,
+    "roster": [
+     {
+      "item": "act:hike",
+      "name": "Hike"
+     },
+     {
+      "item": "act:row",
+      "name": "Row"
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000028",
+      "name": "Bent-Over Barbell Row"
+     }
+    ],
+    "status": "active",
+    "user_id": "00000000-0000-4000-8000-000000000005",
+    "username": "bob_79",
+    "week_off": null,
+    "member_id": "00000000-0000-4000-8000-000000000006",
+    "team_name": "Team 2",
+    "final_rank": null,
+    "is_commissioner": false
+   }
+  ],
+  "schedule": [
+   {
+    "away": null,
+    "home": "00000000-0000-4000-8000-000000000012",
+    "kind": "regular",
+    "slot": 1,
+    "week": 1,
+    "final": false,
+    "away_points": null,
+    "away_result": null,
+    "home_points": null,
+    "home_result": null
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000006",
+    "home": "00000000-0000-4000-8000-000000000008",
+    "kind": "regular",
+    "slot": 2,
+    "week": 1,
+    "final": false,
+    "away_points": null,
+    "away_result": null,
+    "home_points": null,
+    "home_result": null
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000010",
+    "home": "00000000-0000-4000-8000-000000000004",
+    "kind": "regular",
+    "slot": 3,
+    "week": 1,
+    "final": false,
+    "away_points": null,
+    "away_result": null,
+    "home_points": null,
+    "home_result": null
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000008",
+    "home": "00000000-0000-4000-8000-000000000012",
+    "kind": "regular",
+    "slot": 1,
+    "week": 2,
+    "final": false,
+    "away_points": null,
+    "away_result": null,
+    "home_points": null,
+    "home_result": null
+   },
+   {
+    "away": null,
+    "home": "00000000-0000-4000-8000-000000000004",
+    "kind": "regular",
+    "slot": 2,
+    "week": 2,
+    "final": false,
+    "away_points": null,
+    "away_result": null,
+    "home_points": null,
+    "home_result": null
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000006",
+    "home": "00000000-0000-4000-8000-000000000010",
+    "kind": "regular",
+    "slot": 3,
+    "week": 2,
+    "final": false,
+    "away_points": null,
+    "away_result": null,
+    "home_points": null,
+    "home_result": null
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000004",
+    "home": "00000000-0000-4000-8000-000000000012",
+    "kind": "regular",
+    "slot": 1,
+    "week": 3,
+    "final": false,
+    "away_points": null,
+    "away_result": null,
+    "home_points": null,
+    "home_result": null
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000008",
+    "home": "00000000-0000-4000-8000-000000000010",
+    "kind": "regular",
+    "slot": 2,
+    "week": 3,
+    "final": false,
+    "away_points": null,
+    "away_result": null,
+    "home_points": null,
+    "home_result": null
+   },
+   {
+    "away": null,
+    "home": "00000000-0000-4000-8000-000000000006",
+    "kind": "regular",
+    "slot": 3,
+    "week": 3,
+    "final": false,
+    "away_points": null,
+    "away_result": null,
+    "home_points": null,
+    "home_result": null
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000010",
+    "home": "00000000-0000-4000-8000-000000000012",
+    "kind": "regular",
+    "slot": 1,
+    "week": 4,
+    "final": false,
+    "away_points": null,
+    "away_result": null,
+    "home_points": null,
+    "home_result": null
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000004",
+    "home": "00000000-0000-4000-8000-000000000006",
+    "kind": "regular",
+    "slot": 2,
+    "week": 4,
+    "final": false,
+    "away_points": null,
+    "away_result": null,
+    "home_points": null,
+    "home_result": null
+   },
+   {
+    "away": null,
+    "home": "00000000-0000-4000-8000-000000000008",
+    "kind": "regular",
+    "slot": 3,
+    "week": 4,
+    "final": false,
+    "away_points": null,
+    "away_result": null,
+    "home_points": null,
+    "home_result": null
+   }
+  ],
+  "week_off": {
+   "week": null,
+   "can_take": false,
+   "can_undo": false
+  },
+  "join_code": null,
+  "standings": [
+   {
+    "rank": 1,
+    "ties": 0,
+    "wins": 0,
+    "losses": 0,
+    "points": 0,
+    "member_id": "00000000-0000-4000-8000-000000000004"
+   },
+   {
+    "rank": 2,
+    "ties": 0,
+    "wins": 0,
+    "losses": 0,
+    "points": 0,
+    "member_id": "00000000-0000-4000-8000-000000000006"
+   },
+   {
+    "rank": 3,
+    "ties": 0,
+    "wins": 0,
+    "losses": 0,
+    "points": 0,
+    "member_id": "00000000-0000-4000-8000-000000000008"
+   },
+   {
+    "rank": 4,
+    "ties": 0,
+    "wins": 0,
+    "losses": 0,
+    "points": 0,
+    "member_id": "00000000-0000-4000-8000-000000000010"
+   },
+   {
+    "rank": 5,
+    "ties": 0,
+    "wins": 0,
+    "losses": 0,
+    "points": 0,
+    "member_id": "00000000-0000-4000-8000-000000000012"
+   }
+  ],
+  "created_at": "2027-01-06T15:00:00+00:00",
+  "server_now": "2027-01-06T15:00:00+00:00",
+  "start_date": "2027-01-11",
+  "cheers_left": 3,
+  "finished_at": null,
+  "total_weeks": 6,
+  "current_week": 0,
+  "draft_rounds": 3,
+  "my_member_id": "00000000-0000-4000-8000-000000000004",
+  "pick_seconds": 28800,
+  "season_weeks": 4,
+  "playoff_weeks": 2,
+  "swap_available": true,
+  "is_commissioner": true
+ },
+ "lineupBefore": {
+  "end": "2027-01-17",
+  "week": 1,
+  "goals": [
+   {
+    "kind": "workouts",
+    "level": "steady",
+    "usual": 1,
+    "target": 1
+   },
+   {
+    "kind": "sets",
+    "level": "steady",
+    "usual": 12,
+    "target": 12
+   },
+   {
+    "kind": "cardio",
+    "level": "steady",
+    "usual": 40,
+    "target": 40
+   },
+   {
+    "kind": "distance",
+    "level": "steady",
+    "usual": 5000,
+    "target": 5000
+   }
+  ],
+  "start": "2027-01-11",
+  "locked": false,
+  "roster": [
+   {
+    "item": "act:swim",
+    "name": "Swim"
+   },
+   {
+    "item": "ex:00000000-0000-4000-8000-000000000013",
+    "name": "Plank"
+   },
+   {
+    "item": "act:golf",
+    "name": "Golf"
+   }
+  ],
+  "source": "auto",
+  "options": [
+   {
+    "max": 2,
+    "min": 1,
+    "kind": "workouts",
+    "push": null,
+    "usual": 1,
+    "steady": 1,
+    "stretch": 2,
+    "available": true
+   },
+   {
+    "max": 18,
+    "min": 11,
+    "kind": "sets",
+    "push": 14,
+    "usual": 12,
+    "steady": 12,
+    "stretch": 15,
+    "available": true
+   },
+   {
+    "max": 60,
+    "min": 40,
+    "kind": "cardio",
+    "push": 45,
+    "usual": 40,
+    "steady": 40,
+    "stretch": 50,
+    "available": true
+   },
+   {
+    "max": 6500,
+    "min": 4500,
+    "kind": "distance",
+    "push": 5500,
+    "usual": 5000,
+    "steady": 5000,
+    "stretch": 6300,
+    "available": true
+   },
+   {
+    "max": 52000,
+    "min": 32000,
+    "kind": "steps",
+    "push": 39000,
+    "usual": 35000,
+    "steady": 35000,
+    "stretch": 44000,
+    "available": true
+   },
+   {
+    "max": 4,
+    "min": 3,
+    "kind": "muscles",
+    "push": null,
+    "usual": 3,
+    "steady": 3,
+    "stretch": 4,
+    "available": true
+   },
+   {
+    "max": 2,
+    "min": 1,
+    "kind": "rest",
+    "push": null,
+    "usual": 1,
+    "steady": 1,
+    "stretch": null,
+    "available": true
+   }
+  ],
+  "locks_at": "2027-01-12T00:00:00+00:00",
+  "starters": [
+   "ex:00000000-0000-4000-8000-000000000013",
+   "act:swim",
+   "act:golf"
+  ],
+  "week_off": false,
+  "league_id": "00000000-0000-4000-8000-000000000001",
+  "server_now": "2027-01-06T15:00:00+00:00"
+ },
+ "week1": {
+  "id": "00000000-0000-4000-8000-000000000001",
+  "name": "Iron Friends",
+  "cheers": [
+   {
+    "id": "00000000-0000-4000-8000-000000000029",
+    "to": "00000000-0000-4000-8000-000000000004",
+    "from": "00000000-0000-4000-8000-000000000008",
+    "week": 1,
+    "phrase": "bring_it",
+    "created_at": "2027-01-14T09:00:00+00:00"
+   }
+  ],
+  "status": "active",
+  "invites": [],
+  "members": [
+   {
+    "is_me": false,
+    "roster": [
+     {
+      "item": "act:run",
+      "name": "Run"
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000024",
+      "name": "Conventional Deadlift"
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000025",
+      "name": "Lat Pulldown"
+     }
+    ],
+    "status": "active",
+    "user_id": "00000000-0000-4000-8000-000000000011",
+    "username": "eli_82",
+    "week_off": null,
+    "member_id": "00000000-0000-4000-8000-000000000012",
+    "team_name": "Team 5",
+    "final_rank": null,
+    "is_commissioner": false
+   },
+   {
+    "is_me": false,
+    "roster": [
+     {
+      "item": "act:yoga",
+      "name": "Yoga"
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000014",
+      "name": "Barbell Bench Press"
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000026",
+      "name": "Overhead Press"
+     }
+    ],
+    "status": "active",
+    "user_id": "00000000-0000-4000-8000-000000000007",
+    "username": "cat_80",
+    "week_off": null,
+    "member_id": "00000000-0000-4000-8000-000000000008",
+    "team_name": "Team 3",
+    "final_rank": null,
+    "is_commissioner": false
+   },
+   {
+    "is_me": true,
+    "roster": [
+     {
+      "item": "act:swim",
+      "name": "Swim"
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000013",
+      "name": "Plank"
+     },
+     {
+      "item": "act:golf",
+      "name": "Golf"
+     }
+    ],
+    "status": "active",
+    "user_id": "00000000-0000-4000-8000-000000000003",
+    "username": "ann_78",
+    "week_off": null,
+    "member_id": "00000000-0000-4000-8000-000000000004",
+    "team_name": "Rack City",
+    "final_rank": null,
+    "is_commissioner": true
+   },
+   {
+    "is_me": false,
+    "roster": [
+     {
+      "item": "act:cycle",
+      "name": "Cycle"
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000023",
+      "name": "Barbell Back Squat"
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000027",
+      "name": "Leg Press"
+     }
+    ],
+    "status": "active",
+    "user_id": "00000000-0000-4000-8000-000000000009",
+    "username": "dan_81",
+    "week_off": null,
+    "member_id": "00000000-0000-4000-8000-000000000010",
+    "team_name": "Team 4",
+    "final_rank": null,
+    "is_commissioner": false
+   },
+   {
+    "is_me": false,
+    "roster": [
+     {
+      "item": "act:hike",
+      "name": "Hike"
+     },
+     {
+      "item": "act:row",
+      "name": "Row"
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000028",
+      "name": "Bent-Over Barbell Row"
+     }
+    ],
+    "status": "active",
+    "user_id": "00000000-0000-4000-8000-000000000005",
+    "username": "bob_79",
+    "week_off": 1,
+    "member_id": "00000000-0000-4000-8000-000000000006",
+    "team_name": "Team 2",
+    "final_rank": null,
+    "is_commissioner": false
+   }
+  ],
+  "schedule": [
+   {
+    "away": null,
+    "home": "00000000-0000-4000-8000-000000000012",
+    "kind": "regular",
+    "slot": 1,
+    "week": 1,
+    "final": false,
+    "away_points": null,
+    "away_result": null,
+    "home_points": null,
+    "home_result": null
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000006",
+    "home": "00000000-0000-4000-8000-000000000008",
+    "kind": "regular",
+    "slot": 2,
+    "week": 1,
+    "final": false,
+    "away_points": null,
+    "away_result": null,
+    "home_points": null,
+    "home_result": null
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000010",
+    "home": "00000000-0000-4000-8000-000000000004",
+    "kind": "regular",
+    "slot": 3,
+    "week": 1,
+    "final": false,
+    "away_points": null,
+    "away_result": null,
+    "home_points": null,
+    "home_result": null
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000008",
+    "home": "00000000-0000-4000-8000-000000000012",
+    "kind": "regular",
+    "slot": 1,
+    "week": 2,
+    "final": false,
+    "away_points": null,
+    "away_result": null,
+    "home_points": null,
+    "home_result": null
+   },
+   {
+    "away": null,
+    "home": "00000000-0000-4000-8000-000000000004",
+    "kind": "regular",
+    "slot": 2,
+    "week": 2,
+    "final": false,
+    "away_points": null,
+    "away_result": null,
+    "home_points": null,
+    "home_result": null
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000006",
+    "home": "00000000-0000-4000-8000-000000000010",
+    "kind": "regular",
+    "slot": 3,
+    "week": 2,
+    "final": false,
+    "away_points": null,
+    "away_result": null,
+    "home_points": null,
+    "home_result": null
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000004",
+    "home": "00000000-0000-4000-8000-000000000012",
+    "kind": "regular",
+    "slot": 1,
+    "week": 3,
+    "final": false,
+    "away_points": null,
+    "away_result": null,
+    "home_points": null,
+    "home_result": null
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000008",
+    "home": "00000000-0000-4000-8000-000000000010",
+    "kind": "regular",
+    "slot": 2,
+    "week": 3,
+    "final": false,
+    "away_points": null,
+    "away_result": null,
+    "home_points": null,
+    "home_result": null
+   },
+   {
+    "away": null,
+    "home": "00000000-0000-4000-8000-000000000006",
+    "kind": "regular",
+    "slot": 3,
+    "week": 3,
+    "final": false,
+    "away_points": null,
+    "away_result": null,
+    "home_points": null,
+    "home_result": null
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000010",
+    "home": "00000000-0000-4000-8000-000000000012",
+    "kind": "regular",
+    "slot": 1,
+    "week": 4,
+    "final": false,
+    "away_points": null,
+    "away_result": null,
+    "home_points": null,
+    "home_result": null
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000004",
+    "home": "00000000-0000-4000-8000-000000000006",
+    "kind": "regular",
+    "slot": 2,
+    "week": 4,
+    "final": false,
+    "away_points": null,
+    "away_result": null,
+    "home_points": null,
+    "home_result": null
+   },
+   {
+    "away": null,
+    "home": "00000000-0000-4000-8000-000000000008",
+    "kind": "regular",
+    "slot": 3,
+    "week": 4,
+    "final": false,
+    "away_points": null,
+    "away_result": null,
+    "home_points": null,
+    "home_result": null
+   }
+  ],
+  "week_off": {
+   "week": null,
+   "can_take": true,
+   "can_undo": false
+  },
+  "join_code": null,
+  "standings": [
+   {
+    "rank": 1,
+    "ties": 0,
+    "wins": 0,
+    "losses": 0,
+    "points": 0,
+    "member_id": "00000000-0000-4000-8000-000000000004"
+   },
+   {
+    "rank": 2,
+    "ties": 0,
+    "wins": 0,
+    "losses": 0,
+    "points": 0,
+    "member_id": "00000000-0000-4000-8000-000000000006"
+   },
+   {
+    "rank": 3,
+    "ties": 0,
+    "wins": 0,
+    "losses": 0,
+    "points": 0,
+    "member_id": "00000000-0000-4000-8000-000000000008"
+   },
+   {
+    "rank": 4,
+    "ties": 0,
+    "wins": 0,
+    "losses": 0,
+    "points": 0,
+    "member_id": "00000000-0000-4000-8000-000000000010"
+   },
+   {
+    "rank": 5,
+    "ties": 0,
+    "wins": 0,
+    "losses": 0,
+    "points": 0,
+    "member_id": "00000000-0000-4000-8000-000000000012"
+   }
+  ],
+  "created_at": "2027-01-06T15:00:00+00:00",
+  "server_now": "2027-01-14T09:00:00+00:00",
+  "start_date": "2027-01-11",
+  "cheers_left": 3,
+  "finished_at": null,
+  "total_weeks": 6,
+  "current_week": 1,
+  "draft_rounds": 3,
+  "my_member_id": "00000000-0000-4000-8000-000000000004",
+  "pick_seconds": 28800,
+  "season_weeks": 4,
+  "playoff_weeks": 2,
+  "swap_available": true,
+  "is_commissioner": true
+ },
+ "week1Live": {
+  "end": "2027-01-17",
+  "week": 1,
+  "final": false,
+  "start": "2027-01-11",
+  "teams": [
+   {
+    "left": false,
+    "goals": [
+     {
+      "met": false,
+      "kind": "workouts",
+      "level": "steady",
+      "points": 7.5,
+      "percent": 50,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "sets",
+      "level": "steady",
+      "points": 6,
+      "percent": 40,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "cardio",
+      "level": "steady",
+      "points": 0,
+      "percent": 0,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "distance",
+      "level": "steady",
+      "points": 0,
+      "percent": 0,
+      "max_points": 20
+     }
+    ],
+    "points": 13.5,
+    "starters": [
+     {
+      "item": "act:run",
+      "name": "Run",
+      "bonus": false,
+      "points": 0
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000024",
+      "name": "Conventional Deadlift",
+      "bonus": false,
+      "points": 0
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000025",
+      "name": "Lat Pulldown",
+      "bonus": false,
+      "points": 0
+     }
+    ],
+    "week_off": false,
+    "member_id": "00000000-0000-4000-8000-000000000012"
+   },
+   {
+    "left": false,
+    "goals": [
+     {
+      "met": false,
+      "kind": "workouts",
+      "level": "steady",
+      "points": 7.5,
+      "percent": 50,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "sets",
+      "level": "steady",
+      "points": 9,
+      "percent": 60,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "cardio",
+      "level": "steady",
+      "points": 0,
+      "percent": 0,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "distance",
+      "level": "steady",
+      "points": 0,
+      "percent": 0,
+      "max_points": 20
+     }
+    ],
+    "points": 16.5,
+    "starters": [
+     {
+      "item": "act:yoga",
+      "name": "Yoga",
+      "bonus": false,
+      "points": 0
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000014",
+      "name": "Barbell Bench Press",
+      "bonus": false,
+      "points": 0
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000026",
+      "name": "Overhead Press",
+      "bonus": false,
+      "points": 0
+     }
+    ],
+    "week_off": false,
+    "member_id": "00000000-0000-4000-8000-000000000008"
+   },
+   {
+    "left": false,
+    "goals": [
+     {
+      "met": true,
+      "kind": "workouts",
+      "level": "steady",
+      "usual": 1,
+      "actual": 1,
+      "points": 20,
+      "target": 1,
+      "percent": 100,
+      "max_points": 20
+     },
+     {
+      "met": true,
+      "kind": "sets",
+      "level": "steady",
+      "usual": 12,
+      "actual": 16,
+      "points": 20,
+      "target": 12,
+      "percent": 100,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "cardio",
+      "level": "steady",
+      "usual": 40,
+      "actual": 0,
+      "points": 0,
+      "target": 40,
+      "percent": 0,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "distance",
+      "level": "steady",
+      "usual": 5000,
+      "actual": 0,
+      "points": 0,
+      "target": 5000,
+      "percent": 0,
+      "max_points": 20
+     }
+    ],
+    "points": 40,
+    "starters": [
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000013",
+      "name": "Plank",
+      "bonus": false,
+      "actual": 0,
+      "points": 0
+     },
+     {
+      "item": "act:swim",
+      "name": "Swim",
+      "bonus": false,
+      "actual": 0,
+      "points": 0
+     },
+     {
+      "item": "act:golf",
+      "name": "Golf",
+      "bonus": false,
+      "actual": 0,
+      "points": 0
+     }
+    ],
+    "week_off": false,
+    "member_id": "00000000-0000-4000-8000-000000000004"
+   },
+   {
+    "left": false,
+    "goals": [
+     {
+      "met": false,
+      "kind": "workouts",
+      "level": "steady",
+      "points": 7.5,
+      "percent": 50,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "sets",
+      "level": "steady",
+      "points": 7.5,
+      "percent": 50,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "cardio",
+      "level": "steady",
+      "points": 0,
+      "percent": 0,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "distance",
+      "level": "steady",
+      "points": 0,
+      "percent": 0,
+      "max_points": 20
+     }
+    ],
+    "points": 15,
+    "starters": [
+     {
+      "item": "act:cycle",
+      "name": "Cycle",
+      "bonus": false,
+      "points": 0
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000023",
+      "name": "Barbell Back Squat",
+      "bonus": false,
+      "points": 0
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000027",
+      "name": "Leg Press",
+      "bonus": false,
+      "points": 0
+     }
+    ],
+    "week_off": false,
+    "member_id": "00000000-0000-4000-8000-000000000010"
+   },
+   {
+    "left": false,
+    "goals": [],
+    "points": 0,
+    "starters": [],
+    "week_off": true,
+    "member_id": "00000000-0000-4000-8000-000000000006"
+   }
+  ],
+  "final_at": "2027-01-19T12:00:00+00:00",
+  "league_id": "00000000-0000-4000-8000-000000000001",
+  "server_now": "2027-01-14T09:00:00+00:00"
+ },
+ "week1Lineup": {
+  "end": "2027-01-17",
+  "week": 1,
+  "goals": [
+   {
+    "kind": "workouts",
+    "level": "steady",
+    "usual": 1,
+    "target": 1
+   },
+   {
+    "kind": "sets",
+    "level": "steady",
+    "usual": 12,
+    "target": 12
+   },
+   {
+    "kind": "cardio",
+    "level": "steady",
+    "usual": 40,
+    "target": 40
+   },
+   {
+    "kind": "distance",
+    "level": "steady",
+    "usual": 5000,
+    "target": 5000
+   }
+  ],
+  "start": "2027-01-11",
+  "locked": true,
+  "roster": [
+   {
+    "item": "act:swim",
+    "name": "Swim"
+   },
+   {
+    "item": "ex:00000000-0000-4000-8000-000000000013",
+    "name": "Plank"
+   },
+   {
+    "item": "act:golf",
+    "name": "Golf"
+   }
+  ],
+  "source": "auto",
+  "options": [],
+  "locks_at": "2027-01-12T00:00:00+00:00",
+  "starters": [
+   "ex:00000000-0000-4000-8000-000000000013",
+   "act:swim",
+   "act:golf"
+  ],
+  "week_off": false,
+  "league_id": "00000000-0000-4000-8000-000000000001",
+  "server_now": "2027-01-14T09:00:00+00:00"
+ },
+ "week2Lineup": {
+  "end": "2027-01-24",
+  "week": 2,
+  "goals": [
+   {
+    "kind": "workouts",
+    "level": "steady",
+    "usual": 1,
+    "target": 1
+   },
+   {
+    "kind": "sets",
+    "level": "steady",
+    "usual": 12,
+    "target": 12
+   },
+   {
+    "kind": "cardio",
+    "level": "steady",
+    "usual": 40,
+    "target": 40
+   },
+   {
+    "kind": "distance",
+    "level": "steady",
+    "usual": 5000,
+    "target": 5000
+   }
+  ],
+  "start": "2027-01-18",
+  "locked": false,
+  "roster": [
+   {
+    "item": "act:swim",
+    "name": "Swim"
+   },
+   {
+    "item": "ex:00000000-0000-4000-8000-000000000013",
+    "name": "Plank"
+   },
+   {
+    "item": "act:golf",
+    "name": "Golf"
+   }
+  ],
+  "source": "carried",
+  "options": [
+   {
+    "max": 2,
+    "min": 1,
+    "kind": "workouts",
+    "push": null,
+    "usual": 1,
+    "steady": 1,
+    "stretch": 2,
+    "available": true
+   },
+   {
+    "max": 18,
+    "min": 11,
+    "kind": "sets",
+    "push": 14,
+    "usual": 12,
+    "steady": 12,
+    "stretch": 15,
+    "available": true
+   },
+   {
+    "max": 60,
+    "min": 40,
+    "kind": "cardio",
+    "push": 45,
+    "usual": 40,
+    "steady": 40,
+    "stretch": 50,
+    "available": true
+   },
+   {
+    "max": 6500,
+    "min": 4500,
+    "kind": "distance",
+    "push": 5500,
+    "usual": 5000,
+    "steady": 5000,
+    "stretch": 6300,
+    "available": true
+   },
+   {
+    "max": 52000,
+    "min": 32000,
+    "kind": "steps",
+    "push": 39000,
+    "usual": 35000,
+    "steady": 35000,
+    "stretch": 44000,
+    "available": true
+   },
+   {
+    "max": 4,
+    "min": 3,
+    "kind": "muscles",
+    "push": null,
+    "usual": 3,
+    "steady": 3,
+    "stretch": 4,
+    "available": true
+   },
+   {
+    "max": 2,
+    "min": 1,
+    "kind": "rest",
+    "push": null,
+    "usual": 1,
+    "steady": 1,
+    "stretch": null,
+    "available": true
+   }
+  ],
+  "locks_at": "2027-01-19T00:00:00+00:00",
+  "starters": [
+   "ex:00000000-0000-4000-8000-000000000013",
+   "act:swim",
+   "act:golf"
+  ],
+  "week_off": false,
+  "league_id": "00000000-0000-4000-8000-000000000001",
+  "server_now": "2027-01-14T09:00:00+00:00"
+ },
+ "week1Mine": {
+  "invites": [],
+  "leagues": [
+   {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "name": "Iron Friends",
+    "ties": 0,
+    "week": 1,
+    "wins": 0,
+    "losses": 0,
+    "status": "active",
+    "matchup": {
+     "kind": "regular",
+     "opponent": "Team 4",
+     "my_points": 40,
+     "opponent_points": 15
+    },
+    "members": 5,
+    "my_rank": null,
+    "my_team": "Rack City",
+    "my_turn": false,
+    "champion": null,
+    "start_date": "2027-01-11",
+    "finished_at": null,
+    "total_weeks": 6,
+    "needs_lineup": false,
+    "season_weeks": 4,
+    "pick_deadline": null,
+    "is_commissioner": true
+   }
+  ],
+  "server_now": "2027-01-14T09:00:00+00:00"
+ },
+ "week2": {
+  "id": "00000000-0000-4000-8000-000000000001",
+  "name": "Iron Friends",
+  "cheers": [
+   {
+    "id": "00000000-0000-4000-8000-000000000029",
+    "to": "00000000-0000-4000-8000-000000000004",
+    "from": "00000000-0000-4000-8000-000000000008",
+    "week": 1,
+    "phrase": "bring_it",
+    "created_at": "2027-01-14T09:00:00+00:00"
+   }
+  ],
+  "status": "active",
+  "invites": [],
+  "members": [
+   {
+    "is_me": false,
+    "roster": [
+     {
+      "item": "act:run",
+      "name": "Run"
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000024",
+      "name": "Conventional Deadlift"
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000025",
+      "name": "Lat Pulldown"
+     }
+    ],
+    "status": "active",
+    "user_id": null,
+    "username": null,
+    "week_off": null,
+    "member_id": "00000000-0000-4000-8000-000000000012",
+    "team_name": "Hidden team",
+    "final_rank": null,
+    "is_commissioner": false
+   },
+   {
+    "is_me": false,
+    "roster": [
+     {
+      "item": "act:yoga",
+      "name": "Yoga"
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000014",
+      "name": "Barbell Bench Press"
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000026",
+      "name": "Overhead Press"
+     }
+    ],
+    "status": "active",
+    "user_id": "00000000-0000-4000-8000-000000000007",
+    "username": "cat_80",
+    "week_off": null,
+    "member_id": "00000000-0000-4000-8000-000000000008",
+    "team_name": "Team 3",
+    "final_rank": null,
+    "is_commissioner": false
+   },
+   {
+    "is_me": true,
+    "roster": [
+     {
+      "item": "act:swim",
+      "name": "Swim"
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000013",
+      "name": "Plank"
+     },
+     {
+      "item": "act:golf",
+      "name": "Golf"
+     }
+    ],
+    "status": "active",
+    "user_id": "00000000-0000-4000-8000-000000000003",
+    "username": "ann_78",
+    "week_off": null,
+    "member_id": "00000000-0000-4000-8000-000000000004",
+    "team_name": "Rack City",
+    "final_rank": null,
+    "is_commissioner": true
+   },
+   {
+    "is_me": false,
+    "roster": [],
+    "status": "left",
+    "user_id": null,
+    "username": null,
+    "week_off": null,
+    "member_id": "00000000-0000-4000-8000-000000000010",
+    "team_name": "Former member",
+    "final_rank": null,
+    "is_commissioner": false
+   },
+   {
+    "is_me": false,
+    "roster": [
+     {
+      "item": "act:hike",
+      "name": "Hike"
+     },
+     {
+      "item": "act:row",
+      "name": "Row"
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000028",
+      "name": "Bent-Over Barbell Row"
+     }
+    ],
+    "status": "active",
+    "user_id": "00000000-0000-4000-8000-000000000005",
+    "username": "bob_79",
+    "week_off": 1,
+    "member_id": "00000000-0000-4000-8000-000000000006",
+    "team_name": "Team 2",
+    "final_rank": null,
+    "is_commissioner": false
+   }
+  ],
+  "schedule": [
+   {
+    "away": null,
+    "home": "00000000-0000-4000-8000-000000000012",
+    "kind": "regular",
+    "slot": 1,
+    "week": 1,
+    "final": true,
+    "away_points": 28.3,
+    "away_result": null,
+    "home_points": 13.5,
+    "home_result": "loss"
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000006",
+    "home": "00000000-0000-4000-8000-000000000008",
+    "kind": "regular",
+    "slot": 2,
+    "week": 1,
+    "final": true,
+    "away_points": null,
+    "away_result": null,
+    "home_points": 16.5,
+    "home_result": "loss"
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000010",
+    "home": "00000000-0000-4000-8000-000000000004",
+    "kind": "regular",
+    "slot": 3,
+    "week": 1,
+    "final": true,
+    "away_points": null,
+    "away_result": null,
+    "home_points": 40,
+    "home_result": "win"
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000008",
+    "home": "00000000-0000-4000-8000-000000000012",
+    "kind": "regular",
+    "slot": 1,
+    "week": 2,
+    "final": false,
+    "away_points": null,
+    "away_result": null,
+    "home_points": null,
+    "home_result": null
+   },
+   {
+    "away": null,
+    "home": "00000000-0000-4000-8000-000000000004",
+    "kind": "regular",
+    "slot": 2,
+    "week": 2,
+    "final": false,
+    "away_points": null,
+    "away_result": null,
+    "home_points": null,
+    "home_result": null
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000006",
+    "home": "00000000-0000-4000-8000-000000000010",
+    "kind": "regular",
+    "slot": 3,
+    "week": 2,
+    "final": false,
+    "away_points": null,
+    "away_result": null,
+    "home_points": null,
+    "home_result": null
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000004",
+    "home": "00000000-0000-4000-8000-000000000012",
+    "kind": "regular",
+    "slot": 1,
+    "week": 3,
+    "final": false,
+    "away_points": null,
+    "away_result": null,
+    "home_points": null,
+    "home_result": null
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000008",
+    "home": "00000000-0000-4000-8000-000000000010",
+    "kind": "regular",
+    "slot": 2,
+    "week": 3,
+    "final": false,
+    "away_points": null,
+    "away_result": null,
+    "home_points": null,
+    "home_result": null
+   },
+   {
+    "away": null,
+    "home": "00000000-0000-4000-8000-000000000006",
+    "kind": "regular",
+    "slot": 3,
+    "week": 3,
+    "final": false,
+    "away_points": null,
+    "away_result": null,
+    "home_points": null,
+    "home_result": null
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000010",
+    "home": "00000000-0000-4000-8000-000000000012",
+    "kind": "regular",
+    "slot": 1,
+    "week": 4,
+    "final": false,
+    "away_points": null,
+    "away_result": null,
+    "home_points": null,
+    "home_result": null
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000004",
+    "home": "00000000-0000-4000-8000-000000000006",
+    "kind": "regular",
+    "slot": 2,
+    "week": 4,
+    "final": false,
+    "away_points": null,
+    "away_result": null,
+    "home_points": null,
+    "home_result": null
+   },
+   {
+    "away": null,
+    "home": "00000000-0000-4000-8000-000000000008",
+    "kind": "regular",
+    "slot": 3,
+    "week": 4,
+    "final": false,
+    "away_points": null,
+    "away_result": null,
+    "home_points": null,
+    "home_result": null
+   }
+  ],
+  "week_off": {
+   "week": null,
+   "can_take": true,
+   "can_undo": false
+  },
+  "join_code": null,
+  "standings": [
+   {
+    "rank": 1,
+    "ties": 0,
+    "wins": 1,
+    "losses": 0,
+    "points": 40,
+    "member_id": "00000000-0000-4000-8000-000000000004"
+   },
+   {
+    "rank": 2,
+    "ties": 0,
+    "wins": 0,
+    "losses": 1,
+    "points": 16.5,
+    "member_id": "00000000-0000-4000-8000-000000000008"
+   },
+   {
+    "rank": 3,
+    "ties": 0,
+    "wins": 0,
+    "losses": 1,
+    "points": 13.5,
+    "member_id": "00000000-0000-4000-8000-000000000012"
+   },
+   {
+    "rank": 4,
+    "ties": 0,
+    "wins": 0,
+    "losses": 0,
+    "points": 0,
+    "member_id": "00000000-0000-4000-8000-000000000006"
+   },
+   {
+    "rank": 5,
+    "ties": 0,
+    "wins": 0,
+    "losses": 0,
+    "points": 0,
+    "member_id": "00000000-0000-4000-8000-000000000010"
+   }
+  ],
+  "created_at": "2027-01-06T15:00:00+00:00",
+  "server_now": "2027-01-19T12:00:00+00:00",
+  "start_date": "2027-01-11",
+  "cheers_left": 3,
+  "finished_at": null,
+  "total_weeks": 6,
+  "current_week": 2,
+  "draft_rounds": 3,
+  "my_member_id": "00000000-0000-4000-8000-000000000004",
+  "pick_seconds": 28800,
+  "season_weeks": 4,
+  "playoff_weeks": 2,
+  "swap_available": true,
+  "is_commissioner": true
+ },
+ "week1Final": {
+  "end": "2027-01-17",
+  "week": 1,
+  "final": true,
+  "start": "2027-01-11",
+  "teams": [
+   {
+    "left": false,
+    "goals": [
+     {
+      "met": false,
+      "kind": "workouts",
+      "level": "steady",
+      "points": 7.5,
+      "percent": 50,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "sets",
+      "level": "steady",
+      "points": 6,
+      "percent": 40,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "cardio",
+      "level": "steady",
+      "points": 0,
+      "percent": 0,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "distance",
+      "level": "steady",
+      "points": 0,
+      "percent": 0,
+      "max_points": 20
+     }
+    ],
+    "points": 13.5,
+    "starters": [
+     {
+      "item": "act:run",
+      "name": "Run",
+      "bonus": false,
+      "points": 0
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000024",
+      "name": "Conventional Deadlift",
+      "bonus": false,
+      "points": 0
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000025",
+      "name": "Lat Pulldown",
+      "bonus": false,
+      "points": 0
+     }
+    ],
+    "week_off": false,
+    "member_id": "00000000-0000-4000-8000-000000000012"
+   },
+   {
+    "left": false,
+    "goals": [
+     {
+      "met": false,
+      "kind": "workouts",
+      "level": "steady",
+      "points": 7.5,
+      "percent": 50,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "sets",
+      "level": "steady",
+      "points": 9,
+      "percent": 60,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "cardio",
+      "level": "steady",
+      "points": 0,
+      "percent": 0,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "distance",
+      "level": "steady",
+      "points": 0,
+      "percent": 0,
+      "max_points": 20
+     }
+    ],
+    "points": 16.5,
+    "starters": [
+     {
+      "item": "act:yoga",
+      "name": "Yoga",
+      "bonus": false,
+      "points": 0
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000014",
+      "name": "Barbell Bench Press",
+      "bonus": false,
+      "points": 0
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000026",
+      "name": "Overhead Press",
+      "bonus": false,
+      "points": 0
+     }
+    ],
+    "week_off": false,
+    "member_id": "00000000-0000-4000-8000-000000000008"
+   },
+   {
+    "left": false,
+    "goals": [
+     {
+      "met": true,
+      "kind": "workouts",
+      "level": "steady",
+      "usual": 1,
+      "actual": 1,
+      "points": 20,
+      "target": 1,
+      "percent": 100,
+      "max_points": 20
+     },
+     {
+      "met": true,
+      "kind": "sets",
+      "level": "steady",
+      "usual": 12,
+      "actual": 16,
+      "points": 20,
+      "target": 12,
+      "percent": 100,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "cardio",
+      "level": "steady",
+      "usual": 40,
+      "actual": 0,
+      "points": 0,
+      "target": 40,
+      "percent": 0,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "distance",
+      "level": "steady",
+      "usual": 5000,
+      "actual": 0,
+      "points": 0,
+      "target": 5000,
+      "percent": 0,
+      "max_points": 20
+     }
+    ],
+    "points": 40,
+    "starters": [
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000013",
+      "name": "Plank",
+      "bonus": false,
+      "actual": 0,
+      "points": 0
+     },
+     {
+      "item": "act:swim",
+      "name": "Swim",
+      "bonus": false,
+      "actual": 0,
+      "points": 0
+     },
+     {
+      "item": "act:golf",
+      "name": "Golf",
+      "bonus": false,
+      "actual": 0,
+      "points": 0
+     }
+    ],
+    "week_off": false,
+    "member_id": "00000000-0000-4000-8000-000000000004"
+   },
+   {
+    "left": true,
+    "goals": [],
+    "points": 0,
+    "starters": [],
+    "week_off": false,
+    "member_id": "00000000-0000-4000-8000-000000000010"
+   },
+   {
+    "left": false,
+    "goals": [],
+    "points": 0,
+    "starters": [],
+    "week_off": true,
+    "member_id": "00000000-0000-4000-8000-000000000006"
+   }
+  ],
+  "final_at": "2027-01-19T12:00:00+00:00",
+  "league_id": "00000000-0000-4000-8000-000000000001",
+  "server_now": "2027-01-19T12:00:00+00:00"
+ },
+ "playoffs": {
+  "id": "00000000-0000-4000-8000-000000000001",
+  "name": "Iron Friends",
+  "cheers": [],
+  "status": "active",
+  "invites": [],
+  "members": [
+   {
+    "is_me": false,
+    "roster": [
+     {
+      "item": "act:run",
+      "name": "Run"
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000024",
+      "name": "Conventional Deadlift"
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000025",
+      "name": "Lat Pulldown"
+     }
+    ],
+    "status": "active",
+    "user_id": null,
+    "username": null,
+    "week_off": null,
+    "member_id": "00000000-0000-4000-8000-000000000012",
+    "team_name": "Hidden team",
+    "final_rank": null,
+    "is_commissioner": false
+   },
+   {
+    "is_me": false,
+    "roster": [
+     {
+      "item": "act:yoga",
+      "name": "Yoga"
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000014",
+      "name": "Barbell Bench Press"
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000026",
+      "name": "Overhead Press"
+     }
+    ],
+    "status": "active",
+    "user_id": "00000000-0000-4000-8000-000000000007",
+    "username": "cat_80",
+    "week_off": null,
+    "member_id": "00000000-0000-4000-8000-000000000008",
+    "team_name": "Team 3",
+    "final_rank": null,
+    "is_commissioner": false
+   },
+   {
+    "is_me": true,
+    "roster": [
+     {
+      "item": "act:swim",
+      "name": "Swim"
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000013",
+      "name": "Plank"
+     },
+     {
+      "item": "act:golf",
+      "name": "Golf"
+     }
+    ],
+    "status": "active",
+    "user_id": "00000000-0000-4000-8000-000000000003",
+    "username": "ann_78",
+    "week_off": null,
+    "member_id": "00000000-0000-4000-8000-000000000004",
+    "team_name": "Rack City",
+    "final_rank": null,
+    "is_commissioner": true
+   },
+   {
+    "is_me": false,
+    "roster": [],
+    "status": "left",
+    "user_id": null,
+    "username": null,
+    "week_off": null,
+    "member_id": "00000000-0000-4000-8000-000000000010",
+    "team_name": "Former member",
+    "final_rank": null,
+    "is_commissioner": false
+   },
+   {
+    "is_me": false,
+    "roster": [
+     {
+      "item": "act:hike",
+      "name": "Hike"
+     },
+     {
+      "item": "act:row",
+      "name": "Row"
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000028",
+      "name": "Bent-Over Barbell Row"
+     }
+    ],
+    "status": "active",
+    "user_id": "00000000-0000-4000-8000-000000000005",
+    "username": "bob_79",
+    "week_off": 1,
+    "member_id": "00000000-0000-4000-8000-000000000006",
+    "team_name": "Team 2",
+    "final_rank": null,
+    "is_commissioner": false
+   }
+  ],
+  "schedule": [
+   {
+    "away": null,
+    "home": "00000000-0000-4000-8000-000000000012",
+    "kind": "regular",
+    "slot": 1,
+    "week": 1,
+    "final": true,
+    "away_points": 28.3,
+    "away_result": null,
+    "home_points": 13.5,
+    "home_result": "loss"
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000006",
+    "home": "00000000-0000-4000-8000-000000000008",
+    "kind": "regular",
+    "slot": 2,
+    "week": 1,
+    "final": true,
+    "away_points": null,
+    "away_result": null,
+    "home_points": 16.5,
+    "home_result": "loss"
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000010",
+    "home": "00000000-0000-4000-8000-000000000004",
+    "kind": "regular",
+    "slot": 3,
+    "week": 1,
+    "final": true,
+    "away_points": null,
+    "away_result": null,
+    "home_points": 40,
+    "home_result": "win"
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000008",
+    "home": "00000000-0000-4000-8000-000000000012",
+    "kind": "regular",
+    "slot": 1,
+    "week": 2,
+    "final": true,
+    "away_points": 0,
+    "away_result": "tie",
+    "home_points": 0,
+    "home_result": "tie"
+   },
+   {
+    "away": null,
+    "home": "00000000-0000-4000-8000-000000000004",
+    "kind": "regular",
+    "slot": 2,
+    "week": 2,
+    "final": true,
+    "away_points": 0,
+    "away_result": null,
+    "home_points": 0,
+    "home_result": "tie"
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000006",
+    "home": "00000000-0000-4000-8000-000000000010",
+    "kind": "regular",
+    "slot": 3,
+    "week": 2,
+    "final": true,
+    "away_points": 0,
+    "away_result": "tie",
+    "home_points": null,
+    "home_result": null
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000004",
+    "home": "00000000-0000-4000-8000-000000000012",
+    "kind": "regular",
+    "slot": 1,
+    "week": 3,
+    "final": true,
+    "away_points": 0,
+    "away_result": "tie",
+    "home_points": 0,
+    "home_result": "tie"
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000008",
+    "home": "00000000-0000-4000-8000-000000000010",
+    "kind": "regular",
+    "slot": 2,
+    "week": 3,
+    "final": true,
+    "away_points": 0,
+    "away_result": "tie",
+    "home_points": null,
+    "home_result": null
+   },
+   {
+    "away": null,
+    "home": "00000000-0000-4000-8000-000000000006",
+    "kind": "regular",
+    "slot": 3,
+    "week": 3,
+    "final": true,
+    "away_points": 0,
+    "away_result": null,
+    "home_points": 0,
+    "home_result": "tie"
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000010",
+    "home": "00000000-0000-4000-8000-000000000012",
+    "kind": "regular",
+    "slot": 1,
+    "week": 4,
+    "final": true,
+    "away_points": null,
+    "away_result": null,
+    "home_points": 0,
+    "home_result": "tie"
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000004",
+    "home": "00000000-0000-4000-8000-000000000006",
+    "kind": "regular",
+    "slot": 2,
+    "week": 4,
+    "final": true,
+    "away_points": 0,
+    "away_result": "tie",
+    "home_points": 0,
+    "home_result": "tie"
+   },
+   {
+    "away": null,
+    "home": "00000000-0000-4000-8000-000000000008",
+    "kind": "regular",
+    "slot": 3,
+    "week": 4,
+    "final": true,
+    "away_points": 0,
+    "away_result": null,
+    "home_points": 0,
+    "home_result": "tie"
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000012",
+    "home": "00000000-0000-4000-8000-000000000004",
+    "kind": "semi",
+    "slot": 1,
+    "week": 5,
+    "final": false,
+    "away_points": null,
+    "away_result": null,
+    "home_points": null,
+    "home_result": null
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000008",
+    "home": "00000000-0000-4000-8000-000000000006",
+    "kind": "semi",
+    "slot": 2,
+    "week": 5,
+    "final": false,
+    "away_points": null,
+    "away_result": null,
+    "home_points": null,
+    "home_result": null
+   }
+  ],
+  "week_off": {
+   "week": null,
+   "can_take": false,
+   "can_undo": false
+  },
+  "join_code": null,
+  "standings": [
+   {
+    "rank": 1,
+    "ties": 3,
+    "wins": 1,
+    "losses": 0,
+    "points": 40,
+    "member_id": "00000000-0000-4000-8000-000000000004"
+   },
+   {
+    "rank": 2,
+    "ties": 3,
+    "wins": 0,
+    "losses": 0,
+    "points": 0,
+    "member_id": "00000000-0000-4000-8000-000000000006"
+   },
+   {
+    "rank": 3,
+    "ties": 3,
+    "wins": 0,
+    "losses": 1,
+    "points": 16.5,
+    "member_id": "00000000-0000-4000-8000-000000000008"
+   },
+   {
+    "rank": 4,
+    "ties": 3,
+    "wins": 0,
+    "losses": 1,
+    "points": 13.5,
+    "member_id": "00000000-0000-4000-8000-000000000012"
+   },
+   {
+    "rank": 5,
+    "ties": 0,
+    "wins": 0,
+    "losses": 0,
+    "points": 0,
+    "member_id": "00000000-0000-4000-8000-000000000010"
+   }
+  ],
+  "created_at": "2027-01-06T15:00:00+00:00",
+  "server_now": "2027-02-09T12:00:00+00:00",
+  "start_date": "2027-01-11",
+  "cheers_left": 3,
+  "finished_at": null,
+  "total_weeks": 6,
+  "current_week": 5,
+  "draft_rounds": 3,
+  "my_member_id": "00000000-0000-4000-8000-000000000004",
+  "pick_seconds": 28800,
+  "season_weeks": 4,
+  "playoff_weeks": 2,
+  "swap_available": true,
+  "is_commissioner": true
+ },
+ "playoffsLive": {
+  "end": "2027-02-14",
+  "week": 5,
+  "final": false,
+  "start": "2027-02-08",
+  "teams": [
+   {
+    "left": false,
+    "goals": [
+     {
+      "met": false,
+      "kind": "workouts",
+      "level": "steady",
+      "points": 0,
+      "percent": 0,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "sets",
+      "level": "push",
+      "points": 0,
+      "percent": 0,
+      "max_points": 23
+     },
+     {
+      "met": false,
+      "kind": "cardio",
+      "level": "steady",
+      "points": 0,
+      "percent": 0,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "distance",
+      "level": "steady",
+      "points": 0,
+      "percent": 0,
+      "max_points": 20
+     }
+    ],
+    "points": 0,
+    "starters": [
+     {
+      "item": "act:run",
+      "name": "Run",
+      "bonus": false,
+      "points": 0
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000024",
+      "name": "Conventional Deadlift",
+      "bonus": false,
+      "points": 0
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000025",
+      "name": "Lat Pulldown",
+      "bonus": false,
+      "points": 0
+     }
+    ],
+    "week_off": false,
+    "member_id": "00000000-0000-4000-8000-000000000012"
+   },
+   {
+    "left": false,
+    "goals": [
+     {
+      "met": false,
+      "kind": "workouts",
+      "level": "steady",
+      "points": 0,
+      "percent": 0,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "sets",
+      "level": "push",
+      "points": 0,
+      "percent": 0,
+      "max_points": 23
+     },
+     {
+      "met": false,
+      "kind": "cardio",
+      "level": "steady",
+      "points": 0,
+      "percent": 0,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "distance",
+      "level": "steady",
+      "points": 0,
+      "percent": 0,
+      "max_points": 20
+     }
+    ],
+    "points": 0,
+    "starters": [
+     {
+      "item": "act:yoga",
+      "name": "Yoga",
+      "bonus": false,
+      "points": 0
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000014",
+      "name": "Barbell Bench Press",
+      "bonus": false,
+      "points": 0
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000026",
+      "name": "Overhead Press",
+      "bonus": false,
+      "points": 0
+     }
+    ],
+    "week_off": false,
+    "member_id": "00000000-0000-4000-8000-000000000008"
+   },
+   {
+    "left": false,
+    "goals": [
+     {
+      "met": false,
+      "kind": "workouts",
+      "level": "steady",
+      "usual": 1,
+      "actual": 0,
+      "points": 0,
+      "target": 1,
+      "percent": 0,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "sets",
+      "level": "steady",
+      "usual": 12,
+      "actual": 0,
+      "points": 0,
+      "target": 12,
+      "percent": 0,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "cardio",
+      "level": "steady",
+      "usual": 40,
+      "actual": 0,
+      "points": 0,
+      "target": 40,
+      "percent": 0,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "distance",
+      "level": "push",
+      "usual": 4500,
+      "actual": 0,
+      "points": 0,
+      "target": 5000,
+      "percent": 0,
+      "max_points": 23
+     }
+    ],
+    "points": 0,
+    "starters": [
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000013",
+      "name": "Plank",
+      "bonus": false,
+      "actual": 0,
+      "points": 0
+     },
+     {
+      "item": "act:swim",
+      "name": "Swim",
+      "bonus": false,
+      "actual": 0,
+      "points": 0
+     },
+     {
+      "item": "act:golf",
+      "name": "Golf",
+      "bonus": false,
+      "actual": 0,
+      "points": 0
+     }
+    ],
+    "week_off": false,
+    "member_id": "00000000-0000-4000-8000-000000000004"
+   },
+   {
+    "left": true,
+    "goals": [],
+    "points": 0,
+    "starters": [],
+    "week_off": false,
+    "member_id": "00000000-0000-4000-8000-000000000010"
+   },
+   {
+    "left": false,
+    "goals": [
+     {
+      "met": false,
+      "kind": "workouts",
+      "level": "steady",
+      "points": 0,
+      "percent": 0,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "sets",
+      "level": "push",
+      "points": 0,
+      "percent": 0,
+      "max_points": 23
+     },
+     {
+      "met": false,
+      "kind": "cardio",
+      "level": "steady",
+      "points": 0,
+      "percent": 0,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "distance",
+      "level": "steady",
+      "points": 0,
+      "percent": 0,
+      "max_points": 20
+     }
+    ],
+    "points": 0,
+    "starters": [
+     {
+      "item": "act:hike",
+      "name": "Hike",
+      "bonus": false,
+      "points": 0
+     },
+     {
+      "item": "act:row",
+      "name": "Row",
+      "bonus": false,
+      "points": 0
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000028",
+      "name": "Bent-Over Barbell Row",
+      "bonus": false,
+      "points": 0
+     }
+    ],
+    "week_off": false,
+    "member_id": "00000000-0000-4000-8000-000000000006"
+   }
+  ],
+  "final_at": "2027-02-16T12:00:00+00:00",
+  "league_id": "00000000-0000-4000-8000-000000000001",
+  "server_now": "2027-02-09T12:00:00+00:00"
+ },
+ "playoffsMine": {
+  "invites": [],
+  "leagues": [
+   {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "name": "Iron Friends",
+    "ties": 3,
+    "week": 5,
+    "wins": 1,
+    "losses": 0,
+    "status": "active",
+    "matchup": {
+     "kind": "semi",
+     "opponent": "Hidden team",
+     "my_points": 0,
+     "opponent_points": 0
+    },
+    "members": 4,
+    "my_rank": 1,
+    "my_team": "Rack City",
+    "my_turn": false,
+    "champion": null,
+    "start_date": "2027-01-11",
+    "finished_at": null,
+    "total_weeks": 6,
+    "needs_lineup": false,
+    "season_weeks": 4,
+    "pick_deadline": null,
+    "is_commissioner": true
+   }
+  ],
+  "server_now": "2027-02-09T12:00:00+00:00"
+ },
+ "finished": {
+  "id": "00000000-0000-4000-8000-000000000001",
+  "name": "Iron Friends",
+  "cheers": [],
+  "status": "finished",
+  "invites": [],
+  "members": [
+   {
+    "is_me": false,
+    "roster": [
+     {
+      "item": "act:run",
+      "name": "Run"
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000024",
+      "name": "Conventional Deadlift"
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000025",
+      "name": "Lat Pulldown"
+     }
+    ],
+    "status": "active",
+    "user_id": null,
+    "username": null,
+    "week_off": null,
+    "member_id": "00000000-0000-4000-8000-000000000012",
+    "team_name": "Hidden team",
+    "final_rank": 4,
+    "is_commissioner": false
+   },
+   {
+    "is_me": false,
+    "roster": [
+     {
+      "item": "act:yoga",
+      "name": "Yoga"
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000014",
+      "name": "Barbell Bench Press"
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000026",
+      "name": "Overhead Press"
+     }
+    ],
+    "status": "active",
+    "user_id": "00000000-0000-4000-8000-000000000007",
+    "username": "cat_80",
+    "week_off": null,
+    "member_id": "00000000-0000-4000-8000-000000000008",
+    "team_name": "Team 3",
+    "final_rank": 3,
+    "is_commissioner": false
+   },
+   {
+    "is_me": true,
+    "roster": [
+     {
+      "item": "act:swim",
+      "name": "Swim"
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000013",
+      "name": "Plank"
+     },
+     {
+      "item": "act:golf",
+      "name": "Golf"
+     }
+    ],
+    "status": "active",
+    "user_id": "00000000-0000-4000-8000-000000000003",
+    "username": "ann_78",
+    "week_off": null,
+    "member_id": "00000000-0000-4000-8000-000000000004",
+    "team_name": "Rack City",
+    "final_rank": 1,
+    "is_commissioner": true
+   },
+   {
+    "is_me": false,
+    "roster": [],
+    "status": "left",
+    "user_id": null,
+    "username": null,
+    "week_off": null,
+    "member_id": "00000000-0000-4000-8000-000000000010",
+    "team_name": "Former member",
+    "final_rank": null,
+    "is_commissioner": false
+   },
+   {
+    "is_me": false,
+    "roster": [
+     {
+      "item": "act:hike",
+      "name": "Hike"
+     },
+     {
+      "item": "act:row",
+      "name": "Row"
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000028",
+      "name": "Bent-Over Barbell Row"
+     }
+    ],
+    "status": "active",
+    "user_id": "00000000-0000-4000-8000-000000000005",
+    "username": "bob_79",
+    "week_off": 1,
+    "member_id": "00000000-0000-4000-8000-000000000006",
+    "team_name": "Team 2",
+    "final_rank": 2,
+    "is_commissioner": false
+   }
+  ],
+  "schedule": [
+   {
+    "away": null,
+    "home": "00000000-0000-4000-8000-000000000012",
+    "kind": "regular",
+    "slot": 1,
+    "week": 1,
+    "final": true,
+    "away_points": 28.3,
+    "away_result": null,
+    "home_points": 13.5,
+    "home_result": "loss"
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000006",
+    "home": "00000000-0000-4000-8000-000000000008",
+    "kind": "regular",
+    "slot": 2,
+    "week": 1,
+    "final": true,
+    "away_points": null,
+    "away_result": null,
+    "home_points": 16.5,
+    "home_result": "loss"
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000010",
+    "home": "00000000-0000-4000-8000-000000000004",
+    "kind": "regular",
+    "slot": 3,
+    "week": 1,
+    "final": true,
+    "away_points": null,
+    "away_result": null,
+    "home_points": 40,
+    "home_result": "win"
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000008",
+    "home": "00000000-0000-4000-8000-000000000012",
+    "kind": "regular",
+    "slot": 1,
+    "week": 2,
+    "final": true,
+    "away_points": 0,
+    "away_result": "tie",
+    "home_points": 0,
+    "home_result": "tie"
+   },
+   {
+    "away": null,
+    "home": "00000000-0000-4000-8000-000000000004",
+    "kind": "regular",
+    "slot": 2,
+    "week": 2,
+    "final": true,
+    "away_points": 0,
+    "away_result": null,
+    "home_points": 0,
+    "home_result": "tie"
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000006",
+    "home": "00000000-0000-4000-8000-000000000010",
+    "kind": "regular",
+    "slot": 3,
+    "week": 2,
+    "final": true,
+    "away_points": 0,
+    "away_result": "tie",
+    "home_points": null,
+    "home_result": null
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000004",
+    "home": "00000000-0000-4000-8000-000000000012",
+    "kind": "regular",
+    "slot": 1,
+    "week": 3,
+    "final": true,
+    "away_points": 0,
+    "away_result": "tie",
+    "home_points": 0,
+    "home_result": "tie"
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000008",
+    "home": "00000000-0000-4000-8000-000000000010",
+    "kind": "regular",
+    "slot": 2,
+    "week": 3,
+    "final": true,
+    "away_points": 0,
+    "away_result": "tie",
+    "home_points": null,
+    "home_result": null
+   },
+   {
+    "away": null,
+    "home": "00000000-0000-4000-8000-000000000006",
+    "kind": "regular",
+    "slot": 3,
+    "week": 3,
+    "final": true,
+    "away_points": 0,
+    "away_result": null,
+    "home_points": 0,
+    "home_result": "tie"
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000010",
+    "home": "00000000-0000-4000-8000-000000000012",
+    "kind": "regular",
+    "slot": 1,
+    "week": 4,
+    "final": true,
+    "away_points": null,
+    "away_result": null,
+    "home_points": 0,
+    "home_result": "tie"
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000004",
+    "home": "00000000-0000-4000-8000-000000000006",
+    "kind": "regular",
+    "slot": 2,
+    "week": 4,
+    "final": true,
+    "away_points": 0,
+    "away_result": "tie",
+    "home_points": 0,
+    "home_result": "tie"
+   },
+   {
+    "away": null,
+    "home": "00000000-0000-4000-8000-000000000008",
+    "kind": "regular",
+    "slot": 3,
+    "week": 4,
+    "final": true,
+    "away_points": 0,
+    "away_result": null,
+    "home_points": 0,
+    "home_result": "tie"
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000012",
+    "home": "00000000-0000-4000-8000-000000000004",
+    "kind": "semi",
+    "slot": 1,
+    "week": 5,
+    "final": true,
+    "away_points": 0,
+    "away_result": "loss",
+    "home_points": 0,
+    "home_result": "win"
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000008",
+    "home": "00000000-0000-4000-8000-000000000006",
+    "kind": "semi",
+    "slot": 2,
+    "week": 5,
+    "final": true,
+    "away_points": 0,
+    "away_result": "loss",
+    "home_points": 0,
+    "home_result": "win"
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000006",
+    "home": "00000000-0000-4000-8000-000000000004",
+    "kind": "final",
+    "slot": 1,
+    "week": 6,
+    "final": true,
+    "away_points": 0,
+    "away_result": "loss",
+    "home_points": 0,
+    "home_result": "win"
+   },
+   {
+    "away": "00000000-0000-4000-8000-000000000012",
+    "home": "00000000-0000-4000-8000-000000000008",
+    "kind": "third",
+    "slot": 2,
+    "week": 6,
+    "final": true,
+    "away_points": 0,
+    "away_result": "loss",
+    "home_points": 0,
+    "home_result": "win"
+   }
+  ],
+  "week_off": {
+   "week": null,
+   "can_take": false,
+   "can_undo": false
+  },
+  "join_code": null,
+  "standings": [
+   {
+    "rank": 1,
+    "ties": 3,
+    "wins": 1,
+    "losses": 0,
+    "points": 40,
+    "member_id": "00000000-0000-4000-8000-000000000004"
+   },
+   {
+    "rank": 2,
+    "ties": 3,
+    "wins": 0,
+    "losses": 0,
+    "points": 0,
+    "member_id": "00000000-0000-4000-8000-000000000006"
+   },
+   {
+    "rank": 3,
+    "ties": 3,
+    "wins": 0,
+    "losses": 1,
+    "points": 16.5,
+    "member_id": "00000000-0000-4000-8000-000000000008"
+   },
+   {
+    "rank": 4,
+    "ties": 3,
+    "wins": 0,
+    "losses": 1,
+    "points": 13.5,
+    "member_id": "00000000-0000-4000-8000-000000000012"
+   },
+   {
+    "rank": 5,
+    "ties": 0,
+    "wins": 0,
+    "losses": 0,
+    "points": 0,
+    "member_id": "00000000-0000-4000-8000-000000000010"
+   }
+  ],
+  "created_at": "2027-01-06T15:00:00+00:00",
+  "server_now": "2027-02-23T12:00:00+00:00",
+  "start_date": "2027-01-11",
+  "cheers_left": 0,
+  "finished_at": "2027-02-23T12:00:00+00:00",
+  "total_weeks": 6,
+  "current_week": 6,
+  "draft_rounds": 3,
+  "my_member_id": "00000000-0000-4000-8000-000000000004",
+  "pick_seconds": 28800,
+  "season_weeks": 4,
+  "playoff_weeks": 2,
+  "swap_available": false,
+  "is_commissioner": true
+ },
+ "finishedWeek": {
+  "end": "2027-02-21",
+  "week": 6,
+  "final": true,
+  "start": "2027-02-15",
+  "teams": [
+   {
+    "left": false,
+    "goals": [
+     {
+      "met": false,
+      "kind": "workouts",
+      "level": "steady",
+      "points": 0,
+      "percent": 0,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "sets",
+      "level": "push",
+      "points": 0,
+      "percent": 0,
+      "max_points": 23
+     },
+     {
+      "met": false,
+      "kind": "cardio",
+      "level": "steady",
+      "points": 0,
+      "percent": 0,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "distance",
+      "level": "steady",
+      "points": 0,
+      "percent": 0,
+      "max_points": 20
+     }
+    ],
+    "points": 0,
+    "starters": [
+     {
+      "item": "act:run",
+      "name": "Run",
+      "bonus": false,
+      "points": 0
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000024",
+      "name": "Conventional Deadlift",
+      "bonus": false,
+      "points": 0
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000025",
+      "name": "Lat Pulldown",
+      "bonus": false,
+      "points": 0
+     }
+    ],
+    "week_off": false,
+    "member_id": "00000000-0000-4000-8000-000000000012"
+   },
+   {
+    "left": false,
+    "goals": [
+     {
+      "met": false,
+      "kind": "workouts",
+      "level": "steady",
+      "points": 0,
+      "percent": 0,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "sets",
+      "level": "push",
+      "points": 0,
+      "percent": 0,
+      "max_points": 23
+     },
+     {
+      "met": false,
+      "kind": "cardio",
+      "level": "steady",
+      "points": 0,
+      "percent": 0,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "distance",
+      "level": "steady",
+      "points": 0,
+      "percent": 0,
+      "max_points": 20
+     }
+    ],
+    "points": 0,
+    "starters": [
+     {
+      "item": "act:yoga",
+      "name": "Yoga",
+      "bonus": false,
+      "points": 0
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000014",
+      "name": "Barbell Bench Press",
+      "bonus": false,
+      "points": 0
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000026",
+      "name": "Overhead Press",
+      "bonus": false,
+      "points": 0
+     }
+    ],
+    "week_off": false,
+    "member_id": "00000000-0000-4000-8000-000000000008"
+   },
+   {
+    "left": false,
+    "goals": [
+     {
+      "met": false,
+      "kind": "workouts",
+      "level": "steady",
+      "usual": 1,
+      "actual": 0,
+      "points": 0,
+      "target": 1,
+      "percent": 0,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "sets",
+      "level": "steady",
+      "usual": 16,
+      "actual": 0,
+      "points": 0,
+      "target": 15,
+      "percent": 0,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "cardio",
+      "level": "steady",
+      "usual": 60,
+      "actual": 0,
+      "points": 0,
+      "target": 55,
+      "percent": 0,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "distance",
+      "level": "steady",
+      "usual": 5000,
+      "actual": 0,
+      "points": 0,
+      "target": 5000,
+      "percent": 0,
+      "max_points": 20
+     }
+    ],
+    "points": 0,
+    "starters": [
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000013",
+      "name": "Plank",
+      "bonus": false,
+      "actual": 0,
+      "points": 0
+     },
+     {
+      "item": "act:swim",
+      "name": "Swim",
+      "bonus": false,
+      "actual": 0,
+      "points": 0
+     },
+     {
+      "item": "act:golf",
+      "name": "Golf",
+      "bonus": false,
+      "actual": 0,
+      "points": 0
+     }
+    ],
+    "week_off": false,
+    "member_id": "00000000-0000-4000-8000-000000000004"
+   },
+   {
+    "left": true,
+    "goals": [],
+    "points": 0,
+    "starters": [],
+    "week_off": false,
+    "member_id": "00000000-0000-4000-8000-000000000010"
+   },
+   {
+    "left": false,
+    "goals": [
+     {
+      "met": false,
+      "kind": "workouts",
+      "level": "steady",
+      "points": 0,
+      "percent": 0,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "sets",
+      "level": "push",
+      "points": 0,
+      "percent": 0,
+      "max_points": 23
+     },
+     {
+      "met": false,
+      "kind": "cardio",
+      "level": "steady",
+      "points": 0,
+      "percent": 0,
+      "max_points": 20
+     },
+     {
+      "met": false,
+      "kind": "distance",
+      "level": "steady",
+      "points": 0,
+      "percent": 0,
+      "max_points": 20
+     }
+    ],
+    "points": 0,
+    "starters": [
+     {
+      "item": "act:hike",
+      "name": "Hike",
+      "bonus": false,
+      "points": 0
+     },
+     {
+      "item": "act:row",
+      "name": "Row",
+      "bonus": false,
+      "points": 0
+     },
+     {
+      "item": "ex:00000000-0000-4000-8000-000000000028",
+      "name": "Bent-Over Barbell Row",
+      "bonus": false,
+      "points": 0
+     }
+    ],
+    "week_off": false,
+    "member_id": "00000000-0000-4000-8000-000000000006"
+   }
+  ],
+  "final_at": "2027-02-23T12:00:00+00:00",
+  "league_id": "00000000-0000-4000-8000-000000000001",
+  "server_now": "2027-02-23T12:00:00+00:00"
+ },
+ "finishedMine": {
+  "invites": [],
+  "leagues": [
+   {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "name": "Iron Friends",
+    "ties": 3,
+    "week": 6,
+    "wins": 1,
+    "losses": 0,
+    "status": "finished",
+    "matchup": null,
+    "members": 4,
+    "my_rank": 1,
+    "my_team": "Rack City",
+    "my_turn": false,
+    "champion": "Rack City",
+    "start_date": "2027-01-11",
+    "finished_at": "2027-02-23T12:00:00+00:00",
+    "total_weeks": 6,
+    "needs_lineup": false,
+    "season_weeks": 4,
+    "pick_deadline": null,
+    "is_commissioner": true
+   }
+  ],
+  "server_now": "2027-02-23T12:00:00+00:00"
+ },
+ "goalSums": [
+  {
+   "target": 100,
+   "actual": 0,
+   "level": "steady",
+   "points": 0
+  },
+  {
+   "target": 3,
+   "actual": 0,
+   "level": "steady",
+   "points": 0
+  },
+  {
+   "target": 7,
+   "actual": 0,
+   "level": "steady",
+   "points": 0
+  },
+  {
+   "target": 35000,
+   "actual": 0,
+   "level": "steady",
+   "points": 0
+  },
+  {
+   "target": 5000,
+   "actual": 0,
+   "level": "steady",
+   "points": 0
+  },
+  {
+   "target": 100,
+   "actual": 0,
+   "level": "push",
+   "points": 0
+  },
+  {
+   "target": 3,
+   "actual": 0,
+   "level": "push",
+   "points": 0
+  },
+  {
+   "target": 7,
+   "actual": 0,
+   "level": "push",
+   "points": 0
+  },
+  {
+   "target": 35000,
+   "actual": 0,
+   "level": "push",
+   "points": 0
+  },
+  {
+   "target": 5000,
+   "actual": 0,
+   "level": "push",
+   "points": 0
+  },
+  {
+   "target": 100,
+   "actual": 0,
+   "level": "stretch",
+   "points": 0
+  },
+  {
+   "target": 3,
+   "actual": 0,
+   "level": "stretch",
+   "points": 0
+  },
+  {
+   "target": 7,
+   "actual": 0,
+   "level": "stretch",
+   "points": 0
+  },
+  {
+   "target": 35000,
+   "actual": 0,
+   "level": "stretch",
+   "points": 0
+  },
+  {
+   "target": 5000,
+   "actual": 0,
+   "level": "stretch",
+   "points": 0
+  },
+  {
+   "target": 100,
+   "actual": 9,
+   "level": "steady",
+   "points": 1.4
+  },
+  {
+   "target": 3,
+   "actual": 0,
+   "level": "steady",
+   "points": 0
+  },
+  {
+   "target": 7,
+   "actual": 0,
+   "level": "steady",
+   "points": 0
+  },
+  {
+   "target": 35000,
+   "actual": 3181,
+   "level": "steady",
+   "points": 1.4
+  },
+  {
+   "target": 5000,
+   "actual": 454,
+   "level": "steady",
+   "points": 1.4
+  },
+  {
+   "target": 100,
+   "actual": 9,
+   "level": "push",
+   "points": 1.4
+  },
+  {
+   "target": 3,
+   "actual": 0,
+   "level": "push",
+   "points": 0
+  },
+  {
+   "target": 7,
+   "actual": 0,
+   "level": "push",
+   "points": 0
+  },
+  {
+   "target": 35000,
+   "actual": 3181,
+   "level": "push",
+   "points": 1.4
+  },
+  {
+   "target": 5000,
+   "actual": 454,
+   "level": "push",
+   "points": 1.4
+  },
+  {
+   "target": 100,
+   "actual": 9,
+   "level": "stretch",
+   "points": 1.4
+  },
+  {
+   "target": 3,
+   "actual": 0,
+   "level": "stretch",
+   "points": 0
+  },
+  {
+   "target": 7,
+   "actual": 0,
+   "level": "stretch",
+   "points": 0
+  },
+  {
+   "target": 35000,
+   "actual": 3181,
+   "level": "stretch",
+   "points": 1.4
+  },
+  {
+   "target": 5000,
+   "actual": 454,
+   "level": "stretch",
+   "points": 1.4
+  },
+  {
+   "target": 100,
+   "actual": 18,
+   "level": "steady",
+   "points": 2.7
+  },
+  {
+   "target": 3,
+   "actual": 0,
+   "level": "steady",
+   "points": 0
+  },
+  {
+   "target": 7,
+   "actual": 1,
+   "level": "steady",
+   "points": 2.1
+  },
+  {
+   "target": 35000,
+   "actual": 6363,
+   "level": "steady",
+   "points": 2.7
+  },
+  {
+   "target": 5000,
+   "actual": 909,
+   "level": "steady",
+   "points": 2.7
+  },
+  {
+   "target": 100,
+   "actual": 18,
+   "level": "push",
+   "points": 2.7
+  },
+  {
+   "target": 3,
+   "actual": 0,
+   "level": "push",
+   "points": 0
+  },
+  {
+   "target": 7,
+   "actual": 1,
+   "level": "push",
+   "points": 2.1
+  },
+  {
+   "target": 35000,
+   "actual": 6363,
+   "level": "push",
+   "points": 2.7
+  },
+  {
+   "target": 5000,
+   "actual": 909,
+   "level": "push",
+   "points": 2.7
+  },
+  {
+   "target": 100,
+   "actual": 18,
+   "level": "stretch",
+   "points": 2.7
+  },
+  {
+   "target": 3,
+   "actual": 0,
+   "level": "stretch",
+   "points": 0
+  },
+  {
+   "target": 7,
+   "actual": 1,
+   "level": "stretch",
+   "points": 2.1
+  },
+  {
+   "target": 35000,
+   "actual": 6363,
+   "level": "stretch",
+   "points": 2.7
+  },
+  {
+   "target": 5000,
+   "actual": 909,
+   "level": "stretch",
+   "points": 2.7
+  },
+  {
+   "target": 100,
+   "actual": 27,
+   "level": "steady",
+   "points": 4.1
+  },
+  {
+   "target": 3,
+   "actual": 0,
+   "level": "steady",
+   "points": 0
+  },
+  {
+   "target": 7,
+   "actual": 1,
+   "level": "steady",
+   "points": 2.1
+  },
+  {
+   "target": 35000,
+   "actual": 9545,
+   "level": "steady",
+   "points": 4.1
+  },
+  {
+   "target": 5000,
+   "actual": 1363,
+   "level": "steady",
+   "points": 4.1
+  },
+  {
+   "target": 100,
+   "actual": 27,
+   "level": "push",
+   "points": 4.1
+  },
+  {
+   "target": 3,
+   "actual": 0,
+   "level": "push",
+   "points": 0
+  },
+  {
+   "target": 7,
+   "actual": 1,
+   "level": "push",
+   "points": 2.1
+  },
+  {
+   "target": 35000,
+   "actual": 9545,
+   "level": "push",
+   "points": 4.1
+  },
+  {
+   "target": 5000,
+   "actual": 1363,
+   "level": "push",
+   "points": 4.1
+  },
+  {
+   "target": 100,
+   "actual": 27,
+   "level": "stretch",
+   "points": 4.1
+  },
+  {
+   "target": 3,
+   "actual": 0,
+   "level": "stretch",
+   "points": 0
+  },
+  {
+   "target": 7,
+   "actual": 1,
+   "level": "stretch",
+   "points": 2.1
+  },
+  {
+   "target": 35000,
+   "actual": 9545,
+   "level": "stretch",
+   "points": 4.1
+  },
+  {
+   "target": 5000,
+   "actual": 1363,
+   "level": "stretch",
+   "points": 4.1
+  },
+  {
+   "target": 100,
+   "actual": 36,
+   "level": "steady",
+   "points": 5.4
+  },
+  {
+   "target": 3,
+   "actual": 1,
+   "level": "steady",
+   "points": 5
+  },
+  {
+   "target": 7,
+   "actual": 2,
+   "level": "steady",
+   "points": 4.3
+  },
+  {
+   "target": 35000,
+   "actual": 12727,
+   "level": "steady",
+   "points": 5.5
+  },
+  {
+   "target": 5000,
+   "actual": 1818,
+   "level": "steady",
+   "points": 5.5
+  },
+  {
+   "target": 100,
+   "actual": 36,
+   "level": "push",
+   "points": 5.4
+  },
+  {
+   "target": 3,
+   "actual": 1,
+   "level": "push",
+   "points": 5
+  },
+  {
+   "target": 7,
+   "actual": 2,
+   "level": "push",
+   "points": 4.3
+  },
+  {
+   "target": 35000,
+   "actual": 12727,
+   "level": "push",
+   "points": 5.5
+  },
+  {
+   "target": 5000,
+   "actual": 1818,
+   "level": "push",
+   "points": 5.5
+  },
+  {
+   "target": 100,
+   "actual": 36,
+   "level": "stretch",
+   "points": 5.4
+  },
+  {
+   "target": 3,
+   "actual": 1,
+   "level": "stretch",
+   "points": 5
+  },
+  {
+   "target": 7,
+   "actual": 2,
+   "level": "stretch",
+   "points": 4.3
+  },
+  {
+   "target": 35000,
+   "actual": 12727,
+   "level": "stretch",
+   "points": 5.5
+  },
+  {
+   "target": 5000,
+   "actual": 1818,
+   "level": "stretch",
+   "points": 5.5
+  },
+  {
+   "target": 100,
+   "actual": 45,
+   "level": "steady",
+   "points": 6.8
+  },
+  {
+   "target": 3,
+   "actual": 1,
+   "level": "steady",
+   "points": 5
+  },
+  {
+   "target": 7,
+   "actual": 3,
+   "level": "steady",
+   "points": 6.4
+  },
+  {
+   "target": 35000,
+   "actual": 15909,
+   "level": "steady",
+   "points": 6.8
+  },
+  {
+   "target": 5000,
+   "actual": 2272,
+   "level": "steady",
+   "points": 6.8
+  },
+  {
+   "target": 100,
+   "actual": 45,
+   "level": "push",
+   "points": 6.8
+  },
+  {
+   "target": 3,
+   "actual": 1,
+   "level": "push",
+   "points": 5
+  },
+  {
+   "target": 7,
+   "actual": 3,
+   "level": "push",
+   "points": 6.4
+  },
+  {
+   "target": 35000,
+   "actual": 15909,
+   "level": "push",
+   "points": 6.8
+  },
+  {
+   "target": 5000,
+   "actual": 2272,
+   "level": "push",
+   "points": 6.8
+  },
+  {
+   "target": 100,
+   "actual": 45,
+   "level": "stretch",
+   "points": 6.8
+  },
+  {
+   "target": 3,
+   "actual": 1,
+   "level": "stretch",
+   "points": 5
+  },
+  {
+   "target": 7,
+   "actual": 3,
+   "level": "stretch",
+   "points": 6.4
+  },
+  {
+   "target": 35000,
+   "actual": 15909,
+   "level": "stretch",
+   "points": 6.8
+  },
+  {
+   "target": 5000,
+   "actual": 2272,
+   "level": "stretch",
+   "points": 6.8
+  },
+  {
+   "target": 100,
+   "actual": 54,
+   "level": "steady",
+   "points": 8.1
+  },
+  {
+   "target": 3,
+   "actual": 1,
+   "level": "steady",
+   "points": 5
+  },
+  {
+   "target": 7,
+   "actual": 3,
+   "level": "steady",
+   "points": 6.4
+  },
+  {
+   "target": 35000,
+   "actual": 19090,
+   "level": "steady",
+   "points": 8.2
+  },
+  {
+   "target": 5000,
+   "actual": 2727,
+   "level": "steady",
+   "points": 8.2
+  },
+  {
+   "target": 100,
+   "actual": 54,
+   "level": "push",
+   "points": 8.1
+  },
+  {
+   "target": 3,
+   "actual": 1,
+   "level": "push",
+   "points": 5
+  },
+  {
+   "target": 7,
+   "actual": 3,
+   "level": "push",
+   "points": 6.4
+  },
+  {
+   "target": 35000,
+   "actual": 19090,
+   "level": "push",
+   "points": 8.2
+  },
+  {
+   "target": 5000,
+   "actual": 2727,
+   "level": "push",
+   "points": 8.2
+  },
+  {
+   "target": 100,
+   "actual": 54,
+   "level": "stretch",
+   "points": 8.1
+  },
+  {
+   "target": 3,
+   "actual": 1,
+   "level": "stretch",
+   "points": 5
+  },
+  {
+   "target": 7,
+   "actual": 3,
+   "level": "stretch",
+   "points": 6.4
+  },
+  {
+   "target": 35000,
+   "actual": 19090,
+   "level": "stretch",
+   "points": 8.2
+  },
+  {
+   "target": 5000,
+   "actual": 2727,
+   "level": "stretch",
+   "points": 8.2
+  },
+  {
+   "target": 100,
+   "actual": 63,
+   "level": "steady",
+   "points": 9.5
+  },
+  {
+   "target": 3,
+   "actual": 1,
+   "level": "steady",
+   "points": 5
+  },
+  {
+   "target": 7,
+   "actual": 4,
+   "level": "steady",
+   "points": 8.6
+  },
+  {
+   "target": 35000,
+   "actual": 22272,
+   "level": "steady",
+   "points": 9.5
+  },
+  {
+   "target": 5000,
+   "actual": 3181,
+   "level": "steady",
+   "points": 9.5
+  },
+  {
+   "target": 100,
+   "actual": 63,
+   "level": "push",
+   "points": 9.5
+  },
+  {
+   "target": 3,
+   "actual": 1,
+   "level": "push",
+   "points": 5
+  },
+  {
+   "target": 7,
+   "actual": 4,
+   "level": "push",
+   "points": 8.6
+  },
+  {
+   "target": 35000,
+   "actual": 22272,
+   "level": "push",
+   "points": 9.5
+  },
+  {
+   "target": 5000,
+   "actual": 3181,
+   "level": "push",
+   "points": 9.5
+  },
+  {
+   "target": 100,
+   "actual": 63,
+   "level": "stretch",
+   "points": 9.5
+  },
+  {
+   "target": 3,
+   "actual": 1,
+   "level": "stretch",
+   "points": 5
+  },
+  {
+   "target": 7,
+   "actual": 4,
+   "level": "stretch",
+   "points": 8.6
+  },
+  {
+   "target": 35000,
+   "actual": 22272,
+   "level": "stretch",
+   "points": 9.5
+  },
+  {
+   "target": 5000,
+   "actual": 3181,
+   "level": "stretch",
+   "points": 9.5
+  },
+  {
+   "target": 100,
+   "actual": 72,
+   "level": "steady",
+   "points": 10.8
+  },
+  {
+   "target": 3,
+   "actual": 2,
+   "level": "steady",
+   "points": 10
+  },
+  {
+   "target": 7,
+   "actual": 5,
+   "level": "steady",
+   "points": 10.7
+  },
+  {
+   "target": 35000,
+   "actual": 25454,
+   "level": "steady",
+   "points": 10.9
+  },
+  {
+   "target": 5000,
+   "actual": 3636,
+   "level": "steady",
+   "points": 10.9
+  },
+  {
+   "target": 100,
+   "actual": 72,
+   "level": "push",
+   "points": 10.8
+  },
+  {
+   "target": 3,
+   "actual": 2,
+   "level": "push",
+   "points": 10
+  },
+  {
+   "target": 7,
+   "actual": 5,
+   "level": "push",
+   "points": 10.7
+  },
+  {
+   "target": 35000,
+   "actual": 25454,
+   "level": "push",
+   "points": 10.9
+  },
+  {
+   "target": 5000,
+   "actual": 3636,
+   "level": "push",
+   "points": 10.9
+  },
+  {
+   "target": 100,
+   "actual": 72,
+   "level": "stretch",
+   "points": 10.8
+  },
+  {
+   "target": 3,
+   "actual": 2,
+   "level": "stretch",
+   "points": 10
+  },
+  {
+   "target": 7,
+   "actual": 5,
+   "level": "stretch",
+   "points": 10.7
+  },
+  {
+   "target": 35000,
+   "actual": 25454,
+   "level": "stretch",
+   "points": 10.9
+  },
+  {
+   "target": 5000,
+   "actual": 3636,
+   "level": "stretch",
+   "points": 10.9
+  },
+  {
+   "target": 100,
+   "actual": 81,
+   "level": "steady",
+   "points": 12.2
+  },
+  {
+   "target": 3,
+   "actual": 2,
+   "level": "steady",
+   "points": 10
+  },
+  {
+   "target": 7,
+   "actual": 5,
+   "level": "steady",
+   "points": 10.7
+  },
+  {
+   "target": 35000,
+   "actual": 28636,
+   "level": "steady",
+   "points": 12.3
+  },
+  {
+   "target": 5000,
+   "actual": 4090,
+   "level": "steady",
+   "points": 12.3
+  },
+  {
+   "target": 100,
+   "actual": 81,
+   "level": "push",
+   "points": 12.2
+  },
+  {
+   "target": 3,
+   "actual": 2,
+   "level": "push",
+   "points": 10
+  },
+  {
+   "target": 7,
+   "actual": 5,
+   "level": "push",
+   "points": 10.7
+  },
+  {
+   "target": 35000,
+   "actual": 28636,
+   "level": "push",
+   "points": 12.3
+  },
+  {
+   "target": 5000,
+   "actual": 4090,
+   "level": "push",
+   "points": 12.3
+  },
+  {
+   "target": 100,
+   "actual": 81,
+   "level": "stretch",
+   "points": 12.2
+  },
+  {
+   "target": 3,
+   "actual": 2,
+   "level": "stretch",
+   "points": 10
+  },
+  {
+   "target": 7,
+   "actual": 5,
+   "level": "stretch",
+   "points": 10.7
+  },
+  {
+   "target": 35000,
+   "actual": 28636,
+   "level": "stretch",
+   "points": 12.3
+  },
+  {
+   "target": 5000,
+   "actual": 4090,
+   "level": "stretch",
+   "points": 12.3
+  },
+  {
+   "target": 100,
+   "actual": 90,
+   "level": "steady",
+   "points": 13.5
+  },
+  {
+   "target": 3,
+   "actual": 2,
+   "level": "steady",
+   "points": 10
+  },
+  {
+   "target": 7,
+   "actual": 6,
+   "level": "steady",
+   "points": 12.9
+  },
+  {
+   "target": 35000,
+   "actual": 31818,
+   "level": "steady",
+   "points": 13.6
+  },
+  {
+   "target": 5000,
+   "actual": 4545,
+   "level": "steady",
+   "points": 13.6
+  },
+  {
+   "target": 100,
+   "actual": 90,
+   "level": "push",
+   "points": 13.5
+  },
+  {
+   "target": 3,
+   "actual": 2,
+   "level": "push",
+   "points": 10
+  },
+  {
+   "target": 7,
+   "actual": 6,
+   "level": "push",
+   "points": 12.9
+  },
+  {
+   "target": 35000,
+   "actual": 31818,
+   "level": "push",
+   "points": 13.6
+  },
+  {
+   "target": 5000,
+   "actual": 4545,
+   "level": "push",
+   "points": 13.6
+  },
+  {
+   "target": 100,
+   "actual": 90,
+   "level": "stretch",
+   "points": 13.5
+  },
+  {
+   "target": 3,
+   "actual": 2,
+   "level": "stretch",
+   "points": 10
+  },
+  {
+   "target": 7,
+   "actual": 6,
+   "level": "stretch",
+   "points": 12.9
+  },
+  {
+   "target": 35000,
+   "actual": 31818,
+   "level": "stretch",
+   "points": 13.6
+  },
+  {
+   "target": 5000,
+   "actual": 4545,
+   "level": "stretch",
+   "points": 13.6
+  },
+  {
+   "target": 100,
+   "actual": 100,
+   "level": "steady",
+   "points": 20
+  },
+  {
+   "target": 3,
+   "actual": 3,
+   "level": "steady",
+   "points": 20
+  },
+  {
+   "target": 7,
+   "actual": 7,
+   "level": "steady",
+   "points": 20
+  },
+  {
+   "target": 35000,
+   "actual": 35000,
+   "level": "steady",
+   "points": 20
+  },
+  {
+   "target": 5000,
+   "actual": 5000,
+   "level": "steady",
+   "points": 20
+  },
+  {
+   "target": 100,
+   "actual": 100,
+   "level": "push",
+   "points": 23
+  },
+  {
+   "target": 3,
+   "actual": 3,
+   "level": "push",
+   "points": 23
+  },
+  {
+   "target": 7,
+   "actual": 7,
+   "level": "push",
+   "points": 23
+  },
+  {
+   "target": 35000,
+   "actual": 35000,
+   "level": "push",
+   "points": 23
+  },
+  {
+   "target": 5000,
+   "actual": 5000,
+   "level": "push",
+   "points": 23
+  },
+  {
+   "target": 100,
+   "actual": 100,
+   "level": "stretch",
+   "points": 26
+  },
+  {
+   "target": 3,
+   "actual": 3,
+   "level": "stretch",
+   "points": 26
+  },
+  {
+   "target": 7,
+   "actual": 7,
+   "level": "stretch",
+   "points": 26
+  },
+  {
+   "target": 35000,
+   "actual": 35000,
+   "level": "stretch",
+   "points": 26
+  },
+  {
+   "target": 5000,
+   "actual": 5000,
+   "level": "stretch",
+   "points": 26
+  },
+  {
+   "target": 100,
+   "actual": 109,
+   "level": "steady",
+   "points": 20
+  },
+  {
+   "target": 3,
+   "actual": 3,
+   "level": "steady",
+   "points": 20
+  },
+  {
+   "target": 7,
+   "actual": 7,
+   "level": "steady",
+   "points": 20
+  },
+  {
+   "target": 35000,
+   "actual": 38181,
+   "level": "steady",
+   "points": 20
+  },
+  {
+   "target": 5000,
+   "actual": 5454,
+   "level": "steady",
+   "points": 20
+  },
+  {
+   "target": 100,
+   "actual": 109,
+   "level": "push",
+   "points": 23
+  },
+  {
+   "target": 3,
+   "actual": 3,
+   "level": "push",
+   "points": 23
+  },
+  {
+   "target": 7,
+   "actual": 7,
+   "level": "push",
+   "points": 23
+  },
+  {
+   "target": 35000,
+   "actual": 38181,
+   "level": "push",
+   "points": 23
+  },
+  {
+   "target": 5000,
+   "actual": 5454,
+   "level": "push",
+   "points": 23
+  },
+  {
+   "target": 100,
+   "actual": 109,
+   "level": "stretch",
+   "points": 26
+  },
+  {
+   "target": 3,
+   "actual": 3,
+   "level": "stretch",
+   "points": 26
+  },
+  {
+   "target": 7,
+   "actual": 7,
+   "level": "stretch",
+   "points": 26
+  },
+  {
+   "target": 35000,
+   "actual": 38181,
+   "level": "stretch",
+   "points": 26
+  },
+  {
+   "target": 5000,
+   "actual": 5454,
+   "level": "stretch",
+   "points": 26
+  }
+ ],
+ "levels": [
+  {
+   "kind": "workouts",
+   "usual": 1,
+   "target": 1,
+   "level": "steady"
+  },
+  {
+   "kind": "workouts",
+   "usual": 3,
+   "target": 3,
+   "level": "steady"
+  },
+  {
+   "kind": "workouts",
+   "usual": 4,
+   "target": 4,
+   "level": "steady"
+  },
+  {
+   "kind": "workouts",
+   "usual": 20,
+   "target": 20,
+   "level": "steady"
+  },
+  {
+   "kind": "workouts",
+   "usual": 40,
+   "target": 40,
+   "level": "steady"
+  },
+  {
+   "kind": "workouts",
+   "usual": 5000,
+   "target": 5000,
+   "level": "steady"
+  },
+  {
+   "kind": "workouts",
+   "usual": 35000,
+   "target": 35000,
+   "level": "steady"
+  },
+  {
+   "kind": "workouts",
+   "usual": 1,
+   "target": 1,
+   "level": "steady"
+  },
+  {
+   "kind": "workouts",
+   "usual": 3,
+   "target": 3,
+   "level": "steady"
+  },
+  {
+   "kind": "workouts",
+   "usual": 4,
+   "target": 4,
+   "level": "steady"
+  },
+  {
+   "kind": "workouts",
+   "usual": 20,
+   "target": 22,
+   "level": "push"
+  },
+  {
+   "kind": "workouts",
+   "usual": 40,
+   "target": 44,
+   "level": "push"
+  },
+  {
+   "kind": "workouts",
+   "usual": 5000,
+   "target": 5450,
+   "level": "steady"
+  },
+  {
+   "kind": "workouts",
+   "usual": 35000,
+   "target": 38150,
+   "level": "steady"
+  },
+  {
+   "kind": "workouts",
+   "usual": 1,
+   "target": 1,
+   "level": "steady"
+  },
+  {
+   "kind": "workouts",
+   "usual": 3,
+   "target": 3,
+   "level": "steady"
+  },
+  {
+   "kind": "workouts",
+   "usual": 4,
+   "target": 4,
+   "level": "steady"
+  },
+  {
+   "kind": "workouts",
+   "usual": 20,
+   "target": 22,
+   "level": "push"
+  },
+  {
+   "kind": "workouts",
+   "usual": 40,
+   "target": 44,
+   "level": "push"
+  },
+  {
+   "kind": "workouts",
+   "usual": 5000,
+   "target": 5500,
+   "level": "push"
+  },
+  {
+   "kind": "workouts",
+   "usual": 35000,
+   "target": 38500,
+   "level": "push"
+  },
+  {
+   "kind": "workouts",
+   "usual": 1,
+   "target": 1,
+   "level": "steady"
+  },
+  {
+   "kind": "workouts",
+   "usual": 3,
+   "target": 4,
+   "level": "stretch"
+  },
+  {
+   "kind": "workouts",
+   "usual": 4,
+   "target": 5,
+   "level": "stretch"
+  },
+  {
+   "kind": "workouts",
+   "usual": 20,
+   "target": 25,
+   "level": "stretch"
+  },
+  {
+   "kind": "workouts",
+   "usual": 40,
+   "target": 50,
+   "level": "stretch"
+  },
+  {
+   "kind": "workouts",
+   "usual": 5000,
+   "target": 6200,
+   "level": "push"
+  },
+  {
+   "kind": "workouts",
+   "usual": 35000,
+   "target": 43400,
+   "level": "push"
+  },
+  {
+   "kind": "workouts",
+   "usual": 1,
+   "target": 1,
+   "level": "steady"
+  },
+  {
+   "kind": "workouts",
+   "usual": 3,
+   "target": 4,
+   "level": "stretch"
+  },
+  {
+   "kind": "workouts",
+   "usual": 4,
+   "target": 5,
+   "level": "stretch"
+  },
+  {
+   "kind": "workouts",
+   "usual": 20,
+   "target": 25,
+   "level": "stretch"
+  },
+  {
+   "kind": "workouts",
+   "usual": 40,
+   "target": 50,
+   "level": "stretch"
+  },
+  {
+   "kind": "workouts",
+   "usual": 5000,
+   "target": 6250,
+   "level": "stretch"
+  },
+  {
+   "kind": "workouts",
+   "usual": 35000,
+   "target": 43750,
+   "level": "stretch"
+  },
+  {
+   "kind": "workouts",
+   "usual": 1,
+   "target": 2,
+   "level": "stretch"
+  },
+  {
+   "kind": "workouts",
+   "usual": 3,
+   "target": 5,
+   "level": "stretch"
+  },
+  {
+   "kind": "workouts",
+   "usual": 4,
+   "target": 6,
+   "level": "stretch"
+  },
+  {
+   "kind": "workouts",
+   "usual": 20,
+   "target": 30,
+   "level": "stretch"
+  },
+  {
+   "kind": "workouts",
+   "usual": 40,
+   "target": 60,
+   "level": "stretch"
+  },
+  {
+   "kind": "workouts",
+   "usual": 5000,
+   "target": 7500,
+   "level": "stretch"
+  },
+  {
+   "kind": "workouts",
+   "usual": 35000,
+   "target": 52500,
+   "level": "stretch"
+  },
+  {
+   "kind": "sets",
+   "usual": 1,
+   "target": 1,
+   "level": "steady"
+  },
+  {
+   "kind": "sets",
+   "usual": 3,
+   "target": 3,
+   "level": "steady"
+  },
+  {
+   "kind": "sets",
+   "usual": 4,
+   "target": 4,
+   "level": "steady"
+  },
+  {
+   "kind": "sets",
+   "usual": 20,
+   "target": 20,
+   "level": "steady"
+  },
+  {
+   "kind": "sets",
+   "usual": 40,
+   "target": 40,
+   "level": "steady"
+  },
+  {
+   "kind": "sets",
+   "usual": 5000,
+   "target": 5000,
+   "level": "steady"
+  },
+  {
+   "kind": "sets",
+   "usual": 35000,
+   "target": 35000,
+   "level": "steady"
+  },
+  {
+   "kind": "sets",
+   "usual": 1,
+   "target": 1,
+   "level": "steady"
+  },
+  {
+   "kind": "sets",
+   "usual": 3,
+   "target": 3,
+   "level": "steady"
+  },
+  {
+   "kind": "sets",
+   "usual": 4,
+   "target": 4,
+   "level": "steady"
+  },
+  {
+   "kind": "sets",
+   "usual": 20,
+   "target": 22,
+   "level": "push"
+  },
+  {
+   "kind": "sets",
+   "usual": 40,
+   "target": 44,
+   "level": "push"
+  },
+  {
+   "kind": "sets",
+   "usual": 5000,
+   "target": 5450,
+   "level": "steady"
+  },
+  {
+   "kind": "sets",
+   "usual": 35000,
+   "target": 38150,
+   "level": "steady"
+  },
+  {
+   "kind": "sets",
+   "usual": 1,
+   "target": 1,
+   "level": "steady"
+  },
+  {
+   "kind": "sets",
+   "usual": 3,
+   "target": 3,
+   "level": "steady"
+  },
+  {
+   "kind": "sets",
+   "usual": 4,
+   "target": 4,
+   "level": "steady"
+  },
+  {
+   "kind": "sets",
+   "usual": 20,
+   "target": 22,
+   "level": "push"
+  },
+  {
+   "kind": "sets",
+   "usual": 40,
+   "target": 44,
+   "level": "push"
+  },
+  {
+   "kind": "sets",
+   "usual": 5000,
+   "target": 5500,
+   "level": "push"
+  },
+  {
+   "kind": "sets",
+   "usual": 35000,
+   "target": 38500,
+   "level": "push"
+  },
+  {
+   "kind": "sets",
+   "usual": 1,
+   "target": 1,
+   "level": "steady"
+  },
+  {
+   "kind": "sets",
+   "usual": 3,
+   "target": 4,
+   "level": "stretch"
+  },
+  {
+   "kind": "sets",
+   "usual": 4,
+   "target": 5,
+   "level": "stretch"
+  },
+  {
+   "kind": "sets",
+   "usual": 20,
+   "target": 25,
+   "level": "stretch"
+  },
+  {
+   "kind": "sets",
+   "usual": 40,
+   "target": 50,
+   "level": "stretch"
+  },
+  {
+   "kind": "sets",
+   "usual": 5000,
+   "target": 6200,
+   "level": "push"
+  },
+  {
+   "kind": "sets",
+   "usual": 35000,
+   "target": 43400,
+   "level": "push"
+  },
+  {
+   "kind": "sets",
+   "usual": 1,
+   "target": 1,
+   "level": "steady"
+  },
+  {
+   "kind": "sets",
+   "usual": 3,
+   "target": 4,
+   "level": "stretch"
+  },
+  {
+   "kind": "sets",
+   "usual": 4,
+   "target": 5,
+   "level": "stretch"
+  },
+  {
+   "kind": "sets",
+   "usual": 20,
+   "target": 25,
+   "level": "stretch"
+  },
+  {
+   "kind": "sets",
+   "usual": 40,
+   "target": 50,
+   "level": "stretch"
+  },
+  {
+   "kind": "sets",
+   "usual": 5000,
+   "target": 6250,
+   "level": "stretch"
+  },
+  {
+   "kind": "sets",
+   "usual": 35000,
+   "target": 43750,
+   "level": "stretch"
+  },
+  {
+   "kind": "sets",
+   "usual": 1,
+   "target": 2,
+   "level": "stretch"
+  },
+  {
+   "kind": "sets",
+   "usual": 3,
+   "target": 5,
+   "level": "stretch"
+  },
+  {
+   "kind": "sets",
+   "usual": 4,
+   "target": 6,
+   "level": "stretch"
+  },
+  {
+   "kind": "sets",
+   "usual": 20,
+   "target": 30,
+   "level": "stretch"
+  },
+  {
+   "kind": "sets",
+   "usual": 40,
+   "target": 60,
+   "level": "stretch"
+  },
+  {
+   "kind": "sets",
+   "usual": 5000,
+   "target": 7500,
+   "level": "stretch"
+  },
+  {
+   "kind": "sets",
+   "usual": 35000,
+   "target": 52500,
+   "level": "stretch"
+  },
+  {
+   "kind": "cardio",
+   "usual": 1,
+   "target": 1,
+   "level": "steady"
+  },
+  {
+   "kind": "cardio",
+   "usual": 3,
+   "target": 3,
+   "level": "steady"
+  },
+  {
+   "kind": "cardio",
+   "usual": 4,
+   "target": 4,
+   "level": "steady"
+  },
+  {
+   "kind": "cardio",
+   "usual": 20,
+   "target": 20,
+   "level": "steady"
+  },
+  {
+   "kind": "cardio",
+   "usual": 40,
+   "target": 40,
+   "level": "steady"
+  },
+  {
+   "kind": "cardio",
+   "usual": 5000,
+   "target": 5000,
+   "level": "steady"
+  },
+  {
+   "kind": "cardio",
+   "usual": 35000,
+   "target": 35000,
+   "level": "steady"
+  },
+  {
+   "kind": "cardio",
+   "usual": 1,
+   "target": 1,
+   "level": "steady"
+  },
+  {
+   "kind": "cardio",
+   "usual": 3,
+   "target": 3,
+   "level": "steady"
+  },
+  {
+   "kind": "cardio",
+   "usual": 4,
+   "target": 4,
+   "level": "steady"
+  },
+  {
+   "kind": "cardio",
+   "usual": 20,
+   "target": 22,
+   "level": "push"
+  },
+  {
+   "kind": "cardio",
+   "usual": 40,
+   "target": 44,
+   "level": "push"
+  },
+  {
+   "kind": "cardio",
+   "usual": 5000,
+   "target": 5450,
+   "level": "steady"
+  },
+  {
+   "kind": "cardio",
+   "usual": 35000,
+   "target": 38150,
+   "level": "steady"
+  },
+  {
+   "kind": "cardio",
+   "usual": 1,
+   "target": 1,
+   "level": "steady"
+  },
+  {
+   "kind": "cardio",
+   "usual": 3,
+   "target": 3,
+   "level": "steady"
+  },
+  {
+   "kind": "cardio",
+   "usual": 4,
+   "target": 4,
+   "level": "steady"
+  },
+  {
+   "kind": "cardio",
+   "usual": 20,
+   "target": 22,
+   "level": "push"
+  },
+  {
+   "kind": "cardio",
+   "usual": 40,
+   "target": 44,
+   "level": "push"
+  },
+  {
+   "kind": "cardio",
+   "usual": 5000,
+   "target": 5500,
+   "level": "push"
+  },
+  {
+   "kind": "cardio",
+   "usual": 35000,
+   "target": 38500,
+   "level": "push"
+  },
+  {
+   "kind": "cardio",
+   "usual": 1,
+   "target": 1,
+   "level": "steady"
+  },
+  {
+   "kind": "cardio",
+   "usual": 3,
+   "target": 4,
+   "level": "stretch"
+  },
+  {
+   "kind": "cardio",
+   "usual": 4,
+   "target": 5,
+   "level": "stretch"
+  },
+  {
+   "kind": "cardio",
+   "usual": 20,
+   "target": 25,
+   "level": "stretch"
+  },
+  {
+   "kind": "cardio",
+   "usual": 40,
+   "target": 50,
+   "level": "stretch"
+  },
+  {
+   "kind": "cardio",
+   "usual": 5000,
+   "target": 6200,
+   "level": "push"
+  },
+  {
+   "kind": "cardio",
+   "usual": 35000,
+   "target": 43400,
+   "level": "push"
+  },
+  {
+   "kind": "cardio",
+   "usual": 1,
+   "target": 1,
+   "level": "steady"
+  },
+  {
+   "kind": "cardio",
+   "usual": 3,
+   "target": 4,
+   "level": "stretch"
+  },
+  {
+   "kind": "cardio",
+   "usual": 4,
+   "target": 5,
+   "level": "stretch"
+  },
+  {
+   "kind": "cardio",
+   "usual": 20,
+   "target": 25,
+   "level": "stretch"
+  },
+  {
+   "kind": "cardio",
+   "usual": 40,
+   "target": 50,
+   "level": "stretch"
+  },
+  {
+   "kind": "cardio",
+   "usual": 5000,
+   "target": 6250,
+   "level": "stretch"
+  },
+  {
+   "kind": "cardio",
+   "usual": 35000,
+   "target": 43750,
+   "level": "stretch"
+  },
+  {
+   "kind": "cardio",
+   "usual": 1,
+   "target": 2,
+   "level": "stretch"
+  },
+  {
+   "kind": "cardio",
+   "usual": 3,
+   "target": 5,
+   "level": "stretch"
+  },
+  {
+   "kind": "cardio",
+   "usual": 4,
+   "target": 6,
+   "level": "stretch"
+  },
+  {
+   "kind": "cardio",
+   "usual": 20,
+   "target": 30,
+   "level": "stretch"
+  },
+  {
+   "kind": "cardio",
+   "usual": 40,
+   "target": 60,
+   "level": "stretch"
+  },
+  {
+   "kind": "cardio",
+   "usual": 5000,
+   "target": 7500,
+   "level": "stretch"
+  },
+  {
+   "kind": "cardio",
+   "usual": 35000,
+   "target": 52500,
+   "level": "stretch"
+  },
+  {
+   "kind": "distance",
+   "usual": 1,
+   "target": 1,
+   "level": "steady"
+  },
+  {
+   "kind": "distance",
+   "usual": 3,
+   "target": 3,
+   "level": "steady"
+  },
+  {
+   "kind": "distance",
+   "usual": 4,
+   "target": 4,
+   "level": "steady"
+  },
+  {
+   "kind": "distance",
+   "usual": 20,
+   "target": 20,
+   "level": "steady"
+  },
+  {
+   "kind": "distance",
+   "usual": 40,
+   "target": 40,
+   "level": "steady"
+  },
+  {
+   "kind": "distance",
+   "usual": 5000,
+   "target": 5000,
+   "level": "steady"
+  },
+  {
+   "kind": "distance",
+   "usual": 35000,
+   "target": 35000,
+   "level": "steady"
+  },
+  {
+   "kind": "distance",
+   "usual": 1,
+   "target": 1,
+   "level": "steady"
+  },
+  {
+   "kind": "distance",
+   "usual": 3,
+   "target": 3,
+   "level": "steady"
+  },
+  {
+   "kind": "distance",
+   "usual": 4,
+   "target": 4,
+   "level": "steady"
+  },
+  {
+   "kind": "distance",
+   "usual": 20,
+   "target": 22,
+   "level": "push"
+  },
+  {
+   "kind": "distance",
+   "usual": 40,
+   "target": 44,
+   "level": "push"
+  },
+  {
+   "kind": "distance",
+   "usual": 5000,
+   "target": 5450,
+   "level": "steady"
+  },
+  {
+   "kind": "distance",
+   "usual": 35000,
+   "target": 38150,
+   "level": "steady"
+  },
+  {
+   "kind": "distance",
+   "usual": 1,
+   "target": 1,
+   "level": "steady"
+  },
+  {
+   "kind": "distance",
+   "usual": 3,
+   "target": 3,
+   "level": "steady"
+  },
+  {
+   "kind": "distance",
+   "usual": 4,
+   "target": 4,
+   "level": "steady"
+  },
+  {
+   "kind": "distance",
+   "usual": 20,
+   "target": 22,
+   "level": "push"
+  },
+  {
+   "kind": "distance",
+   "usual": 40,
+   "target": 44,
+   "level": "push"
+  },
+  {
+   "kind": "distance",
+   "usual": 5000,
+   "target": 5500,
+   "level": "push"
+  },
+  {
+   "kind": "distance",
+   "usual": 35000,
+   "target": 38500,
+   "level": "push"
+  },
+  {
+   "kind": "distance",
+   "usual": 1,
+   "target": 1,
+   "level": "steady"
+  },
+  {
+   "kind": "distance",
+   "usual": 3,
+   "target": 4,
+   "level": "stretch"
+  },
+  {
+   "kind": "distance",
+   "usual": 4,
+   "target": 5,
+   "level": "stretch"
+  },
+  {
+   "kind": "distance",
+   "usual": 20,
+   "target": 25,
+   "level": "stretch"
+  },
+  {
+   "kind": "distance",
+   "usual": 40,
+   "target": 50,
+   "level": "stretch"
+  },
+  {
+   "kind": "distance",
+   "usual": 5000,
+   "target": 6200,
+   "level": "push"
+  },
+  {
+   "kind": "distance",
+   "usual": 35000,
+   "target": 43400,
+   "level": "push"
+  },
+  {
+   "kind": "distance",
+   "usual": 1,
+   "target": 1,
+   "level": "steady"
+  },
+  {
+   "kind": "distance",
+   "usual": 3,
+   "target": 4,
+   "level": "stretch"
+  },
+  {
+   "kind": "distance",
+   "usual": 4,
+   "target": 5,
+   "level": "stretch"
+  },
+  {
+   "kind": "distance",
+   "usual": 20,
+   "target": 25,
+   "level": "stretch"
+  },
+  {
+   "kind": "distance",
+   "usual": 40,
+   "target": 50,
+   "level": "stretch"
+  },
+  {
+   "kind": "distance",
+   "usual": 5000,
+   "target": 6250,
+   "level": "stretch"
+  },
+  {
+   "kind": "distance",
+   "usual": 35000,
+   "target": 43750,
+   "level": "stretch"
+  },
+  {
+   "kind": "distance",
+   "usual": 1,
+   "target": 2,
+   "level": "stretch"
+  },
+  {
+   "kind": "distance",
+   "usual": 3,
+   "target": 5,
+   "level": "stretch"
+  },
+  {
+   "kind": "distance",
+   "usual": 4,
+   "target": 6,
+   "level": "stretch"
+  },
+  {
+   "kind": "distance",
+   "usual": 20,
+   "target": 30,
+   "level": "stretch"
+  },
+  {
+   "kind": "distance",
+   "usual": 40,
+   "target": 60,
+   "level": "stretch"
+  },
+  {
+   "kind": "distance",
+   "usual": 5000,
+   "target": 7500,
+   "level": "stretch"
+  },
+  {
+   "kind": "distance",
+   "usual": 35000,
+   "target": 52500,
+   "level": "stretch"
+  },
+  {
+   "kind": "steps",
+   "usual": 1,
+   "target": 1,
+   "level": "steady"
+  },
+  {
+   "kind": "steps",
+   "usual": 3,
+   "target": 3,
+   "level": "steady"
+  },
+  {
+   "kind": "steps",
+   "usual": 4,
+   "target": 4,
+   "level": "steady"
+  },
+  {
+   "kind": "steps",
+   "usual": 20,
+   "target": 20,
+   "level": "steady"
+  },
+  {
+   "kind": "steps",
+   "usual": 40,
+   "target": 40,
+   "level": "steady"
+  },
+  {
+   "kind": "steps",
+   "usual": 5000,
+   "target": 5000,
+   "level": "steady"
+  },
+  {
+   "kind": "steps",
+   "usual": 35000,
+   "target": 35000,
+   "level": "steady"
+  },
+  {
+   "kind": "steps",
+   "usual": 1,
+   "target": 1,
+   "level": "steady"
+  },
+  {
+   "kind": "steps",
+   "usual": 3,
+   "target": 3,
+   "level": "steady"
+  },
+  {
+   "kind": "steps",
+   "usual": 4,
+   "target": 4,
+   "level": "steady"
+  },
+  {
+   "kind": "steps",
+   "usual": 20,
+   "target": 22,
+   "level": "push"
+  },
+  {
+   "kind": "steps",
+   "usual": 40,
+   "target": 44,
+   "level": "push"
+  },
+  {
+   "kind": "steps",
+   "usual": 5000,
+   "target": 5450,
+   "level": "steady"
+  },
+  {
+   "kind": "steps",
+   "usual": 35000,
+   "target": 38150,
+   "level": "steady"
+  },
+  {
+   "kind": "steps",
+   "usual": 1,
+   "target": 1,
+   "level": "steady"
+  },
+  {
+   "kind": "steps",
+   "usual": 3,
+   "target": 3,
+   "level": "steady"
+  },
+  {
+   "kind": "steps",
+   "usual": 4,
+   "target": 4,
+   "level": "steady"
+  },
+  {
+   "kind": "steps",
+   "usual": 20,
+   "target": 22,
+   "level": "push"
+  },
+  {
+   "kind": "steps",
+   "usual": 40,
+   "target": 44,
+   "level": "push"
+  },
+  {
+   "kind": "steps",
+   "usual": 5000,
+   "target": 5500,
+   "level": "push"
+  },
+  {
+   "kind": "steps",
+   "usual": 35000,
+   "target": 38500,
+   "level": "push"
+  },
+  {
+   "kind": "steps",
+   "usual": 1,
+   "target": 1,
+   "level": "steady"
+  },
+  {
+   "kind": "steps",
+   "usual": 3,
+   "target": 4,
+   "level": "stretch"
+  },
+  {
+   "kind": "steps",
+   "usual": 4,
+   "target": 5,
+   "level": "stretch"
+  },
+  {
+   "kind": "steps",
+   "usual": 20,
+   "target": 25,
+   "level": "stretch"
+  },
+  {
+   "kind": "steps",
+   "usual": 40,
+   "target": 50,
+   "level": "stretch"
+  },
+  {
+   "kind": "steps",
+   "usual": 5000,
+   "target": 6200,
+   "level": "push"
+  },
+  {
+   "kind": "steps",
+   "usual": 35000,
+   "target": 43400,
+   "level": "push"
+  },
+  {
+   "kind": "steps",
+   "usual": 1,
+   "target": 1,
+   "level": "steady"
+  },
+  {
+   "kind": "steps",
+   "usual": 3,
+   "target": 4,
+   "level": "stretch"
+  },
+  {
+   "kind": "steps",
+   "usual": 4,
+   "target": 5,
+   "level": "stretch"
+  },
+  {
+   "kind": "steps",
+   "usual": 20,
+   "target": 25,
+   "level": "stretch"
+  },
+  {
+   "kind": "steps",
+   "usual": 40,
+   "target": 50,
+   "level": "stretch"
+  },
+  {
+   "kind": "steps",
+   "usual": 5000,
+   "target": 6250,
+   "level": "stretch"
+  },
+  {
+   "kind": "steps",
+   "usual": 35000,
+   "target": 43750,
+   "level": "stretch"
+  },
+  {
+   "kind": "steps",
+   "usual": 1,
+   "target": 2,
+   "level": "stretch"
+  },
+  {
+   "kind": "steps",
+   "usual": 3,
+   "target": 5,
+   "level": "stretch"
+  },
+  {
+   "kind": "steps",
+   "usual": 4,
+   "target": 6,
+   "level": "stretch"
+  },
+  {
+   "kind": "steps",
+   "usual": 20,
+   "target": 30,
+   "level": "stretch"
+  },
+  {
+   "kind": "steps",
+   "usual": 40,
+   "target": 60,
+   "level": "stretch"
+  },
+  {
+   "kind": "steps",
+   "usual": 5000,
+   "target": 7500,
+   "level": "stretch"
+  },
+  {
+   "kind": "steps",
+   "usual": 35000,
+   "target": 52500,
+   "level": "stretch"
+  },
+  {
+   "kind": "muscles",
+   "usual": 1,
+   "target": 1,
+   "level": "steady"
+  },
+  {
+   "kind": "muscles",
+   "usual": 3,
+   "target": 3,
+   "level": "steady"
+  },
+  {
+   "kind": "muscles",
+   "usual": 4,
+   "target": 4,
+   "level": "steady"
+  },
+  {
+   "kind": "muscles",
+   "usual": 20,
+   "target": 20,
+   "level": "steady"
+  },
+  {
+   "kind": "muscles",
+   "usual": 40,
+   "target": 40,
+   "level": "steady"
+  },
+  {
+   "kind": "muscles",
+   "usual": 5000,
+   "target": 5000,
+   "level": "steady"
+  },
+  {
+   "kind": "muscles",
+   "usual": 35000,
+   "target": 35000,
+   "level": "steady"
+  },
+  {
+   "kind": "muscles",
+   "usual": 1,
+   "target": 1,
+   "level": "steady"
+  },
+  {
+   "kind": "muscles",
+   "usual": 3,
+   "target": 3,
+   "level": "steady"
+  },
+  {
+   "kind": "muscles",
+   "usual": 4,
+   "target": 4,
+   "level": "steady"
+  },
+  {
+   "kind": "muscles",
+   "usual": 20,
+   "target": 22,
+   "level": "push"
+  },
+  {
+   "kind": "muscles",
+   "usual": 40,
+   "target": 44,
+   "level": "push"
+  },
+  {
+   "kind": "muscles",
+   "usual": 5000,
+   "target": 5450,
+   "level": "steady"
+  },
+  {
+   "kind": "muscles",
+   "usual": 35000,
+   "target": 38150,
+   "level": "steady"
+  },
+  {
+   "kind": "muscles",
+   "usual": 1,
+   "target": 1,
+   "level": "steady"
+  },
+  {
+   "kind": "muscles",
+   "usual": 3,
+   "target": 3,
+   "level": "steady"
+  },
+  {
+   "kind": "muscles",
+   "usual": 4,
+   "target": 4,
+   "level": "steady"
+  },
+  {
+   "kind": "muscles",
+   "usual": 20,
+   "target": 22,
+   "level": "push"
+  },
+  {
+   "kind": "muscles",
+   "usual": 40,
+   "target": 44,
+   "level": "push"
+  },
+  {
+   "kind": "muscles",
+   "usual": 5000,
+   "target": 5500,
+   "level": "push"
+  },
+  {
+   "kind": "muscles",
+   "usual": 35000,
+   "target": 38500,
+   "level": "push"
+  },
+  {
+   "kind": "muscles",
+   "usual": 1,
+   "target": 1,
+   "level": "steady"
+  },
+  {
+   "kind": "muscles",
+   "usual": 3,
+   "target": 4,
+   "level": "stretch"
+  },
+  {
+   "kind": "muscles",
+   "usual": 4,
+   "target": 5,
+   "level": "stretch"
+  },
+  {
+   "kind": "muscles",
+   "usual": 20,
+   "target": 25,
+   "level": "stretch"
+  },
+  {
+   "kind": "muscles",
+   "usual": 40,
+   "target": 50,
+   "level": "stretch"
+  },
+  {
+   "kind": "muscles",
+   "usual": 5000,
+   "target": 6200,
+   "level": "push"
+  },
+  {
+   "kind": "muscles",
+   "usual": 35000,
+   "target": 43400,
+   "level": "push"
+  },
+  {
+   "kind": "muscles",
+   "usual": 1,
+   "target": 1,
+   "level": "steady"
+  },
+  {
+   "kind": "muscles",
+   "usual": 3,
+   "target": 4,
+   "level": "stretch"
+  },
+  {
+   "kind": "muscles",
+   "usual": 4,
+   "target": 5,
+   "level": "stretch"
+  },
+  {
+   "kind": "muscles",
+   "usual": 20,
+   "target": 25,
+   "level": "stretch"
+  },
+  {
+   "kind": "muscles",
+   "usual": 40,
+   "target": 50,
+   "level": "stretch"
+  },
+  {
+   "kind": "muscles",
+   "usual": 5000,
+   "target": 6250,
+   "level": "stretch"
+  },
+  {
+   "kind": "muscles",
+   "usual": 35000,
+   "target": 43750,
+   "level": "stretch"
+  },
+  {
+   "kind": "muscles",
+   "usual": 1,
+   "target": 2,
+   "level": "stretch"
+  },
+  {
+   "kind": "muscles",
+   "usual": 3,
+   "target": 5,
+   "level": "stretch"
+  },
+  {
+   "kind": "muscles",
+   "usual": 4,
+   "target": 6,
+   "level": "stretch"
+  },
+  {
+   "kind": "muscles",
+   "usual": 20,
+   "target": 30,
+   "level": "stretch"
+  },
+  {
+   "kind": "muscles",
+   "usual": 40,
+   "target": 60,
+   "level": "stretch"
+  },
+  {
+   "kind": "muscles",
+   "usual": 5000,
+   "target": 7500,
+   "level": "stretch"
+  },
+  {
+   "kind": "muscles",
+   "usual": 35000,
+   "target": 52500,
+   "level": "stretch"
+  },
+  {
+   "kind": "rest",
+   "usual": 1,
+   "target": 1,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 3,
+   "target": 3,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 4,
+   "target": 4,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 20,
+   "target": 20,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 40,
+   "target": 40,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 5000,
+   "target": 5000,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 35000,
+   "target": 35000,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 1,
+   "target": 1,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 3,
+   "target": 3,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 4,
+   "target": 4,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 20,
+   "target": 22,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 40,
+   "target": 44,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 5000,
+   "target": 5450,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 35000,
+   "target": 38150,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 1,
+   "target": 1,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 3,
+   "target": 3,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 4,
+   "target": 4,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 20,
+   "target": 22,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 40,
+   "target": 44,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 5000,
+   "target": 5500,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 35000,
+   "target": 38500,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 1,
+   "target": 1,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 3,
+   "target": 4,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 4,
+   "target": 5,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 20,
+   "target": 25,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 40,
+   "target": 50,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 5000,
+   "target": 6200,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 35000,
+   "target": 43400,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 1,
+   "target": 1,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 3,
+   "target": 4,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 4,
+   "target": 5,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 20,
+   "target": 25,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 40,
+   "target": 50,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 5000,
+   "target": 6250,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 35000,
+   "target": 43750,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 1,
+   "target": 2,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 3,
+   "target": 5,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 4,
+   "target": 6,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 20,
+   "target": 30,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 40,
+   "target": 60,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 5000,
+   "target": 7500,
+   "level": "steady"
+  },
+  {
+   "kind": "rest",
+   "usual": 35000,
+   "target": 52500,
+   "level": "steady"
+  }
+ ]
+}

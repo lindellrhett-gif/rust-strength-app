@@ -103,6 +103,8 @@ export interface LeaguePreview {
   id: string;
   name: string;
   commissioner: string | null;
+  /** For reporting whoever runs it without joining first. */
+  commissioner_id: string | null;
   teams: { team_name: string; username: string | null }[];
   season_weeks: number;
   draft_rounds: number;

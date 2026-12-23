@@ -8,6 +8,7 @@ import { keyboardAware } from '@/components/keyboard';
 import { ConsentCheck } from '@/components/leagues/ConsentCheck';
 import { goBackOrFriends, oneParam, openLeague, saying } from '@/components/leagues/leagueScreen';
 import { LeagueSkeleton, LoadProblem } from '@/components/leagues/LoadState';
+import { ReportMember } from '@/components/leagues/ReportMember';
 import { seasonLine } from '@/components/leagues/seasonChoices';
 import { TeamName } from '@/components/leagues/TeamName';
 import { SettingGroup, SettingRow } from '@/components/SettingRow';
@@ -137,6 +138,11 @@ function JoinForm({ preview, source }: { preview: LeaguePreview; source: { leagu
   const teamName = typedTeam ?? suggestTeamName(profile.data?.username);
   const [agreed, setAgreed] = useState(false);
   const [tried, setTried] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const runBy =
+    preview.commissioner && preview.commissioner_id
+      ? { userId: preview.commissioner_id, username: preview.commissioner }
+      : null;
   const teamProblem = teamNameProblem(teamName);
 
   const submit = () => {
@@ -167,7 +173,13 @@ function JoinForm({ preview, source }: { preview: LeaguePreview; source: { leagu
 
       <SettingGroup>
         <SettingRow label="How leagues work" onPress={() => router.push('/leagues/rules')} />
+        {runBy && !preview.already_in ? (
+          <SettingRow label={`Report @${runBy.username}`} onPress={() => setReporting(true)} />
+        ) : null}
       </SettingGroup>
+      {reporting && runBy ? (
+        <ReportMember leagueId={preview.id} who={runBy} onDone={() => setReporting(false)} />
+      ) : null}
 
       {preview.already_in ? (
         <View style={styles.form}>

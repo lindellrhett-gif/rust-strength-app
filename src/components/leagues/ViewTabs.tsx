@@ -26,7 +26,14 @@ export function ViewTabs<T extends string>({
             accessibilityLabel={tab.label}
             accessibilityState={{ selected: on }}
           >
-            <Text style={[styles.label, on && styles.labelOn]}>{tab.label}</Text>
+            <Text
+              style={[styles.label, on && styles.labelOn]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.6}
+            >
+              {tab.label}
+            </Text>
           </Pressable>
         );
       })}

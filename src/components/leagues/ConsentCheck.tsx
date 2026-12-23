@@ -7,7 +7,7 @@ import { Checkbox } from '@/components/Checkbox';
  * the server keeps which version each person agreed to.
  */
 export const LEAGUE_CONSENT_TEXT =
-  "Everyone in this league can see my username, team name, drafted exercises, which goals I pick, how close I get to them, and my points, even if we aren't friends. They never see my weights, distances or steps. I can leave any time.";
+  "Anyone with an invite or the code can see my username and team name. People in the league, even if we aren't friends, also see the exercises I draft, which goals I pick and how hard I set them, how close I get, whether I set a record, my points and results, my week off and the cheers I send. They never see my weights, distances or steps. I can leave any time.";
 
 /** Starts unticked wherever it's used: agreeing has to be something the person does. */
 export function ConsentCheck({ checked, onToggle }: { checked: boolean; onToggle: () => void }) {

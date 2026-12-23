@@ -29,6 +29,7 @@ const SECTIONS = [
   'program',
   'body_measurements',
   'progress_photos',
+  'leagues',
 ];
 
 async function exportOf(db) {
@@ -49,7 +50,7 @@ test('one export holds every section, migrations in order', async () => {
 });
 
 test('and with 0064 after 0065 and 0066, then each layer run again', async () => {
-  const LATE = [62, 64, 65, 66];
+  const LATE = [62, 64, 65, 66, 67];
   const db = await stubDb();
   const files = migrationFiles();
   const run = async (m) => {
@@ -71,5 +72,5 @@ test('and with 0064 after 0065 and 0066, then each layer run again', async () =>
     `select count(*)::int as n from pg_proc p join pg_namespace s on s.oid = p.pronamespace
      where s.nspname = 'private' and p.proname like 'export_before_%'`,
   );
-  assert.equal(rows[0].n, 5, 'referrals, imports, program, body and checkins');
+  assert.equal(rows[0].n, 6, 'referrals, imports, program, body, checkins and leagues');
 });

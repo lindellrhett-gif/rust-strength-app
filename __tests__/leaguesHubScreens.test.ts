@@ -259,6 +259,7 @@ const preview = (over: Partial<LeaguePreview> = {}): LeaguePreview => ({
   id: 'l1',
   name: 'Sunday lifters',
   commissioner: 'b',
+  commissioner_id: 'b',
   teams: [{ team_name: 'Team b', username: 'b' }],
   season_weeks: 6,
   draft_rounds: 5,
@@ -293,7 +294,7 @@ describe('the consent', () => {
 
     // Word for word: LEAGUE_CONSENT_VERSION says which words people agreed to.
     expect(LEAGUE_CONSENT_TEXT).toBe(
-      "Everyone in this league can see my username, team name, drafted exercises, which goals I pick, how close I get to them, and my points, even if we aren't friends. They never see my weights, distances or steps. I can leave any time.",
+      "Anyone with an invite or the code can see my username and team name. People in the league, even if we aren't friends, also see the exercises I draft, which goals I pick and how hard I set them, how close I get, whether I set a record, my points and results, my week off and the cheers I send. They never see my weights, distances or steps. I can leave any time.",
     );
     expect(words(tree)).toContain(LEAGUE_CONSENT_TEXT);
     expect(consent(tree).props.accessibilityState).toEqual({ checked: false });

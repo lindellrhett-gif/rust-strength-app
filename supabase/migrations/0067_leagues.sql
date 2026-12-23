@@ -1019,7 +1019,7 @@ as $$
     select s.item, 2, -s.sessions, '' from private.league_sessions(m.user_id, private.league_now() - interval '84 days') s
     union all
     select 'ex:' || e.id, 3, coalesce(array_position(array[
-             'Barbell Back Squat', 'Barbell Bench Press', 'Deadlift', 'Lat Pulldown', 'Overhead Press', 'Leg Press',
+             'Barbell Back Squat', 'Barbell Bench Press', 'Conventional Deadlift', 'Lat Pulldown', 'Overhead Press', 'Leg Press',
              'Bent-Over Barbell Row', 'Dumbbell Bench Press', 'Pull-Up', 'Romanian Deadlift', 'Seated Cable Row',
              'Push-Up', 'Leg Extension', 'Seated Leg Curl', 'Dumbbell Curl', 'Lateral Raise', 'Hip Thrust', 'Plank',
              'Seated Dumbbell Shoulder Press', 'Triceps Pushdown', 'Standing Calf Raise', 'Face Pull'
@@ -1717,6 +1717,9 @@ begin
     'id', l.id, 'name', l.name,
     'commissioner', (select private.league_who(m) ->> 'username' from league_members m
                       where m.league_id = l.id and m.is_commissioner),
+    -- So a bad name can be reported without joining first.
+    'commissioner_id', (select private.league_who(m) ->> 'user_id' from league_members m
+                         where m.league_id = l.id and m.is_commissioner),
     'teams', (select jsonb_agg(private.league_who(m) - 'user_id' order by m.joined_at, m.id)
                 from league_members m where m.league_id = l.id and m.status = 'active'),
     'season_weeks', l.season_weeks, 'draft_rounds', l.draft_rounds, 'pick_seconds', l.pick_seconds,
@@ -1784,7 +1787,7 @@ returns uuid language plpgsql volatile security definer set search_path = public
 as $$
 declare
   me uuid := auth.uid();
-  id uuid;
+  made uuid;
 begin
   perform private.league_check_join(me, p_consent, p_consent_version);
   if p_season_weeks is null or p_season_weeks not in (4, 6, 8) or p_draft_rounds is null
@@ -1794,11 +1797,11 @@ begin
   insert into leagues (name, join_code, season_weeks, draft_rounds, pick_seconds, created_at)
   values (private.league_name(p_name, 'League'), private.league_new_code(), p_season_weeks, p_draft_rounds,
           p_pick_seconds, private.league_now())
-  returning leagues.id into id;
+  returning id into made;
   insert into league_members (league_id, user_id, team_name, is_commissioner, consented_at, consent_version, joined_at)
-  values (id, me, private.league_name(p_team_name, 'Team'), true, private.league_now(), btrim(p_consent_version),
+  values (made, me, private.league_name(p_team_name, 'Team'), true, private.league_now(), btrim(p_consent_version),
           private.league_now());
-  return id;
+  return made;
 end $$;
 
 -- Null for a code that doesn't work, as rpc_league_preview does.
@@ -1969,7 +1972,7 @@ declare
   me  league_members := private.league_me(p_league_id);
   l   leagues := private.league_lock(p_league_id);
   nxt leagues;
-  id  uuid;
+  made uuid;
 begin
   if l.status not in ('finished', 'cancelled') then
     raise exception 'Finish this season first.';
@@ -1983,14 +1986,14 @@ begin
     end if;
     raise exception 'Someone already started the next season. Look for the invite in Leagues, or ask them for the code.';
   end if;
-  id := rpc_create_league(l.name, me.team_name, l.season_weeks, l.draft_rounds, l.pick_seconds, p_consent, p_consent_version);
-  update leagues set previous_league_id = l.id where leagues.id = id;
+  made := rpc_create_league(l.name, me.team_name, l.season_weeks, l.draft_rounds, l.pick_seconds, p_consent, p_consent_version);
+  update leagues set previous_league_id = l.id where id = made;
   insert into league_invites (league_id, user_id, invited_by, created_at)
-  select id, m.user_id, me.user_id, private.league_now()
+  select made, m.user_id, me.user_id, private.league_now()
     from league_members m
    where m.league_id = l.id and m.status = 'active' and m.user_id <> me.user_id
      and not private.blocked_either_way(me.user_id, m.user_id);
-  return id;
+  return made;
 end $$;
 
 create or replace function rpc_start_league_draft(p_league_id uuid)

@@ -79,9 +79,8 @@ or removes apps with a wrong rating (guideline 2.3.6).
 
 **Judgement call:** the app isn't a game, and goals and points could be called Fitness data only.
 Adding Gameplay Content is the safe reading. You can change these answers at any time without an app
-update. The app's own privacy manifest in `app.json` should list the same type, which has to be in the
-code before the build. The value should be `NSPrivacyCollectedDataTypeGameplayContent`. **Not
-confirmed:** Apple's page didn't show its list of values when read, so check it there or in Xcode.
+update. The app's own privacy manifest in `app.json` already lists the same type
+(`NSPrivacyCollectedDataTypeGameplayContent`).
 
 - https://developer.apple.com/app-store/app-privacy-details/
 - https://developer.apple.com/documentation/bundleresources/describing-data-use-in-privacy-manifests

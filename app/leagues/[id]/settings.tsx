@@ -1,5 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View, type AlertButton } from 'react-native';
@@ -10,22 +9,15 @@ import { ChoicePill } from '@/components/ChoicePill';
 import { LeagueSkeleton, LoadProblem } from '@/components/leagues/LoadState';
 import { MemberRow } from '@/components/leagues/MemberRow';
 import { refused, saying } from '@/components/leagues/leagueScreen';
+import { ReportMember, type Person } from '@/components/leagues/ReportMember';
 import { CLOCK_CHOICES, ROUND_CHOICES, WEEK_CHOICES } from '@/components/leagues/seasonChoices';
-import { ReportUserModal } from '@/components/ReportUserModal';
 import { SettingGroup, SettingRow } from '@/components/SettingRow';
 import { useTextPrompt } from '@/components/TextPrompt';
 import { leagueError, useExitLeague, useLeague, useLeagueAction, type LeagueAction } from '@/data/leagues';
-import { useBlockUser, useReportUser } from '@/data/privacy';
 import { leagueNameProblem, NAME_MAX, pickClockHelp, teamNameProblem } from '@/domain/leagues/names';
 import type { League, LeagueMember } from '@/domain/leagues/types';
-import { qk } from '@/lib/queryClient';
 import { colors } from '@/theme/colors';
 import { spacing, text } from '@/theme/typography';
-
-interface Person {
-  userId: string;
-  username: string;
-}
 
 /** Names, how the season is set up, the people in it, and the ways out. */
 export default function LeagueSettingsScreen() {
@@ -290,63 +282,15 @@ function People({
   );
 }
 
-/**
- * Mounted for one report at a time. Blocking is offered here too: someone in
- * the league who isn't a friend has no profile to block them from.
- */
-function ReportMember({ leagueId, who, onDone }: { leagueId: string; who: Person; onDone: () => void }) {
-  const client = useQueryClient();
-  const report = useReportUser();
-  const block = useBlockUser();
-  const [open, setOpen] = useState(true);
-  const failed = (title: string) => (e: unknown) =>
-    Alert.alert(title, e instanceof Error && e.message ? e.message : 'Please try again.');
-
-  const blockThem = () =>
-    block.mutate(who.userId, {
-      onSuccess: () => void client.invalidateQueries({ queryKey: qk.league(leagueId) }),
-      onError: failed('Could not block'),
-      onSettled: onDone,
-    });
-
-  return (
-    <ReportUserModal
-      visible={open}
-      username={who.username}
-      busy={report.isPending}
-      onClose={onDone}
-      onSubmit={(reason, details) =>
-        report.mutate(
-          { reportedId: who.userId, reason, details },
-          {
-            onSuccess: () => {
-              setOpen(false);
-              Alert.alert(
-                'Report sent',
-                `We review every report. You can also block @${who.username}. Any friendship ends, and you won’t see each other’s names or cheers in this league.`,
-                [
-                  { text: 'Block', style: 'destructive', onPress: blockThem },
-                  { text: 'Done', style: 'cancel', onPress: onDone },
-                ],
-                { cancelable: true, onDismiss: onDone },
-              );
-            },
-            onError: failed('Could not report'),
-          },
-        )
-      }
-    />
-  );
-}
-
 /** Leaving, for anyone at any time, and deleting, for whoever runs a league that hasn't begun. */
 function WaysOut({ league }: { league: League }) {
   const router = useRouter();
   const exit = useExitLeague(league.id);
   const teams = league.members.filter((m) => m.status === 'active');
   const canDelete = league.is_commissioner && (league.status === 'forming' || league.status === 'drafting');
-  // The only one in it: leaving and deleting are the same thing.
-  const canLeave = league.status !== 'cancelled' && !(canDelete && teams.length <= 1);
+  // The only one in it: leaving and deleting are the same thing. A season that
+  // is over can still be left, which is how its goals and scores are deleted.
+  const canLeave = !(canDelete && teams.length <= 1);
 
   const go = (how: 'leave' | 'delete') =>
     exit.mutate(how, {
