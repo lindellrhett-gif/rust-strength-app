@@ -1422,6 +1422,22 @@ begin
   return private.league_hold(p_league);
 end $$;
 
+-- The same, for the draft room, with anything due done first: a clock that has
+-- run out is a missed pick, even if nobody has looked since.
+create or replace function private.league_lock_draft(p_league uuid)
+returns leagues language plpgsql set search_path = public, pg_catalog
+as $$
+declare
+  l leagues := private.league_lock(p_league);
+begin
+  perform private.league_advance(l.id);
+  select * into l from leagues where id = p_league;
+  if l.status <> 'drafting' then
+    raise exception 'The draft is over.';
+  end if;
+  return l;
+end $$;
+
 -- Who a team is, as the caller may see it. Someone who left is a former
 -- member; between two people where one blocked the other, neither sees the
 -- other's name.
@@ -2169,13 +2185,10 @@ create or replace function rpc_league_pick(p_league_id uuid, p_item text)
 returns jsonb language plpgsql volatile security definer set search_path = public, pg_catalog
 as $$
 declare
-  l   leagues := private.league_lock(p_league_id);
+  l   leagues := private.league_lock_draft(p_league_id);
   me  league_members := private.league_me(p_league_id);
   who league_members;
 begin
-  if l.status <> 'drafting' then
-    raise exception 'The draft is over.';
-  end if;
   if l.draft_paused_at is not null then
     raise exception 'The draft is paused.';
   end if;
@@ -2219,12 +2232,9 @@ create or replace function rpc_league_set_autopilot(p_league_id uuid, p_on boole
 returns jsonb language plpgsql volatile security definer set search_path = public, pg_catalog
 as $$
 declare
-  l  leagues := private.league_lock(p_league_id);
+  l  leagues := private.league_lock_draft(p_league_id);
   me league_members := private.league_me(p_league_id);
 begin
-  if l.status <> 'drafting' then
-    raise exception 'The draft is over.';
-  end if;
   update league_members set autopilot = coalesce(p_on, false), missed_picks = 0 where id = me.id;
   perform private.league_advance(l.id);
   return private.league_draft_json(l.id);
@@ -2234,14 +2244,11 @@ create or replace function rpc_league_pause_draft(p_league_id uuid, p_paused boo
 returns jsonb language plpgsql volatile security definer set search_path = public, pg_catalog
 as $$
 declare
-  l   leagues := private.league_lock(p_league_id);
+  l   leagues := private.league_lock_draft(p_league_id);
   me  league_members := private.league_me(p_league_id);
   who league_members;
 begin
   perform private.league_check_runs_it(me);
-  if l.status <> 'drafting' then
-    raise exception 'The draft is over.';
-  end if;
   if p_paused and l.draft_paused_at is null then
     update leagues set draft_paused_at = private.league_now() where id = l.id;
   elsif not p_paused and l.draft_paused_at is not null then
@@ -2260,14 +2267,11 @@ create or replace function rpc_league_force_pick(p_league_id uuid, p_member_id u
 returns jsonb language plpgsql volatile security definer set search_path = public, pg_catalog
 as $$
 declare
-  l   leagues := private.league_lock(p_league_id);
+  l   leagues := private.league_lock_draft(p_league_id);
   me  league_members := private.league_me(p_league_id);
   who league_members;
 begin
   perform private.league_check_runs_it(me);
-  if l.status <> 'drafting' then
-    raise exception 'The draft is over.';
-  end if;
   if l.draft_paused_at is not null then
     raise exception 'The draft is paused.';
   end if;

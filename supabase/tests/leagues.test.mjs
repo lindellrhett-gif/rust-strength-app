@@ -400,6 +400,24 @@ test('a snake draft with a queue, the night pause, missed picks and autopilot', 
   assert.equal(v.playoff_weeks, 1);
 });
 
+test('a pick that comes in after the clock ran out is a missed pick, even if nobody has looked', async () => {
+  await at(NOW);
+  const [ann, bob] = [await person('ann'), await person('bob')];
+  const id = await league(ann, [bob], { p_pick_seconds: 60 });
+  await call(ann, 'rpc_start_league_draft', { p_league_id: id });
+  let d = await draft(ann, id);
+  const first = d.on_clock === d.my_member_id ? ann : bob;
+  await at('2027-01-06T15:01:01Z');
+  assert.match(await refused(first, 'rpc_league_pick', { p_league_id: id, p_item: 'act:yoga' }), /isn't your pick.*made for you/);
+  // Nor does pausing save the turn.
+  d = await call(ann, 'rpc_league_pause_draft', { p_league_id: id, p_paused: true });
+  assert.equal(d.paused, true);
+  assert.equal(d.picks.length, 1);
+  assert.equal(d.picks[0].auto, true);
+  assert.notEqual(d.picks[0].item, 'act:yoga');
+  assert.equal((await one(`select missed_picks as n from league_members where league_id = $1 and user_id = $2`, [id, first])).n, 1);
+});
+
 test('a paused draft carries on by itself after three days, and the clock survives a leaver', async () => {
   await at(NOW);
   const [ann, bob, cat] = [await person('ann'), await person('bob'), await person('cat')];
